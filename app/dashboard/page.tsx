@@ -770,13 +770,22 @@ export default function DashboardPage() {
                   표시할 데이터가 없어요.
                 </p>
               ) : (
-                <table className="w-full text-sm min-w-[420px]">
+                <table className="w-full table-fixed text-sm min-w-[420px]">
+                  {/* 이름 열은 고정폭, 나머지 주차 열은 남은 폭을 똑같이 나눠 가진다(등간격). */}
+                  <colgroup>
+                    <col className="w-[5.5rem] sm:w-28" />
+                    {weeks.map((w) => (
+                      <col key={w.start} />
+                    ))}
+                  </colgroup>
                   <thead>
                     <tr className="border-b dark:border-zinc-700 text-gray-500 dark:text-zinc-400">
                       <th className="py-2 text-left font-medium">{UNIT_NAME_HEADER[unitLevel]}</th>
                       {weeks.map((w) => (
                         <th key={w.start} className="py-2 text-right font-medium whitespace-nowrap">
-                          {w.label}
+                          {/* 모바일에서는 "1/1\n~1/7"처럼 두 줄로 나눠 옆 주차와 붙어 보이지 않게 한다. */}
+                          {w.label.split('~')[0]}
+                          <br className="sm:hidden" />~{w.label.split('~')[1]}
                         </th>
                       ))}
                     </tr>
