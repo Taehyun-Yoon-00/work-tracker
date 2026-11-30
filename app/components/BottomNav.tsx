@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { supabase } from '../lib/supabase'
-import { Clock, BarChart3, Users, ClipboardList } from 'lucide-react'
+import { Clock, BarChart3, Users, ClipboardCheck } from 'lucide-react'
 import { useMyAffiliations } from '../hooks/useMyAffiliations'
 
 export default function BottomNav() {
@@ -32,7 +32,7 @@ export default function BottomNav() {
     { label: '근무기록', path: '/', Icon: Clock },
     { label: '리포트', path: '/report', Icon: BarChart3 },
     { label: '내 소속', path: '/team', Icon: Users },
-    { label: '결재', path: '/approval', Icon: ClipboardList },
+    { label: '결재', path: '/approval', Icon: ClipboardCheck },
   ]
 
   return (
