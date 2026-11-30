@@ -4,7 +4,7 @@
 export type PricingActionResult = { ok: true } | { ok: false; error: string }
 
 export async function postPricingAction(
-  action: 'saveRates' | 'deleteRates' | 'saveFuelPrices' | 'addVehicleType' | 'updateVehicleType',
+  action: 'saveRates' | 'deleteRates' | 'saveFuelPrices' | 'addVehicleType' | 'deleteVehicleType',
   payload: Record<string, unknown>
 ): Promise<PricingActionResult> {
   try {

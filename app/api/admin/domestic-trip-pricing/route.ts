@@ -1,20 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser, isGeneralAdmin, isMaster } from '@/app/lib/apiAuth'
 import { supabaseAdmin } from '@/app/lib/supabaseAdmin'
+import { pickFuelPrice, type FuelPriceRow } from '@/app/lib/settlement/pricing'
 
 export const runtime = 'nodejs'
 
 /**
- * 국내 출장 정산 단가 관리 (직급별 단가표 · 차종 · 월별 유류 단가).
+ * 국내 출장 정산 단가 관리 (직급별 단가표 · 차종 · 차종별 유류 단가).
  * 총괄 관리자 또는 마스터만 쓸 수 있다. 읽기는 RLS(SELECT 허용)로 브라우저가 직접 하므로
  * 이 라우트는 쓰기만 맡는다 — 단가 테이블에는 쓰기 정책이 없어서 서버(service role)로만 바꿀 수 있다.
  *
  * 요청: POST { action, ...payload }
  *   saveRates        { year, month, rates: [{ rank_level 1~4, lodging_a, lodging_b, allowance }] }
  *   deleteRates      { year, month }                        — 마지막 남은 단가표는 지울 수 없다
- *   saveFuelPrices   { year, month, prices: [{ vehicle_type_id, price | null }] }  — null은 그 달 값 삭제(이월로 돌아감)
+ *   saveFuelPrices   { year, month, prices: [{ vehicle_type_id, price | null }] }
+ *                    year/month는 "적용 시작월"(직급별 단가와 같은 방식). null은 그 시작월의 값을 지운다
+ *                    (모든 차종을 null로 보내면 그 적용 시작월 자체가 삭제된다).
  *   addVehicleType   { label }
- *   updateVehicleType{ id, label?, is_active? }
+ *   deleteVehicleType{ id }                                 — 그 차종의 유류 단가도 함께 지워진다
  */
 
 const MAX_AMOUNT = 100_000_000
@@ -102,7 +105,7 @@ export async function POST(req: NextRequest) {
 
     case 'saveFuelPrices': {
       const ym = validYearMonth(body)
-      if (!ym) return bad('정산월이 올바르지 않아요.')
+      if (!ym) return bad('적용 시작월이 올바르지 않아요.')
       if (!Array.isArray(body.prices)) return bad('단가 목록이 필요해요.')
       const upserts = []
       const clearIds: string[] = []
@@ -162,29 +165,43 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true })
     }
 
-    case 'updateVehicleType': {
+    case 'deleteVehicleType': {
       if (typeof body.id !== 'string') return bad('차종이 올바르지 않아요.')
-      const patch: { label?: string; is_active?: boolean } = {}
-      if (body.label !== undefined) {
-        const label = typeof body.label === 'string' ? body.label.trim() : ''
-        if (label.length < 1 || label.length > 50) return bad('차종 이름은 1~50자로 입력해 주세요.')
-        patch.label = label
+
+      // 이 차종으로 이미 저장된 정산은 차종 연결이 끊어진다(FK ON DELETE SET NULL). 그러면 km당 단가를
+      // 알 수 없게 되어 지난 달 금액이 바뀌고 출력이 막히므로, 지우기 전에 각 정산월에 적용되던
+      // 단가를 "직접 입력" 값(fuel_unit_price)으로 남겨 둔다.
+      const [pricesRes, usedRes] = await Promise.all([
+        supabaseAdmin
+          .from('domestic_trip_fuel_prices')
+          .select('year, month, vehicle_type_id, price')
+          .eq('vehicle_type_id', body.id),
+        supabaseAdmin
+          .from('domestic_trip_settlements')
+          .select('id, year, month')
+          .eq('vehicle_type_id', body.id),
+      ])
+      const lookupError = pricesRes.error ?? usedRes.error
+      if (lookupError) return NextResponse.json({ error: lookupError.message }, { status: 500 })
+
+      for (const s of usedRes.data ?? []) {
+        const lookup = pickFuelPrice((pricesRes.data ?? []) as FuelPriceRow[], body.id, {
+          year: s.year,
+          month: s.month,
+        })
+        if (!lookup) continue
+        const { error } = await supabaseAdmin
+          .from('domestic_trip_settlements')
+          .update({ fuel_unit_price: lookup.price })
+          .eq('id', s.id)
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 })
       }
-      if (body.is_active !== undefined) {
-        if (typeof body.is_active !== 'boolean') return bad('활성 여부가 올바르지 않아요.')
-        patch.is_active = body.is_active
-      }
-      if (Object.keys(patch).length === 0) return bad('바꿀 내용이 없어요.')
+
       const { error } = await supabaseAdmin
         .from('domestic_trip_vehicle_types')
-        .update(patch)
+        .delete()
         .eq('id', body.id)
-      if (error) {
-        return NextResponse.json(
-          { error: error.code === '23505' ? '이미 있는 차종 이름이에요.' : error.message },
-          { status: error.code === '23505' ? 400 : 500 }
-        )
-      }
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
       return NextResponse.json({ success: true })
     }
 

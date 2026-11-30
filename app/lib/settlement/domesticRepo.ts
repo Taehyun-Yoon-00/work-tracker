@@ -58,7 +58,7 @@ export async function loadDomesticMonth(month: SettlementMonth): Promise<Domesti
   const { data, error } = await supabase
     .from('domestic_trip_settlements')
     .select(
-      'rank_level, odometer_start, vehicle_type_id, fuel_unit_price, domestic_trip_days(date, lodging, from_place, to_place, route_s1, route_s2, route_s3, modes, fare, toll, parking, purpose, km, round_trip)'
+      'rank_level, odometer_start, vehicle_type_id, fuel_unit_price, domestic_trip_days(date, lodging, from_place, to_place, route_s1, route_s2, route_s3, modes, fare, toll, parking, purpose, km, round_trip, odometer)'
     )
     .eq('year', month.year)
     .eq('month', month.month)

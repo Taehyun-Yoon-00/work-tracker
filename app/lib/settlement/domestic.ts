@@ -19,7 +19,7 @@
 //  [시트3 運転週報]  왼쪽(전월 16~말일): 날짜 B/E, 경로 G, 누적 Q, 주행 U
 //                    오른쪽(당월 1~15일): 날짜 AA/AD, 경로 AF, 누적 AP, 주행 AT
 //    AZ1 = 해당 월(AY1 = 연도), H48/AG48 = km당 단가(유류대)
-//    누적(Q/AP)은 양식 수식(전일 누적 + 주행거리)이므로 최초 시작값만 넣으면 된다.
+//    누적(Q/AP)은 computeOdometers()로 계산한 값을 직접 넣는다(아래 "계기판" 참고).
 
 import dayjs from 'dayjs'
 import { getSettlementPeriod } from '../dates'
@@ -103,6 +103,11 @@ export interface TripDayEntry {
   /** 시트3: 그날 주행거리(km). 왕복이면 경로를 A↔B, 아니면 A→B로 적는다. */
   km: number | null
   roundTrip: boolean
+  /**
+   * 시트3: 이 날 시작 시점의 계기판을 직접 입력한 값. null이면 앞선 기록에서 이어서 계산한다.
+   * (운전주보에 적지 않은 개인 주행 때문에 계기판이 달라졌을 때, 그 날부터 새로 시작하는 용도)
+   */
+  odometer: number | null
 }
 
 export function emptyDay(): TripDayEntry {
@@ -118,6 +123,7 @@ export function emptyDay(): TripDayEntry {
     purpose: '',
     km: null,
     roundTrip: true,
+    odometer: null,
   }
 }
 
@@ -135,7 +141,8 @@ export function isDayFilled(e: TripDayEntry | undefined): boolean {
     dayTransportTotal(e) > 0 ||
     e.modes.length > 0 ||
     e.purpose.trim() !== '' ||
-    (e.km ?? 0) > 0
+    (e.km ?? 0) > 0 ||
+    e.odometer != null
   )
 }
 
@@ -202,6 +209,65 @@ export function getPeriodDates(m: SettlementMonth): DateStr[] {
   return dates
 }
 
+// ---------- 계기판 (시트3) ----------
+//
+// 계기판은 "이 날 시작 시점"의 값을 하루에 하나씩 적는다. 값은 이렇게 정해진다.
+//   - 날짜별로 직접 입력한 값이 있으면 그 값에서 새로 시작한다.
+//   - 없으면 앞선 기록에서 이어진다 (직전 값 + 앞선 날들의 주행거리).
+//   - 첫 값은 정산월의 "시작 계기판"이다.
+// 예) 금요일 주행 후 10000 → 토·일 개인 주행(기록 안 함) → 월요일은 10000에서 이어지고,
+//     월요일에 10200을 직접 입력하면 10200부터 다시 계산한다.
+//
+// 양식에 적는 날: 주행거리가 있는 날, 직접 입력한 날, 그리고 주행한 날의 다음 날(마지막 주행 뒤의
+// 계기판을 보여 주기 위해). 그 밖의 날은 비운다.
+
+/** true면 주행한 날의 다음 날에 마지막 계기판(종료 시점 값)을 적는다. false면 주행한 날과 직접 입력한 날만 적는다. */
+export const SHOW_CLOSING_ODOMETER = true
+
+export interface OdometerDay {
+  /** 이 날 시작 시점의 계기판 (직접 입력 > 이어진 값). 알 수 없으면 null */
+  start: number | null
+  /** 이 날 종료 시점 = 시작 + 주행거리 */
+  end: number | null
+  /** 직접 입력이 없을 때의 시작값 */
+  inherited: number | null
+  overridden: boolean
+  /** 양식에 이 날의 계기판을 적는지 */
+  shown: boolean
+}
+
+/** km 합산 오차(0.1 + 0.2 …)가 양식에 찍히지 않게 소수 첫째 자리로 맞춘다. */
+const round1 = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * 날짜 순서대로 계기판을 계산한다. 화면(미리보기)과 엑셀 출력이 같은 함수를 써서 같은 값이 나온다.
+ * dates는 정산기간의 날짜를 오름차순으로 넘긴다.
+ */
+export function computeOdometers(
+  dates: DateStr[],
+  entries: Record<DateStr, TripDayEntry | undefined>,
+  odometerStart: number | null
+): Record<DateStr, OdometerDay> {
+  const result: Record<DateStr, OdometerDay> = {}
+  let running = odometerStart
+  let prevDrove = false
+
+  for (const date of dates) {
+    const e = entries[date]
+    const km = e?.km && e.km > 0 ? e.km : 0
+    const override = e?.odometer ?? null
+    const start = override ?? running
+    const end = start === null ? null : round1(start + km)
+    const shown =
+      start !== null && (override !== null || km > 0 || (SHOW_CLOSING_ODOMETER && prevDrove))
+
+    result[date] = { start, end, inherited: running, overridden: override !== null, shown }
+    running = end
+    prevDrove = km > 0
+  }
+  return result
+}
+
 // ---------- 집계 ----------
 
 export interface DayComputed {
@@ -210,9 +276,15 @@ export interface DayComputed {
   allowance: number
   transport: number
   km: number
-  /** 시트3 누적 주행거리: 이 날 시작 시점 → 종료 시점. 시작값을 입력하지 않았으면 null */
+  /** 시트3 계기판: 이 날 시작 시점 → 종료 시점. 시작값을 알 수 없으면 null */
   odoBefore: number | null
   odoAfter: number | null
+  /** 직접 입력한 값이 없을 때의 시작 계기판(앞선 기록에서 이어진 값) — 입력칸의 안내값으로 쓴다 */
+  odoInherited: number | null
+  /** 이 날 계기판을 직접 입력했는지 */
+  odoOverridden: boolean
+  /** 운전주보 양식에 이 날의 계기판을 적는지 */
+  odoShown: boolean
 }
 
 export interface SettlementTotals {
@@ -259,7 +331,7 @@ export function computeSettlement(
     transportDays: 0,
     driveDays: 0,
   }
-  let odo = odometerStart
+  const odo = computeOdometers(dates, entries, odometerStart)
 
   for (const date of dates) {
     const e = entries[date]
@@ -268,11 +340,19 @@ export function computeSettlement(
     const km = e?.km ?? 0
     const transport = e ? dayTransportTotal(e) : 0
 
-    const odoBefore = odo
-    const odoAfter = odo === null ? null : odo + km
-    if (odo !== null) odo = odoAfter
-
-    days[date] = { date, lodging, allowance, transport, km, odoBefore, odoAfter }
+    const o = odo[date]
+    days[date] = {
+      date,
+      lodging,
+      allowance,
+      transport,
+      km,
+      odoBefore: o.start,
+      odoAfter: o.end,
+      odoInherited: o.inherited,
+      odoOverridden: o.overridden,
+      odoShown: o.shown,
+    }
 
     t.lodging += lodging
     t.allowance += allowance

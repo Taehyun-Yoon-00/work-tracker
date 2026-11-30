@@ -93,18 +93,34 @@ export function listRateVersions(rows: RateRow[]): { year: number; month: number
 }
 
 // ---------- 차종별 km당 단가 ----------
+// 직급별 단가와 같은 방식이다. 행의 (year, month)는 "적용 시작월"이고, 단가가 바뀔 때만 입력한다.
+// 어떤 정산월의 단가 = 그 달 이전(포함)에 시작한 값 중 가장 최근 것.
 
 export interface FuelPriceLookup {
   price: number
-  /** 실제로 가져온 단가의 정산월. 요청한 달과 다르면 이전 달 값이 이월된 것 */
+  /** 실제로 가져온 단가의 적용 시작월 */
   fromYear: number
   fromMonth: number
-  carried: boolean
+}
+
+/** 유류 단가 적용 시작월 목록(최신순) — 관리 탭에서 쓴다. */
+export function listFuelVersions(rows: FuelPriceRow[]): { year: number; month: number }[] {
+  const seen = new Map<number, { year: number; month: number }>()
+  for (const r of rows) seen.set(ymIndex(r.year, r.month), { year: r.year, month: r.month })
+  return [...seen.entries()].sort((a, b) => b[0] - a[0]).map(([, v]) => v)
+}
+
+/** 정산월에 적용되는 유류 단가의 "적용 시작월". 없으면 null. */
+export function pickFuelVersion(
+  rows: FuelPriceRow[],
+  month: SettlementMonth
+): { year: number; month: number } | null {
+  const target = ymIndex(month.year, month.month)
+  return listFuelVersions(rows).find((v) => ymIndex(v.year, v.month) <= target) ?? null
 }
 
 /**
- * 정산월·차종의 km당 단가. 그 달 값이 없으면 그 이전 달 중 가장 최근 값을 쓴다(이월).
- * 이전 값도 없으면 null.
+ * 정산월·차종의 km당 단가: 그 달 이전(포함)에 시작한 값 중 가장 최근 것. 없으면 null.
  */
 export function pickFuelPrice(
   rows: FuelPriceRow[],
@@ -120,12 +136,7 @@ export function pickFuelPrice(
     if (!best || idx > ymIndex(best.year, best.month)) best = r
   }
   if (!best) return null
-  return {
-    price: best.price,
-    fromYear: best.year,
-    fromMonth: best.month,
-    carried: ymIndex(best.year, best.month) !== target,
-  }
+  return { price: best.price, fromYear: best.year, fromMonth: best.month }
 }
 
 export type FuelPriceSource = 'vehicle' | 'manual' | 'none'

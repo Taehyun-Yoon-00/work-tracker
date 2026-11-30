@@ -18,6 +18,7 @@ import { excelSerial } from '../xlsxXml'
 import {
   TRANSPORT_MODES,
   allowanceAmount,
+  computeOdometers,
   dayTransportTotal,
   driveRouteText,
   lodgingAmount,
@@ -111,16 +112,13 @@ export async function buildDomesticTripXlsx(input: BuildDomesticInput): Promise<
     days.push({ index: i, date, dateStr, inPeriod, entry: inPeriod ? entries[dateStr] : undefined })
   }
 
-  // 하루 시작 시점의 계기판 값 (시작값 + 앞선 날들의 주행거리)
-  const odoBefore = new Map<DateStr, number>()
-  {
-    let running = odometerStart
-    for (const d of days) {
-      if (!d.inPeriod) continue
-      if (running !== null) odoBefore.set(d.dateStr, running)
-      running = running === null ? null : running + (d.entry?.km ?? 0)
-    }
-  }
+  // 하루 시작 시점의 계기판 값. 시작값에서 이어 가다가 직접 입력한 날부터는 그 값으로 다시 계산한다.
+  // (화면 미리보기와 같은 함수를 쓴다)
+  const odometers = computeOdometers(
+    days.filter((d) => d.inPeriod).map((d) => d.dateStr),
+    entries,
+    odometerStart
+  )
 
   // ───────────────── 시트1: 出張旅費精算 ─────────────────
   s1.setNumber('P3', year)
@@ -267,8 +265,9 @@ export async function buildDomesticTripXlsx(input: BuildDomesticInput): Promise<
     else s3.clear(`G${r}`)
     if (km > 0) s3.setNumber(`U${r + 1}`, km)
     else s3.clear(`U${r + 1}`)
-    const odo = d ? odoBefore.get(d.dateStr) : undefined
-    if (odo !== undefined) s3.setNumber(`Q${r}`, odo)
+    // 계기판은 주행한 날(과 그 다음 날, 직접 입력한 날)에만 적고 나머지는 비운다
+    const od = d ? odometers[d.dateStr] : undefined
+    if (od?.shown && od.start !== null) s3.setNumber(`Q${r}`, od.start)
     else s3.clear(`Q${r}`)
     leftKm += km
   }
@@ -286,20 +285,20 @@ export async function buildDomesticTripXlsx(input: BuildDomesticInput): Promise<
     else s3.clear(`AF${r}`)
     if (km > 0) s3.setNumber(`AT${r + 1}`, km)
     else s3.clear(`AT${r + 1}`)
-    const odo = d ? odoBefore.get(d.dateStr) : undefined
-    if (odo !== undefined) s3.setNumber(`AP${r}`, odo)
+    const od = d ? odometers[d.dateStr] : undefined
+    if (od?.shown && od.start !== null) s3.setNumber(`AP${r}`, od.start)
     else s3.clear(`AP${r}`)
     rightKm += km
   }
 
-  // 위쪽 "전월 운행거리" 칸: 왼쪽은 시작 계기판, 오른쪽은 오른쪽 반이 시작되는 시점의 계기판
-  if (odometerStart !== null) {
-    s3.setNumber('Q7', odometerStart)
-    s3.setNumber('AP7', odometerStart + leftKm)
-  } else {
-    s3.clear('Q7')
-    s3.clear('AP7')
-  }
+  // 위쪽 "전월 운행거리" 칸: 왼쪽은 정산기간 첫날의 시작 계기판, 오른쪽은 오른쪽 반(당월 1일)이
+  // 시작되는 시점의 계기판. 중간에 계기판을 직접 입력했다면 그 값이 반영된다.
+  const leftStartOdo = odometers[periodStart.format('YYYY-MM-DD')]?.start ?? null
+  const rightStartOdo = odometers[monthStart.format('YYYY-MM-DD')]?.start ?? null
+  if (leftStartOdo !== null) s3.setNumber('Q7', leftStartOdo)
+  else s3.clear('Q7')
+  if (rightStartOdo !== null) s3.setNumber('AP7', rightStartOdo)
+  else s3.clear('AP7')
 
   s3.setFormulaResult('U43', leftKm)
   s3.setFormulaResult('AT43', rightKm)

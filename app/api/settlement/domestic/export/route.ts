@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   const { data: settlement, error: settlementError } = await supabaseAdmin
     .from('domestic_trip_settlements')
     .select(
-      'rank_level, odometer_start, vehicle_type_id, fuel_unit_price, domestic_trip_days(date, lodging, from_place, to_place, route_s1, route_s2, route_s3, modes, fare, toll, parking, purpose, km, round_trip)'
+      'rank_level, odometer_start, vehicle_type_id, fuel_unit_price, domestic_trip_days(date, lodging, from_place, to_place, route_s1, route_s2, route_s3, modes, fare, toll, parking, purpose, km, round_trip, odometer)'
     )
     .eq('user_id', user.id)
     .eq('year', year)

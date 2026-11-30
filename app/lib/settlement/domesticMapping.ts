@@ -28,6 +28,8 @@ export interface DayRow {
   purpose: string | null
   km: number | string | null
   round_trip: boolean | null
+  /** numeric 컬럼 — 환경에 따라 문자열로 올 수 있다 */
+  odometer: number | string | null
 }
 
 const MODE_KEYS = new Set<string>(TRANSPORT_MODES.map((m) => m.key))
@@ -56,6 +58,7 @@ export function dayRowToEntry(row: DayRow): TripDayEntry {
     // numeric 컬럼은 환경에 따라 문자열로 올 수 있다
     km: row.km === null ? null : Number(row.km),
     roundTrip: row.round_trip ?? true,
+    odometer: row.odometer == null ? null : Number(row.odometer),
   }
 }
 
@@ -83,5 +86,6 @@ export function entryToDayPayload(date: DateStr, e: TripDayEntry) {
     purpose: e.purpose.trim(),
     km: e.km,
     round_trip: e.roundTrip,
+    odometer: e.odometer,
   }
 }

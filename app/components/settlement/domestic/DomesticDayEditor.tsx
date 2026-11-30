@@ -217,6 +217,21 @@ export default function DomesticDayEditor({
             왕복 (A↔B)
           </label>
         </div>
+        <div className="mt-2 w-48">
+          <NumberField
+            label="계기판 (이 날 시작)"
+            value={entry.odometer}
+            onChange={(v) => set({ odometer: v })}
+            suffix="km"
+            placeholder={
+              computed.odoInherited !== null ? fmt(computed.odoInherited) : '이어서 계산'
+            }
+          />
+        </div>
+        <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
+          비워 두면 앞선 기록에서 이어서 계산해요. 운전주보에 적지 않은 주행 때문에 계기판이
+          달라졌다면 그 다음 운행일에 새 값을 입력하세요. 그 날부터 다시 계산해요.
+        </p>
         {showKmOdo && (
           <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1.5">
             계기판 {fmt(computed.odoBefore!)} → {fmt(computed.odoAfter!)} km

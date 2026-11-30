@@ -79,10 +79,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
     [pricing.fuelPrices, data.vehicleTypeId, data.fuelUnitPrice, month]
   )
   const fuelPrice = fuel.price
-  // 선택 목록: 사용 중인 차종 + 이미 이 달에 선택해 둔 차종(비활성이어도 유지)
-  const vehicleOptions = pricing.vehicleTypes.filter(
-    (v) => v.is_active || v.id === data.vehicleTypeId
-  )
+  const vehicleOptions = pricing.vehicleTypes
 
   const dates = useMemo(() => getPeriodDates(month), [month])
   const range = useMemo(() => getPeriodRange(month), [month])
@@ -96,6 +93,10 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
     () => computeSettlement(dates, entries, rate, fuelPrice, data.odometerStart),
     [dates, entries, rate, fuelPrice, data.odometerStart]
   )
+
+  // 정산 요약에 보일 계기판: 정산기간 첫날 시작 → 마지막 날 종료 시점
+  const odoFirst = days[dates[0]]?.odoBefore ?? null
+  const odoLast = days[dates[dates.length - 1]]?.odoAfter ?? null
 
   // 장소·목적 칩: 지금 펼쳐 둔 날을 뺀 나머지 날의 값 중 많이 쓴 순.
   // (입력 중인 글자가 바로 칩으로 생기는 걸 막기 위해 펼친 날은 제외한다)
@@ -139,7 +140,13 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
   const copyPrev = (date: DateStr) => {
     const prev = entries[dayjs(date).subtract(1, 'day').format('YYYY-MM-DD')]
     if (!prev) return
-    updateEntry(date, { ...prev, showRoute: { ...prev.showRoute }, modes: [...prev.modes] })
+    // 계기판 직접 입력값은 그 날부터 새로 시작하라는 뜻이라 복사하지 않는다
+    updateEntry(date, {
+      ...prev,
+      showRoute: { ...prev.showRoute },
+      modes: [...prev.modes],
+      odometer: null,
+    })
   }
 
   // 달을 옮기기 전에 저장을 마친다. 저장에 실패하면 옮기지 않는다(입력값을 잃지 않도록).
@@ -226,7 +233,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
 
   // 저장 상태 — 입력하면 자동으로 저장되고, 실패하면 다시 시도할 수 있다.
   const errorHint = /schema cache|does not exist|could not find/i.test(errorMessage)
-    ? ' (DB 마이그레이션 030이 적용됐는지 확인하세요)'
+    ? ' (DB 마이그레이션 030~033이 적용됐는지 확인하세요)'
     : ''
   const noteLine = (
     <div className="space-y-1">
@@ -336,6 +343,10 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                 placeholder="전월 말 누적"
                 className={INPUT_CLS}
               />
+              <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
+                이 달의 첫 값이에요. 중간에 계기판이 달라졌다면(개인 주행 등) 그 날짜의 운전주보
+                입력에서 계기판을 직접 입력하세요.
+              </p>
             </div>
             <div>
               <label className={LABEL_CLS}>차종 (km당 유류 단가 기준)</label>
@@ -351,15 +362,13 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                 {vehicleOptions.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.label}
-                    {!v.is_active ? ' (사용 중지)' : ''}
                   </option>
                 ))}
               </select>
               {data.vehicleTypeId ? (
                 fuel.lookup ? (
                   <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1">
-                    {fmt(fuel.lookup.price)}원/km · {fuel.lookup.fromYear}년 {fuel.lookup.fromMonth}월 단가
-                    {fuel.lookup.carried && ' (새 단가가 입력될 때까지 이월 적용)'}
+                    {fmt(fuel.lookup.price)}원/km · {fuel.lookup.fromYear}년 {fuel.lookup.fromMonth}월부터 적용된 단가
                   </p>
                 ) : (
                   <p className="text-[11px] text-orange-500 mt-1">
@@ -492,6 +501,11 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                                     {fmt(c.km)}km
                                   </span>
                                 )}
+                                {c.odoOverridden && c.odoBefore !== null && (
+                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-zinc-700 dark:text-zinc-300">
+                                    계기판 {fmt(c.odoBefore)}
+                                  </span>
+                                )}
                               </span>
                               {routeText && (
                                 <span className="block text-xs text-gray-500 dark:text-zinc-400 truncate mt-0.5">
@@ -577,8 +591,9 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                   ③ 운전주보
                   <span className="block text-[11px] text-gray-400 dark:text-zinc-500">
                     {fmt(totals.km)}km × {fmt(fuelPrice ?? 0)}원 · 운행 {totals.driveDays}일
-                    {data.odometerStart !== null &&
-                      ` · 계기판 ${fmt(data.odometerStart)} → ${fmt(data.odometerStart + totals.km)}`}
+                    {odoFirst !== null &&
+                      odoLast !== null &&
+                      ` · 계기판 ${fmt(odoFirst)} → ${fmt(odoLast)}`}
                   </span>
                 </dt>
                 <dd className="font-medium dark:text-zinc-200">{fmt(totals.sheet3)}원</dd>
