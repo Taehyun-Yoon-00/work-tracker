@@ -127,8 +127,10 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
         출장여비 시트에만 표시돼요. 교통비·목적은 날짜별로 따로 입력하세요.
       </p>
 
+      {/* 모바일(특히 iOS)의 date 입력창은 내용 때문에 최소 너비가 정해져 있어, 그리드 칸이 그보다
+          좁아지면 옆 칸을 덮는다. 칸(div)과 입력창 모두 min-w-0을 줘서 칸 너비에 맞춰 줄어들게 한다. */}
       <div className="grid grid-cols-2 gap-2">
-        <div>
+        <div className="min-w-0">
           <label className={LABEL_CLS}>시작일</label>
           <input
             type="date"
@@ -136,10 +138,10 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
             max={last}
             value={form.start}
             onChange={(e) => set({ start: e.target.value })}
-            className={INPUT_CLS}
+            className={`${INPUT_CLS} min-w-0 max-w-full`}
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className={LABEL_CLS}>종료일</label>
           <input
             type="date"
@@ -147,7 +149,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
             max={last}
             value={form.end}
             onChange={(e) => set({ end: e.target.value })}
-            className={INPUT_CLS}
+            className={`${INPUT_CLS} min-w-0 max-w-full`}
           />
         </div>
       </div>
@@ -167,7 +169,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <div>
+        <div className="min-w-0">
           <label className={LABEL_CLS}>출발지 (숙소)</label>
           <input
             type="text"
@@ -178,7 +180,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
             className={INPUT_CLS}
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className={LABEL_CLS}>도착지 (근무지)</label>
           <input
             type="text"
