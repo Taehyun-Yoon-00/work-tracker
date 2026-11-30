@@ -79,7 +79,8 @@ export default function DayScheduleModal({
               불러오는 중…
             </p>
           ) : (
-            <div className="flex gap-4">
+            // 목록 폰트(text-base) 두 글자 폭(2rem)만큼 안쪽으로 들여 쓴다.
+            <div className="flex gap-4 pl-8">
               <div className="flex-1 min-w-0">
                 <p className="text-base font-semibold text-orange-500 mb-1">휴가</p>
                 {vacations.length === 0 ? (

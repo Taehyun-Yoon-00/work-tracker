@@ -10,7 +10,8 @@ import {
   BarChart3,
   Users,
   Building2,
-  ClipboardList,
+  ReceiptText,
+  ClipboardCheck,
   User,
   Settings,
 } from 'lucide-react'
@@ -93,6 +94,17 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     ],
   },
   {
+    title: '정산',
+    items: [
+      {
+        label: '출장 정산',
+        path: '/settlement',
+        icon: ReceiptText,
+        description: '국내 · 해외 출장 정산',
+      },
+    ],
+  },
+  {
     title: '조직',
     items: [
       { label: '내 소속', path: '/team', icon: Users },
@@ -107,7 +119,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
   },
   {
     title: '결재',
-    items: [{ label: '결재', path: '/approval', icon: ClipboardList }],
+    items: [{ label: '결재', path: '/approval', icon: ClipboardCheck }],
   },
 ]
 

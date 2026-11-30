@@ -19,7 +19,7 @@ interface TeamMonthCalendarProps {
   selectedDate: Date | null
   onSelectDate: (date: Date) => void
   substituteHolidays: string[]
-  /** 한 셀에 표시할 최대 막대 수. 넘치면 "+N개 더보기"로 접는다. */
+  /** 한 셀에 표시할 최대 막대 수. 넘치면 "+N건"으로 접는다. */
   maxVisible?: number
 }
 
@@ -194,7 +194,7 @@ export default function TeamMonthCalendar({
                 ))}
                 {hiddenCount > 0 && (
                   <span className="text-[11px] leading-[15px] text-gray-400 dark:text-zinc-500 px-1">
-                    +{hiddenCount}개 더보기
+                    +{hiddenCount}건
                   </span>
                 )}
               </div>

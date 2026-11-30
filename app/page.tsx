@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import Calendar from 'react-calendar'
 import 'react-calendar/dist/Calendar.css'
 import dayjs from 'dayjs'
@@ -23,7 +24,7 @@ import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
 import Button from './components/ui/Button'
 import StatCard from './components/ui/StatCard'
-import { Pencil, Trash2, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
 
 export default function Home() {
   const router = useRouter()
@@ -35,7 +36,21 @@ export default function Home() {
   const [memo, setMemo] = useState('')
   const [matters, setMatters] = useState<MatterEntry[]>([emptyMatterEntry()])
   const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState('')
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string; id: number } | null>(
+    null
+  )
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showToast = (type: 'success' | 'error', text: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast({ type, text, id: Date.now() })
+    toastTimer.current = setTimeout(() => setToast(null), 2000)
+  }
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+    },
+    []
+  )
   const [weeklyLogs, setWeeklyLogs] = useState<any[]>([])
   const [vacation, setVacation] = useState<string | null>(null)
   const [vacationLoading, setVacationLoading] = useState(false)
@@ -317,7 +332,6 @@ export default function Home() {
         setIsNextDay(false)
         setMatters([emptyMatterEntry()])
         setIsLocked(false)
-        setMessage('')
         fetchWeeklyLogs()
         fetchMonthlyLogs()
 
@@ -346,38 +360,66 @@ export default function Home() {
     return Math.round((diff / 60) * 100) / 100
   }
 
+  // 안건이 1개뿐이면 출/퇴근·휴게시간이 바뀔 때 그 안건의 공수를 총 근무시간으로 자동 채운다.
+  // 안건이 2개 이상이면 사용자가 나눈 값을 건드리지 않는다.
+  const applyTimes = (next: {
+    start?: string
+    end?: string
+    breakMin?: string
+    nextDay?: boolean
+  }) => {
+    const start = next.start ?? startTime
+    const end = next.end ?? endTime
+    const brk = next.breakMin ?? breakMinutes
+    const nextDay = next.nextDay ?? isNextDay
+    if (next.start !== undefined) setStartTime(next.start)
+    if (next.end !== undefined) setEndTime(next.end)
+    if (next.breakMin !== undefined) setBreakMinutes(next.breakMin)
+    if (next.nextDay !== undefined) setIsNextDay(next.nextDay)
+    if (matters.length !== 1) return
+    const [sh, sm] = start.split(':')
+    const [eh, em] = end.split(':')
+    if (!sh || !sm || !eh || !em) return
+    const total = calcWorkHours({
+      start_time: start,
+      end_time: end,
+      break_minutes: parseInt(brk) || 0,
+      is_next_day: nextDay,
+    })
+    if (total > 0) setMatters([{ ...matters[0], hours: String(total) }])
+  }
+
   const handleSave = async () => {
     if (isAnnualVacation) {
-      setMessage('연차인 날은 근무 입력을 저장할 수 없어요.')
+      showToast('error', '연차인 날은 근무 입력을 저장할 수 없어요.')
       return
     }
     if (!startTime || !endTime) {
-      setMessage('출근/퇴근 시간을 입력해주세요.')
+      showToast('error', '출근/퇴근 시간을 입력해주세요.')
       return
     }
     if (matters.length === 0) {
-      setMessage('안건을 1개 이상 추가해주세요.')
+      showToast('error', '안건을 1개 이상 추가해주세요.')
       return
     }
     for (const m of matters) {
       if (!m.hours || parseFloat(m.hours) <= 0) {
-        setMessage('모든 안건에 시간을 입력해주세요.')
+        showToast('error', '모든 안건에 시간을 입력해주세요.')
         return
       }
       if (m.category === '청구안건' && !m.matter.content && !m.matter.place) {
-        setMessage('청구 안건의 장소 또는 내용을 입력해주세요.')
+        showToast('error', '청구 안건의 장소 또는 내용을 입력해주세요.')
         return
       }
     }
     const sumHours = matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0)
     const total = calcCurrentTotalHours()
     if (Math.abs(total - sumHours) > 0.01) {
-      setMessage('안건별 시간 합계가 총 근무시간과 일치하지 않아요.')
+      showToast('error', '안건별 시간 합계가 총 근무시간과 일치하지 않아요.')
       return
     }
 
     setLoading(true)
-    setMessage('')
 
     const { data: savedLog, error } = await supabase
       .from('work_logs')
@@ -397,7 +439,7 @@ export default function Home() {
       .single()
 
     if (error || !savedLog) {
-      setMessage('저장 실패: ' + (error?.message || '알 수 없는 오류'))
+      showToast('error', '저장 실패: ' + (error?.message || '알 수 없는 오류'))
       setLoading(false)
       return
     }
@@ -418,9 +460,9 @@ export default function Home() {
     )
 
     if (mattersError) {
-      setMessage('저장 실패: ' + mattersError.message)
+      showToast('error', '저장 실패: ' + mattersError.message)
     } else {
-      setMessage('저장 완료!')
+      showToast('success', '저장 완료!')
       setIsLocked(true)
       fetchWeeklyLogs()
       matters.filter((m) => m.category === '청구안건').forEach((m) => recordMatterUsage(m.matter))
@@ -440,7 +482,6 @@ export default function Home() {
     setMemo('')
     setIsLocked(false)
     setMatters([emptyMatterEntry()])
-    setMessage('')
     fetchWeeklyLogs()
     fetchMonthlyLogs()
     setDeleteLoading(false)
@@ -734,9 +775,9 @@ export default function Home() {
                   <select
                     value={startTime ? startTime.split(':')[0] : ''}
                     onChange={(e) =>
-                      setStartTime(
-                        `${e.target.value}:${startTime ? startTime.split(':')[1] : '00'}`
-                      )
+                      applyTimes({
+                        start: `${e.target.value}:${startTime ? startTime.split(':')[1] : '00'}`,
+                      })
                     }
                     disabled={workInputDisabled}
                     className={`flex-1 border rounded-lg px-2 py-2 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
@@ -752,9 +793,9 @@ export default function Home() {
                   <select
                     value={startTime ? startTime.split(':')[1] : ''}
                     onChange={(e) =>
-                      setStartTime(
-                        `${startTime ? startTime.split(':')[0] : '00'}:${e.target.value}`
-                      )
+                      applyTimes({
+                        start: `${startTime ? startTime.split(':')[0] : '00'}:${e.target.value}`,
+                      })
                     }
                     disabled={workInputDisabled}
                     className={`flex-1 border rounded-lg px-2 py-2  dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
@@ -774,7 +815,9 @@ export default function Home() {
                   <select
                     value={endTime ? endTime.split(':')[0] : ''}
                     onChange={(e) =>
-                      setEndTime(`${e.target.value}:${endTime ? endTime.split(':')[1] : '00'}`)
+                      applyTimes({
+                        end: `${e.target.value}:${endTime ? endTime.split(':')[1] : '00'}`,
+                      })
                     }
                     disabled={workInputDisabled}
                     className={`flex-1 border rounded-lg px-2 py-2  dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
@@ -790,7 +833,9 @@ export default function Home() {
                   <select
                     value={endTime ? endTime.split(':')[1] : ''}
                     onChange={(e) =>
-                      setEndTime(`${endTime ? endTime.split(':')[0] : '00'}:${e.target.value}`)
+                      applyTimes({
+                        end: `${endTime ? endTime.split(':')[0] : '00'}:${e.target.value}`,
+                      })
                     }
                     disabled={workInputDisabled}
                     className={`flex-1 border rounded-lg px-2 py-2  dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
@@ -803,7 +848,7 @@ export default function Home() {
                   </select>
                   {!workInputDisabled && (
                     <button
-                      onClick={() => setIsNextDay(!isNextDay)}
+                      onClick={() => applyTimes({ nextDay: !isNextDay })}
                       className={`text-[12px] px-1.5 py-1 rounded-lg border transition shrink-0 ${
                         isNextDay
                           ? 'bg-blue-500 text-white border-blue-500'
@@ -831,7 +876,7 @@ export default function Home() {
             <input
               type="number"
               value={breakMinutes}
-              onChange={(e) => setBreakMinutes(e.target.value)}
+              onChange={(e) => applyTimes({ breakMin: e.target.value })}
               disabled={workInputDisabled}
               className={`w-full border rounded-lg px-3 py-2 mt-1 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${
                 workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''
@@ -850,7 +895,6 @@ export default function Home() {
               }`}
             />
           </div>
-          {message && <p className="text-sm text-center text-blue-500 mb-2">{message}</p>}
           {!workInputDisabled && (
             <Button onClick={handleSave} disabled={loading} fullWidth>
               {loading ? '저장 중...' : '저장'}
@@ -917,6 +961,17 @@ export default function Home() {
           )}
         </div>
 
+        {/* 출장 정산 바로가기 — 입력은 출장 정산 페이지에서 한다 (출근하지 않은 날도 입력 가능) */}
+        <Link
+          href={`/settlement?date=${dayjs(selectedDate).format('YYYY-MM-DD')}`}
+          className="flex items-center justify-between bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4 hover:bg-gray-50 dark:hover:bg-zinc-700/60 transition"
+        >
+          <span className="text-sm font-medium dark:text-white">
+            {dayjs(selectedDate).format('MM월 DD일')} 출장 정산 입력
+          </span>
+          <ChevronRight size={16} className="text-gray-400" />
+        </Link>
+
         {/* 주간 합산 */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-8">
           <div className="flex items-center gap-2 mb-3">
@@ -949,17 +1004,40 @@ export default function Home() {
             weeklyLogs.map((log) => (
               <div
                 key={log.id}
-                className="flex justify-between text-sm py-2 border-b dark:border-zinc-700 dark:text-zinc-300"
+                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b dark:border-zinc-700 dark:text-zinc-300"
               >
                 <span>{dayjs(log.date).format('MM/DD (ddd)')}</span>
-                <span>
+                {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
+                <span className="w-[8.5rem] text-center tabular-nums">
                   {log.start_time} ~ {log.end_time}
                 </span>
-                <span className="font-semibold">{calcHours(log)}시간</span>
+                <span className="font-semibold text-right">{calcHours(log)}시간</span>
               </div>
             ))
           )}
         </div>
+
+        {toast && (
+          <div
+            key={toast.id}
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-24 md:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2"
+          >
+            <span
+              className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white ${
+                toast.type === 'success' ? 'bg-green-500' : 'bg-red-500'
+              }`}
+            >
+              {toast.type === 'success' ? (
+                <Check size={14} strokeWidth={3} />
+              ) : (
+                <X size={14} strokeWidth={3} />
+              )}
+            </span>
+            <span className="text-sm text-white">{toast.text}</span>
+          </div>
+        )}
 
         <ConfirmDialog
           open={confirmingDelete}
