@@ -1,6 +1,7 @@
 ﻿import type { Metadata } from 'next'
 import './globals.css'
 import AppShell from './components/layout/AppShell'
+import { THEME_INIT_SCRIPT } from './lib/theme'
 
 export const metadata: Metadata = {
   title: '근무관리 시스템',
@@ -19,9 +20,12 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ko" className="h-full antialiased">
+    // 'dark' 클래스는 첫 페인트 전에 아래 인라인 스크립트가 <html>에 붙인다(서버가 모르는 값이라
+    // suppressHydrationWarning이 필요하다). 판정 로직은 lib/theme.ts에 있다.
+    <html lang="ko" className="h-full antialiased" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#ffffff" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <meta name="theme-color" content="#ffffff" suppressHydrationWarning />
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
         {/*
           Tailwind v4의 @import 'tailwindcss'가 빌드 시 실제 규칙으로 풀리기 때문에,

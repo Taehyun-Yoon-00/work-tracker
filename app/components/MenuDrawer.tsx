@@ -13,6 +13,7 @@ import {
   hasSidebarPermission,
 } from '../lib/sidebarConfig'
 import { X, LogOut, ChevronDown } from 'lucide-react'
+import ThemeToggle from './ThemeToggle'
 
 interface MenuDrawerProps {
   open: boolean
@@ -173,12 +174,15 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
           })}
         </nav>
 
-        {/* 하단: 프로필 + 마이페이지/관리자 + 로그아웃 */}
-        <div className="border-t border-gray-100 dark:border-zinc-700 px-3 py-3 shrink-0">
-          <div className="px-3 py-2 mb-1">
-            <p className="text-sm font-medium text-gray-700 dark:text-zinc-200 truncate">
+        {/* 하단: 프로필 + 마이페이지/관리자 + 로그아웃
+            모바일에서는 화면 맨 아래에 너무 붙어 있어 로그아웃 버튼 높이(24px)만큼 위로 띄운다.
+            (pb-3 → pb-9) */}
+        <div className="border-t border-gray-100 dark:border-zinc-700 px-3 pt-3 pb-9 shrink-0">
+          <div className="flex items-center gap-2 px-3 py-2 mb-1">
+            <p className="flex-1 min-w-0 text-sm font-medium text-gray-700 dark:text-zinc-200 truncate">
               {name || email}
             </p>
+            <ThemeToggle />
           </div>
 
           <div className="space-y-0.5">{SIDEBAR_FOOTER_ITEMS.map(renderItem)}</div>

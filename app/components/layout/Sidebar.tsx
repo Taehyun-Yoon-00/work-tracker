@@ -12,6 +12,7 @@ import {
   hasSidebarPermission,
 } from '../../lib/sidebarConfig'
 import { LogOut, ChevronDown } from 'lucide-react'
+import ThemeToggle from '../ThemeToggle'
 
 function isActivePath(pathname: string, itemPath: string) {
   if (itemPath === '/') return pathname === '/'
@@ -143,11 +144,12 @@ export default function Sidebar() {
       {/* 하단: 프로필 + 마이페이지/관리자 + 로그아웃 */}
       <div className="border-t border-gray-100 dark:border-zinc-700 px-3 py-3 shrink-0">
         <div className="flex items-center gap-2 px-3 py-2 mb-1">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-gray-700 dark:text-zinc-200 truncate">
               {name || email}
             </p>
           </div>
+          <ThemeToggle />
         </div>
 
         <div className="space-y-0.5">{SIDEBAR_FOOTER_ITEMS.map(renderItem)}</div>
