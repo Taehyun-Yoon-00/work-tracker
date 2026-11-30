@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
+import { CalendarDays } from 'lucide-react'
 import SegmentedControl from '../../ui/SegmentedControl'
 import Button from '../../ui/Button'
 import {
@@ -13,12 +14,53 @@ import {
 } from '../../../lib/settlement/domestic'
 import { Chip, INPUT_CLS, LABEL_CLS, NumberField } from '../ui'
 
-// 날짜 입력창 전용 스타일. 모바일 iOS에서 칸을 넘치지 않게 하는 설정을 담았다.
-// (appearance-none + 고정 높이 + 좁은 화면용 작은 글자/좌우 여백, sm 이상에서는 다른 입력창과 같은 크기)
-// INPUT_CLS를 덧씌우면 px-2/px-3, text-[13px]/text-sm처럼 같은 속성의 클래스가 충돌해서
-// 어느 쪽이 이길지 클래스 순서가 아니라 CSS 생성 순서로 정해지므로, 여기서는 따로 전부 적는다.
-const DATE_INPUT_CLS =
-  'block w-full min-w-0 max-w-full appearance-none [-webkit-appearance:none] h-[38px] border rounded-lg px-2 sm:px-3 text-[13px] sm:text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200'
+/**
+ * 날짜 입력칸.
+ * - sm 이상(PC): 기본 date 입력창 그대로.
+ * - sm 미만(모바일): iOS Safari는 date 입력창을 칸 너비에 맞춰 줄이지 못하고(옆 칸을 덮음),
+ *   appearance-none으로 모양을 빼면 이번엔 높이가 늘고 글자가 위로 쏠린다. 입력창 안쪽 배치를
+ *   iOS가 제멋대로 그리는 게 원인이라, 보이는 칸은 우리가 직접 그리고(고정 높이, 글자 세로 가운데)
+ *   진짜 date 입력창은 그 위에 투명하게 덮어 둔다. 탭하면 평소처럼 날짜 선택창이 열린다.
+ *   덮인 입력창이 칸 밖으로 삐져나가 옆 칸의 탭을 가로채지 않도록 칸을 overflow-hidden으로 자른다.
+ */
+function DateField({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: DateStr
+  min: DateStr
+  max: DateStr
+  onChange: (v: DateStr) => void
+}) {
+  const valid = dayjs(value).isValid()
+  return (
+    <div className="min-w-0">
+      <label className={LABEL_CLS}>{label}</label>
+      <div className="relative rounded-lg max-sm:overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="sm:hidden flex items-center justify-between gap-1 h-[38px] px-3 border rounded-lg text-sm bg-white dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+        >
+          <span className="truncate">{valid ? dayjs(value).format('YYYY-MM-DD') : '날짜 선택'}</span>
+          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-gray-400 dark:text-zinc-400" />
+        </div>
+        <input
+          type="date"
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
+          className={`${INPUT_CLS} min-w-0 max-w-full max-sm:absolute max-sm:inset-0 max-sm:h-full max-sm:opacity-0`}
+        />
+      </div>
+    </div>
+  )
+}
 
 export interface BulkForm {
   start: DateStr
@@ -134,35 +176,21 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
         출장여비 시트에만 표시돼요. 교통비·목적은 날짜별로 따로 입력하세요.
       </p>
 
-      {/* 시작일/종료일은 모바일에서도 나란히 두 칸으로 둔다.
-          iOS Safari는 date 입력창을 기본 모양(네이티브 appearance) 그대로 그리면 width:100%를
-          무시하고 내용 너비로 그려서 옆 칸을 덮는다. appearance-none으로 네이티브 모양을 빼서
-          칸 너비를 따르게 하고(값이 항상 있으니 높이는 h-[38px]로 고정), 좁은 화면에서는 글자와
-          좌우 여백도 줄인다. 그래도 넘치는 경우를 대비해 칸 자체도 max-sm:overflow-hidden으로
-          잘라서 옆 칸을 침범하지 못하게 한다. */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="min-w-0 max-sm:overflow-hidden">
-          <label className={LABEL_CLS}>시작일</label>
-          <input
-            type="date"
-            min={first}
-            max={last}
-            value={form.start}
-            onChange={(e) => set({ start: e.target.value })}
-            className={DATE_INPUT_CLS}
-          />
-        </div>
-        <div className="min-w-0 max-sm:overflow-hidden">
-          <label className={LABEL_CLS}>종료일</label>
-          <input
-            type="date"
-            min={first}
-            max={last}
-            value={form.end}
-            onChange={(e) => set({ end: e.target.value })}
-            className={DATE_INPUT_CLS}
-          />
-        </div>
+        <DateField
+          label="시작일"
+          value={form.start}
+          min={first}
+          max={last}
+          onChange={(v) => set({ start: v })}
+        />
+        <DateField
+          label="종료일"
+          value={form.end}
+          min={first}
+          max={last}
+          onChange={(v) => set({ end: v })}
+        />
       </div>
 
       <div>
