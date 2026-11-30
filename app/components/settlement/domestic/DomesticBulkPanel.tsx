@@ -13,6 +13,13 @@ import {
 } from '../../../lib/settlement/domestic'
 import { Chip, INPUT_CLS, LABEL_CLS, NumberField } from '../ui'
 
+// 날짜 입력창 전용 스타일. 모바일 iOS에서 칸을 넘치지 않게 하는 설정을 담았다.
+// (appearance-none + 고정 높이 + 좁은 화면용 작은 글자/좌우 여백, sm 이상에서는 다른 입력창과 같은 크기)
+// INPUT_CLS를 덧씌우면 px-2/px-3, text-[13px]/text-sm처럼 같은 속성의 클래스가 충돌해서
+// 어느 쪽이 이길지 클래스 순서가 아니라 CSS 생성 순서로 정해지므로, 여기서는 따로 전부 적는다.
+const DATE_INPUT_CLS =
+  'block w-full min-w-0 max-w-full appearance-none [-webkit-appearance:none] h-[38px] border rounded-lg px-2 sm:px-3 text-[13px] sm:text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200'
+
 export interface BulkForm {
   start: DateStr
   end: DateStr
@@ -127,10 +134,14 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
         출장여비 시트에만 표시돼요. 교통비·목적은 날짜별로 따로 입력하세요.
       </p>
 
-      {/* 모바일(특히 iOS)의 date 입력창은 내용 때문에 최소 너비가 정해져 있어, 그리드 칸이 그보다
-          좁아지면 옆 칸을 덮는다. 칸(div)과 입력창 모두 min-w-0을 줘서 칸 너비에 맞춰 줄어들게 한다. */}
+      {/* 시작일/종료일은 모바일에서도 나란히 두 칸으로 둔다.
+          iOS Safari는 date 입력창을 기본 모양(네이티브 appearance) 그대로 그리면 width:100%를
+          무시하고 내용 너비로 그려서 옆 칸을 덮는다. appearance-none으로 네이티브 모양을 빼서
+          칸 너비를 따르게 하고(값이 항상 있으니 높이는 h-[38px]로 고정), 좁은 화면에서는 글자와
+          좌우 여백도 줄인다. 그래도 넘치는 경우를 대비해 칸 자체도 max-sm:overflow-hidden으로
+          잘라서 옆 칸을 침범하지 못하게 한다. */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:overflow-hidden">
           <label className={LABEL_CLS}>시작일</label>
           <input
             type="date"
@@ -138,10 +149,10 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
             max={last}
             value={form.start}
             onChange={(e) => set({ start: e.target.value })}
-            className={`${INPUT_CLS} min-w-0 max-w-full`}
+            className={DATE_INPUT_CLS}
           />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:overflow-hidden">
           <label className={LABEL_CLS}>종료일</label>
           <input
             type="date"
@@ -149,7 +160,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
             max={last}
             value={form.end}
             onChange={(e) => set({ end: e.target.value })}
-            className={`${INPUT_CLS} min-w-0 max-w-full`}
+            className={DATE_INPUT_CLS}
           />
         </div>
       </div>
