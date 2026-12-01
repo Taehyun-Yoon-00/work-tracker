@@ -2547,7 +2547,7 @@ export default function OrgPage() {
       className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28"
       onClick={() => setMenuOpenId(null)}
     >
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-5xl mx-auto">
         {/* ---------- 헤더 ---------- */}
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2 mb-4">
           <div className="flex items-start justify-between gap-2">
