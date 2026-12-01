@@ -56,7 +56,6 @@ export default function Home() {
   const [vacationLoading, setVacationLoading] = useState(false)
   const [isLocked, setIsLocked] = useState(false)
   const [monthlyLogs, setMonthlyLogs] = useState<any[]>([])
-  const [commutePlan, setCommutePlan] = useState<string | null>(null)
   const [isRemote, setIsRemote] = useState(false)
   const [remoteLoading, setRemoteLoading] = useState(false)
   const [deleteLoading, setDeleteLoading] = useState(false)
@@ -85,7 +84,6 @@ export default function Home() {
       fetchMonthlyLogs()
       fetchMonthlyVacations()
       fetchMonthlyRemoteWorks()
-      fetchMonthCommutePlans()
       fetchVacation(selectedDate)
       fetchDayLog(selectedDate)
       fetchRemote(selectedDate)
@@ -156,17 +154,6 @@ export default function Home() {
 
   const loadSubstituteHolidays = async () => {
     setSubstituteHolidays(await fetchSubstituteHolidays())
-  }
-
-  const fetchCommutePlan = async () => {
-    const weekStart = dayjs(selectedDate).startOf('isoWeek').format('YYYY-MM-DD')
-    const { data } = await supabase
-      .from('commute_plans')
-      .select('commute_time')
-      .eq('user_id', user.id)
-      .eq('week_start', weekStart)
-      .single()
-    setCommutePlan(data?.commute_time || null)
   }
 
   const fetchMattersFor = async (workLogId: string): Promise<MatterEntry[]> => {
@@ -535,47 +522,6 @@ export default function Home() {
   }
   const getWeekStart = (date: Date) => dayjs(date).startOf('isoWeek').format('YYYY-MM-DD')
 
-  const [weekPlans, setWeekPlans] = useState<{ [key: string]: string }>({})
-
-  const fetchMonthCommutePlans = async () => {
-    const { data } = await supabase
-      .from('commute_plans')
-      .select('week_number, commute_time')
-      .eq('user_id', user.id)
-    if (data) {
-      const plans: { [key: string]: string } = {}
-      data.forEach((d) => {
-        plans[String(d.week_number)] = d.commute_time
-      })
-      setWeekPlans(plans)
-    }
-  }
-
-  const handleCommutePlan = async (weekNumber: string, time: string) => {
-    if (weekPlans[weekNumber] === time) {
-      await supabase
-        .from('commute_plans')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('week_number', parseInt(weekNumber))
-      setWeekPlans((prev) => {
-        const n = { ...prev }
-        delete n[weekNumber]
-        return n
-      })
-    } else {
-      await supabase.from('commute_plans').upsert(
-        {
-          user_id: user.id,
-          week_number: parseInt(weekNumber),
-          commute_time: time,
-        },
-        { onConflict: 'user_id,week_number' }
-      )
-      setWeekPlans((prev) => ({ ...prev, [weekNumber]: time }))
-    }
-  }
-
   // 원격근무인 날은 날짜 숫자 아래에 점으로 표시 (위치/색은 globals.css의 .wt-remote-dot)
   const getTileContent = ({ date, view }: { date: Date; view: string }) => {
     if (view !== 'month') return null
@@ -597,16 +543,21 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-2xl lg:max-w-5xl mx-auto">
         {/* 헤더 */}
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-xl font-semibold dark:text-white">근무시간 기록</h1>
         </div>
 
+        {/* 모바일: 위에서 아래로 한 줄 / PC(lg 이상): 왼쪽 달력·휴가칩(스크롤해도 고정) + 오른쪽 입력 영역
+            (출장 정산 페이지와 같은 22rem + 나머지 구성) */}
+        <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-4 lg:items-start">
+        {/* 왼쪽: 스크롤과 무관하게 화면에 고정 (TopNav 높이 2.75rem + 여백). 화면이 낮으면 이 안에서만 스크롤 */}
+        <div className="lg:sticky lg:top-[3.75rem] lg:max-h-[calc(100dvh-4.5rem)] lg:overflow-y-auto">
         {/* 달력 */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
-          <div className="flex items-start gap-2 w-full">
-            <div className="min-w-0 w-[350px] max-w-full">
+          <div className="w-full">
+            <div className="min-w-0 w-[350px] max-w-full mx-auto">
               {/* 월 이동 + 년/월 선택 (팀 캘린더와 같은 화살표 + 라벨 구성) */}
               <div className="flex items-center justify-center gap-1 mb-2 px-0.5">
                 <button
@@ -691,51 +642,6 @@ export default function Home() {
                 formatDay={(_, date) => String(date.getDate())}
               />
             </div>
-
-            {/* 주차별 출근예정 버튼 */}
-            <div className="flex flex-col shrink-0 mt-[73px] sm:mt-[77px]">
-              {(() => {
-                const monthStart = dayjs(selectedDate).startOf('month')
-                const monthEnd = dayjs(selectedDate).endOf('month')
-                const firstWeekStart = monthStart.startOf('isoWeek')
-                const weeks = []
-                let current = firstWeekStart
-                while (current.isBefore(monthEnd) || current.isSame(monthEnd, 'day')) {
-                  weeks.push(current)
-                  current = current.add(1, 'week')
-                }
-                return weeks.map((weekStart, index) => {
-                  const weekNumber = String(index + 1)
-                  const plan = weekPlans[weekNumber]
-                  return (
-                    <div key={weekNumber} className="flex items-center justify-center h-8 sm:h-11">
-                      <div className="flex gap-0.5">
-                        <button
-                          onClick={() => handleCommutePlan(weekNumber, '8시')}
-                          className={`text-[12px] w-6 py-1.5 rounded-lg border transition ${
-                            plan === '8시'
-                              ? 'bg-blue-500 text-white border-blue-500'
-                              : 'bg-white dark:bg-zinc-700 text-gray-400 dark:text-zinc-300 border-gray-300 dark:border-zinc-500'
-                          }`}
-                        >
-                          8시
-                        </button>
-                        <button
-                          onClick={() => handleCommutePlan(weekNumber, '9시')}
-                          className={`text-[12px] w-6 py-1.5 rounded-lg border transition ${
-                            plan === '9시'
-                              ? 'bg-green-500 text-white border-green-500'
-                              : 'bg-white dark:bg-zinc-700 text-gray-400 dark:text-zinc-300 border-gray-300 dark:border-zinc-500'
-                          }`}
-                        >
-                          9시
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })
-              })()}
-            </div>
           </div>
         </div>
         {/* 휴가 · 원격근무 — 누르면 바로 저장되는 칩. 선택된 칩은 ✕(다시 누르면 취소).
@@ -783,6 +689,10 @@ export default function Home() {
           </div>
         </div>
 
+        </div>
+
+        {/* 오른쪽: 입력/요약 영역 (페이지 스크롤은 이 영역이 담당) */}
+        <div className="min-w-0">
         {/* 근무시간 입력 */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
           <div className="flex justify-between items-center mb-3">
@@ -813,7 +723,7 @@ export default function Home() {
             </p>
           )}
           <div className="flex gap-2 mb-2">
-            <div className="flex gap-20 mb-2">
+            <div className="flex gap-20 lg:gap-6 mb-2">
               <div className="flex-1">
                 <label className="text-sm text-gray-500 dark:text-zinc-400">출근</label>
                 <div className="flex gap-1 mt-1">
@@ -1000,6 +910,9 @@ export default function Home() {
               </div>
             ))
           )}
+        </div>
+
+        </div>
         </div>
 
         {toast && (
