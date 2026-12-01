@@ -904,7 +904,7 @@ export default function Home() {
                 <span>{dayjs(log.date).format('MM/DD (ddd)')}</span>
                 {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
                 <span className="w-[8.5rem] text-center tabular-nums">
-                  {log.start_time} ~ {log.end_time}
+                  {log.start_time?.slice(0, 5)} ~ {log.end_time?.slice(0, 5)}
                 </span>
                 <span className="font-semibold text-right">{calcHours(log)}시간</span>
               </div>
