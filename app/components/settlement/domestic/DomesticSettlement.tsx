@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { isHoliday } from '../../../lib/holidays'
@@ -200,6 +200,18 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
   const visibleDates = filter === 'filled' ? dates.filter((d) => isDayFilled(entries[d])) : dates
   // 근무기록에서 넘어온 날짜는 목록에서 살짝 강조해 준다.
   const highlightStr = initialDate ? dayjs(initialDate).format('YYYY-MM-DD') : null
+
+  // 근무기록에서 ?date= 로 넘어온 경우에만 initialDate가 있다(사이드 드로어로 직접 열면 없음).
+  // 목록이 그려진 뒤 해당 날짜 행으로 한 번만 스크롤한다.
+  const didScrollToInitial = useRef(false)
+  useEffect(() => {
+    if (!highlightStr || didScrollToInitial.current || loadStatus !== 'ready') return
+    const el = document.querySelector<HTMLElement>(`[data-settle-date="${highlightStr}"]`)
+    if (!el) return
+    didScrollToInitial.current = true
+    // 펼쳐진 입력 영역까지 레이아웃이 자리 잡은 다음 프레임에 이동
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }))
+  }, [highlightStr, loadStatus, visibleDates])
 
   // 정산월 이동 (달을 옮기기 전에 저장을 마친다)
   const monthNav = (
@@ -471,7 +483,8 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                   return (
                     <li
                       key={d}
-                      className={`py-1 ${d === highlightStr ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''}`}
+                      data-settle-date={d}
+                      className={`py-1 scroll-mt-16 ${d === highlightStr ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''}`}
                     >
                       <button
                         type="button"
