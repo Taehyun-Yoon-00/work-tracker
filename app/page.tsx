@@ -738,6 +738,51 @@ export default function Home() {
             </div>
           </div>
         </div>
+        {/* 휴가 · 원격근무 — 누르면 바로 저장되는 칩. 선택된 칩은 ✕(다시 누르면 취소).
+            좁은 화면: 휴가 4개 한 줄 + 원격근무 한 줄 / 넓은 화면: 5개 한 줄 */}
+        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
+          <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
+            {[
+              { type: 'annual', label: '연차' },
+              { type: 'morning', label: '오전반차' },
+              { type: 'afternoon', label: '오후반차' },
+              { type: 'special', label: '특휴/대휴' },
+            ].map(({ type, label }) => (
+              <button
+                key={type}
+                onClick={() => handleVacation(type)}
+                disabled={vacationLoading}
+                aria-pressed={vacation === type}
+                title={vacation === type ? '다시 누르면 취소돼요' : undefined}
+                className={`py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
+                  vacation === type
+                    ? 'bg-orange-500 text-white dark:bg-orange-700 dark:text-orange-50'
+                    : 'bg-orange-50 text-orange-500 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950/80'
+                }`}
+              >
+                {label}
+                {vacation === type && <X size={12} strokeWidth={3} />}
+              </button>
+            ))}
+            <button
+              onClick={handleRemote}
+              disabled={remoteLoading || isAnnualVacation}
+              aria-pressed={isRemote}
+              title={isRemote ? '다시 누르면 취소돼요' : undefined}
+              className={`col-span-4 sm:col-span-1 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
+                isRemote
+                  ? 'bg-indigo-500 text-white dark:bg-indigo-700 dark:text-indigo-50'
+                  : isAnnualVacation
+                    ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
+                    : 'bg-indigo-50 text-indigo-500 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950/80'
+              }`}
+            >
+              원격근무
+              {isRemote && <X size={12} strokeWidth={3} />}
+            </button>
+          </div>
+        </div>
+
         {/* 근무시간 입력 */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
           <div className="flex justify-between items-center mb-3">
@@ -901,51 +946,6 @@ export default function Home() {
             </Button>
           )}
         </div>
-        {/* 휴가 · 원격근무 — 누르면 바로 저장되는 칩. 선택된 칩은 ✕(다시 누르면 취소).
-            좁은 화면: 휴가 4개 한 줄 + 원격근무 한 줄 / 넓은 화면: 5개 한 줄 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
-          <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
-            {[
-              { type: 'annual', label: '연차' },
-              { type: 'morning', label: '오전반차' },
-              { type: 'afternoon', label: '오후반차' },
-              { type: 'special', label: '특휴/대휴' },
-            ].map(({ type, label }) => (
-              <button
-                key={type}
-                onClick={() => handleVacation(type)}
-                disabled={vacationLoading}
-                aria-pressed={vacation === type}
-                title={vacation === type ? '다시 누르면 취소돼요' : undefined}
-                className={`py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
-                  vacation === type
-                    ? 'bg-orange-500 text-white dark:bg-orange-700 dark:text-orange-50'
-                    : 'bg-orange-50 text-orange-500 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950/80'
-                }`}
-              >
-                {label}
-                {vacation === type && <X size={12} strokeWidth={3} />}
-              </button>
-            ))}
-            <button
-              onClick={handleRemote}
-              disabled={remoteLoading || isAnnualVacation}
-              aria-pressed={isRemote}
-              title={isRemote ? '다시 누르면 취소돼요' : undefined}
-              className={`col-span-4 sm:col-span-1 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
-                isRemote
-                  ? 'bg-indigo-500 text-white dark:bg-indigo-700 dark:text-indigo-50'
-                  : isAnnualVacation
-                    ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
-                    : 'bg-indigo-50 text-indigo-500 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950/80'
-              }`}
-            >
-              원격근무
-              {isRemote && <X size={12} strokeWidth={3} />}
-            </button>
-          </div>
-        </div>
-
         {/* 출장 정산 바로가기 — 입력은 출장 정산 페이지에서 한다 (출근하지 않은 날도 입력 가능) */}
         <Link
           href={`/settlement?date=${dayjs(selectedDate).format('YYYY-MM-DD')}`}
