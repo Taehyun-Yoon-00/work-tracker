@@ -1,0 +1,87 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import dayjs from 'dayjs'
+import { supabase } from '../../lib/supabase'
+import SectionHeader from '../ui/SectionHeader'
+
+interface VacationStatusCardProps {
+  userId: string
+  /** 값이 바뀌면 사용 일수를 다시 불러온다 (휴가를 저장/취소한 직후 갱신용) */
+  refreshKey?: unknown
+}
+
+/**
+ * 올해 휴가 현황 카드 (마이페이지의 같은 카드와 같은 모양/계산).
+ * 연차 1일, 반차 0.5일, 특휴/대휴 0일로 세고, 집계 기간은 4월 1일 ~ 다음 해 3월 31일이다.
+ */
+export default function VacationStatusCard({ userId, refreshKey }: VacationStatusCardProps) {
+  const [totalVacation, setTotalVacation] = useState(0)
+  const [usedVacation, setUsedVacation] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      const now = dayjs()
+      const fiscalYearStart = now.month() >= 3 ? now.year() : now.year() - 1
+      const [{ data: profile }, { data: vacations }] = await Promise.all([
+        supabase.from('profiles').select('total_vacation').eq('id', userId).single(),
+        supabase
+          .from('vacations')
+          .select('type')
+          .eq('user_id', userId)
+          .gte('date', `${fiscalYearStart}-04-01`)
+          .lte('date', `${fiscalYearStart + 1}-03-31`),
+      ])
+      if (cancelled) return
+      setTotalVacation(profile?.total_vacation || 0)
+      if (vacations) {
+        setUsedVacation(
+          vacations.reduce((acc, v) => {
+            if (v.type === 'annual') return acc + 1
+            if (v.type === 'morning' || v.type === 'afternoon') return acc + 0.5
+            return acc
+          }, 0)
+        )
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [userId, refreshKey])
+
+  const remaining = totalVacation - usedVacation
+
+  return (
+    <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+      <SectionHeader className="mb-3">올해 휴가 현황</SectionHeader>
+      <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-4">
+        <div className="text-center">
+          <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">총 휴가</p>
+          <p className="text-lg font-semibold dark:text-white">{totalVacation}일</p>
+        </div>
+        <div className="text-center">
+          <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">사용</p>
+          <p className="text-lg font-semibold text-orange-500">{usedVacation}일</p>
+        </div>
+        <div className="text-center">
+          <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">잔여</p>
+          <p className="text-lg font-semibold text-blue-500">{remaining}일</p>
+        </div>
+      </div>
+      <div className="w-full bg-gray-100 dark:bg-zinc-700 rounded-full h-2">
+        <div
+          className="bg-blue-500 h-2 rounded-full transition-all"
+          style={{
+            width: totalVacation > 0 ? `${Math.max(0, (remaining / totalVacation) * 100)}%` : '0%',
+          }}
+        />
+      </div>
+      <div className="flex justify-between text-xs text-gray-500 dark:text-zinc-400 mt-1">
+        <span>0일</span>
+        <span>{totalVacation}일</span>
+      </div>
+    </div>
+  )
+}

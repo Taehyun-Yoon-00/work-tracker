@@ -24,6 +24,7 @@ import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
 import Button from './components/ui/Button'
 import StatCard from './components/ui/StatCard'
+import VacationStatusCard from './components/vacation/VacationStatusCard'
 import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
 
 export default function Home() {
@@ -689,6 +690,12 @@ export default function Home() {
           </div>
         </div>
 
+        {/* 휴가 현황 — PC(왼쪽 고정 영역)에서만 표시. 모바일은 마이페이지에서 확인 */}
+        {user && (
+          <div className="hidden lg:block">
+            <VacationStatusCard userId={user.id} refreshKey={vacation} />
+          </div>
+        )}
         </div>
 
         {/* 오른쪽: 입력/요약 영역 (페이지 스크롤은 이 영역이 담당) */}
