@@ -1184,6 +1184,10 @@ function ApprovalPageContent() {
             message={message}
             onSelectType={(type) => {
               setRequestType(type)
+              // 날짜 그룹이 하나도 없으면 기본으로 빈 그룹 1개를 미리 띄워둔다
+              setDateGroups((prev) =>
+                prev.length === 0 ? [{ dates: [], vacationType: 'annual' }] : prev
+              )
               setStep(2)
             }}
             onBack={() => setStep(1)}
