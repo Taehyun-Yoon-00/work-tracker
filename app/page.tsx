@@ -919,8 +919,8 @@ export default function Home() {
                 disabled={vacationLoading}
                 className={`flex-1 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 ${
                   vacation === type
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-orange-50 text-orange-500 hover:bg-orange-100'
+                    ? 'bg-orange-500 text-white dark:bg-orange-700 dark:text-orange-50'
+                    : 'bg-orange-50 text-orange-500 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950/80'
                 }`}
               >
                 {vacation === type && <Check size={14} strokeWidth={2.5} />}
@@ -945,10 +945,10 @@ export default function Home() {
             disabled={remoteLoading || isAnnualVacation}
             className={`w-full py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1 ${
               isRemote
-                ? 'bg-indigo-500 text-white'
+                ? 'bg-indigo-500 text-white dark:bg-indigo-700 dark:text-indigo-50'
                 : isAnnualVacation
                   ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
-                  : 'bg-indigo-50 text-indigo-500 hover:bg-indigo-100'
+                  : 'bg-indigo-50 text-indigo-500 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950/80'
             }`}
           >
             {isRemote && <Check size={14} strokeWidth={2.5} />}

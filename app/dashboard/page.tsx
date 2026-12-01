@@ -25,6 +25,12 @@ import SectionHeader from '../components/ui/SectionHeader'
 import SegmentedControl from '../components/ui/SegmentedControl'
 import UnitStatBarRow from '../components/ui/UnitStatBarRow'
 
+// 주차별 근무시간 표 폭 (rem). 대시보드 컨테이너가 max-w-2xl(672px)이라, 카드 안쪽(≈640px)에
+// 이름 열 + 주차 6개가 스크롤 없이 들어가야 한다: 5.5 + 6 × 5.5 = 38.5rem(616px).
+// 가장 긴 줄은 괄호·h를 뺀 "999.75 · 999.75"(11px, tabular-nums ≈ 84px)라 열 폭 88px에 들어간다.
+const NAME_COL_REM = 5.5
+const WEEK_COL_MIN_REM = 5.5
+
 // 대시보드 조회 범위 (req 6).
 // - team: 팀장(team_members.role='admin') 기본 범위. 팀 하나.
 // - department: 부장 기본 범위. 이 부서(부서 직속 + 산하 모든 팀).
@@ -770,10 +776,13 @@ export default function DashboardPage() {
                   표시할 데이터가 없어요.
                 </p>
               ) : (
-                <table className="w-full table-fixed text-sm min-w-[420px]">
-                  {/* 이름 열은 고정폭, 나머지 주차 열은 남은 폭을 똑같이 나눠 가진다(등간격). */}
+                <table
+                  className="w-full table-fixed text-sm"
+                  style={{ minWidth: `${NAME_COL_REM + weeks.length * WEEK_COL_MIN_REM}rem` }}
+                >
+                  {/* 이름 열은 고정폭, 주차 열은 등간격. 표 최소 폭 = 이름 열 + 주차 수 × WEEK_COL_MIN_REM이라 좁은 화면에서는 겹치지 않고 카드 안에서 가로 스크롤된다. */}
                   <colgroup>
-                    <col className="w-[5.5rem] sm:w-28" />
+                    <col style={{ width: `${NAME_COL_REM}rem` }} />
                     {weeks.map((w) => (
                       <col key={w.start} />
                     ))}
@@ -782,7 +791,7 @@ export default function DashboardPage() {
                     <tr className="border-b dark:border-zinc-700 text-gray-500 dark:text-zinc-400">
                       <th className="py-2 text-left font-medium">{UNIT_NAME_HEADER[unitLevel]}</th>
                       {weeks.map((w) => (
-                        <th key={w.start} className="py-2 text-right font-medium whitespace-nowrap">
+                        <th key={w.start} className="py-2 pl-1 text-right font-medium whitespace-nowrap">
                           {/* 모바일에서는 "1/1\n~1/7"처럼 두 줄로 나눠 옆 주차와 붙어 보이지 않게 한다. */}
                           {w.label.split('~')[0]}
                           <br className="sm:hidden" />~{w.label.split('~')[1]}
@@ -828,13 +837,13 @@ export default function DashboardPage() {
                             {row.weekStats.map((stat, i) => (
                               <td
                                 key={i}
-                                className="py-2 text-right dark:text-zinc-200 whitespace-nowrap"
+                                className="py-2 pl-1 text-right dark:text-zinc-200 whitespace-nowrap tabular-nums"
                               >
                                 <div className="font-medium">{stat.total}h</div>
                                 <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                  (<span className="text-blue-500">{stat.weekday}h</span>
+                                  <span className="text-blue-500">{stat.weekday}</span>
                                   <span> · </span>
-                                  <span className="text-orange-500">{stat.holiday}h</span>)
+                                  <span className="text-orange-500">{stat.holiday}</span>
                                 </div>
                               </td>
                             ))}
@@ -854,13 +863,13 @@ export default function DashboardPage() {
                                 {m.weekStats.map((stat, i) => (
                                   <td
                                     key={i}
-                                    className="py-2 text-right dark:text-zinc-200 whitespace-nowrap"
+                                    className="py-2 pl-1 text-right dark:text-zinc-200 whitespace-nowrap tabular-nums"
                                   >
                                     <div className="font-medium">{stat.total}h</div>
                                     <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                      (<span className="text-blue-500">{stat.weekday}h</span>
+                                      <span className="text-blue-500">{stat.weekday}</span>
                                       <span> · </span>
-                                      <span className="text-orange-500">{stat.holiday}h</span>)
+                                      <span className="text-orange-500">{stat.holiday}</span>
                                     </div>
                                   </td>
                                 ))}

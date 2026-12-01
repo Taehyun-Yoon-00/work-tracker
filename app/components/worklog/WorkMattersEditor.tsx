@@ -184,7 +184,7 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
         <button
           type="button"
           onClick={addEntry}
-          className="w-full mt-2 py-2 rounded-lg text-sm font-medium bg-blue-50 text-blue-500 hover:bg-blue-100 dark:bg-zinc-700 dark:text-zinc-300"
+          className="w-full mt-2 py-2 rounded-lg text-sm font-medium bg-blue-50 text-blue-500 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:border dark:border-blue-800/70 dark:hover:bg-blue-950"
         >
           + 안건 추가
         </button>
