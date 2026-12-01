@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
   // 파일명: TRENGKR_YY年_MM月_国内出張費_이니셜
   const yy = String(year).slice(-2)
   const mm = String(month).padStart(2, '0')
-  const filename = `TRENGKR_${yy}年_${mm}月_国内出張費_${reportFileNameLabel(profile, '이름미설정')}.xlsx`
+  const filename = `TRENGKR ${yy}年 ${mm}月 国内出張費 ${reportFileNameLabel(profile, '이름미설정')}.xlsx`
 
   return new NextResponse(out as any, {
     status: 200,
