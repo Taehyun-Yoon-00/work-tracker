@@ -4,6 +4,7 @@ import { X, Palmtree, Laptop, Building2 } from 'lucide-react'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import { weekendClassName } from '@/app/lib/dates'
+import { koCalendarProps } from '@/app/lib/koDatePicker'
 
 // ApprovalCard/ApprovalDetailModal과 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
@@ -222,6 +223,7 @@ export default function RequestModal({
                       </button>
                     </div>
                     <DatePicker
+                      {...koCalendarProps}
                       multiple
                       portal
                       portalTarget={document.body}

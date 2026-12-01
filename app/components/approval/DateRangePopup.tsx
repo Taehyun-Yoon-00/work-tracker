@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Calendar, DateObject } from 'react-multi-date-picker'
 import { weekendClassName } from '@/app/lib/dates'
+import { koCalendarProps } from '@/app/lib/koDatePicker'
 import Button from '../ui/Button'
 
 interface DateRangePopupProps {
@@ -49,6 +50,7 @@ export default function DateRangePopup({
         <Calendar
           value={range}
           onChange={(dates: any) => setRange(dates)}
+          {...koCalendarProps}
           range
           numberOfMonths={2}
           shadow={false}
