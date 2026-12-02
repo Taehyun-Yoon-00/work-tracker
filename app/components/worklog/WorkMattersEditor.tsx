@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { X, Check, AlertCircle } from 'lucide-react'
 import {
   MatterFields,
   getMatterPresets,
@@ -193,14 +193,30 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
         </button>
       )}
 
+      {/* 공수 합계가 총 근무시간과 맞아야 저장할 수 있다. 저장 전에 가장 많이 막히는 지점이라
+          색만이 아니라 아이콘과 문구로 맞음·부족·초과를 알려 준다. */}
       <p
-        className={`text-xs mt-2 text-right ${matches ? 'text-gray-500 dark:text-zinc-400' : 'text-red-600 dark:text-red-400'}`}
+        aria-live="polite"
+        className={`mt-2 flex items-center justify-end gap-1.5 text-sm tabular-nums ${
+          totalHours <= 0
+            ? 'text-gray-600 dark:text-zinc-400'
+            : matches
+              ? 'text-green-700 dark:text-green-400'
+              : 'text-red-600 dark:text-red-400'
+        }`}
       >
-        입력한 시간 합계 {formatHours(sumHours)} / 총 근무시간 {formatHours(totalHours)}
-        {!matches &&
-          (diff > 0
-            ? ` (${formatHours(diff)} 부족)`
-            : ` (${formatHours(Math.abs(diff))} 초과)`)}
+        {totalHours > 0 &&
+          (matches ? (
+            <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+          ) : (
+            <AlertCircle size={14} strokeWidth={2.5} aria-hidden="true" />
+          ))}
+        <span>
+          공수 합계 {formatHours(sumHours)} / 총 근무 {formatHours(totalHours)}
+          {totalHours > 0 &&
+            !matches &&
+            (diff > 0 ? ` · ${formatHours(diff)} 부족` : ` · ${formatHours(Math.abs(diff))} 초과`)}
+        </span>
       </p>
     </div>
   )

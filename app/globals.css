@@ -61,7 +61,8 @@ body {
  * - 상단 헤더+요일 줄 높이와 날짜 칸 높이는 page.tsx의 주차별 출근예정 버튼 위치
  *   (mt-[73px] sm:mt-[77px], 행 높이 h-8 sm:h-11)와 맞물려 있으므로 바꿀 때 같이 맞춘다.
  */
-:root .react-calendar {
+:root .react-calendar,
+:root .wt-legend {
   --wt-line: #f3f4f6; /* 요일 줄 + 격자 선: gray-100 (팀 달력과 동일) */
   /* 이전/다음 달 칸 배경. 팀 달력 코드에는 gray-50/60이 적혀 있지만 같은 칸의 bg-white와 충돌해
      라이트 모드에서는 실제로 적용되지 않는다(흰색). 화면에 보이는 모습 그대로 맞춘다. */
@@ -298,7 +299,8 @@ body {
 }
 
 /* ---------- 다크모드 ---------- */
-:root.dark .react-calendar {
+:root.dark .react-calendar,
+:root.dark .wt-legend {
   --wt-line: #3f3f46; /* zinc-700 (팀 달력과 동일) */
   /* 팀 달력의 zinc-900/40이 격자 배경(zinc-700) 위에 반투명으로 섞여 보이는 색과 같다 */
   --wt-neighbor-bg: #2f2f34;

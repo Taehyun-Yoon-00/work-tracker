@@ -27,6 +27,8 @@ import type { VacationType } from './lib/types'
 import Button from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from './components/ui/field'
 import VacationStatusCard from './components/vacation/VacationStatusCard'
+import DaySummary from './components/worklog/DaySummary'
+import Badge from './components/ui/Badge'
 import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
 
 /** 받침에 맞춰 "로/으로"를 붙인다 (ㄹ 받침은 "로"): 연차로, 특휴/대휴로 */
@@ -402,6 +404,8 @@ export default function Home() {
   }
 
   const workInputDisabled = isLocked || isAnnualVacation || dayLoadError
+  // 저장된 기록은 폼 대신 읽기 전용 요약으로 보여준다 (수정을 누르면 폼으로)
+  const showSummary = isLocked && hasSavedLog && !dayLoadError && !isAnnualVacation
 
   const calcCurrentTotalHours = () => {
     if (!startTime || !endTime) return 0
@@ -658,7 +662,7 @@ export default function Home() {
       <div className="max-w-2xl lg:max-w-5xl mx-auto">
         {/* 헤더 */}
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">근무시간 기록</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">근무기록</h1>
         </div>
 
         {/* 모바일: 위에서 아래로 한 줄 / PC(lg 이상): 왼쪽 달력·휴가칩(스크롤해도 고정) + 오른쪽 입력 영역
@@ -754,6 +758,33 @@ export default function Home() {
                 // 날짜는 "26일"이 아니라 숫자만 표시
                 formatDay={(_, date) => String(date.getDate())}
               />
+              {/* 칸 색이 무슨 뜻인지 바로 알 수 있게 범례를 둔다. 색 값은 달력과 같은 CSS 변수(--wt-*)를 쓴다. */}
+              <ul className="wt-legend mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-zinc-400">
+                <li className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-work)' }} aria-hidden="true" />
+                  근무
+                </li>
+                <li className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-vac)' }} aria-hidden="true" />
+                  휴가
+                </li>
+                <li className="flex items-center gap-1">
+                  <span
+                    className="w-3 h-3 rounded"
+                    style={{ background: 'linear-gradient(to bottom right, var(--wt-vac) 49.5%, var(--wt-work) 50.5%)' }}
+                    aria-hidden="true"
+                  />
+                  반차
+                </li>
+                <li className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--wt-dot)' }} aria-hidden="true" />
+                  원격
+                </li>
+                <li className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-today-bg)' }} aria-hidden="true" />
+                  오늘
+                </li>
+              </ul>
             </div>
           </div>
         </div>
@@ -767,7 +798,6 @@ export default function Home() {
                 onClick={() => requestVacation(type)}
                 disabled={vacationLoading}
                 aria-pressed={vacation === type}
-                title={vacation === type ? '다시 누르면 취소돼요' : undefined}
                 className={`py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                   vacation === type
                     ? 'bg-orange-700 text-white dark:bg-orange-700 dark:text-orange-50'
@@ -782,7 +812,6 @@ export default function Home() {
               onClick={handleRemote}
               disabled={remoteLoading || isAnnualVacation}
               aria-pressed={isRemote}
-              title={isRemote ? '다시 누르면 취소돼요' : undefined}
               className={`col-span-4 sm:col-span-1 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                 isRemote
                   ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
@@ -795,6 +824,9 @@ export default function Home() {
               {isRemote && <X size={12} strokeWidth={3} />}
             </button>
           </div>
+          <p className="mt-2 text-xs text-gray-600 dark:text-zinc-400">
+            누르면 바로 등록되고, 한 번 더 누르면 취소돼요.
+          </p>
         </div>
 
         {/* 휴가 현황 — PC(왼쪽 고정 영역)에서만 표시. 모바일은 마이페이지에서 확인 */}
@@ -811,7 +843,12 @@ export default function Home() {
         <section className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4">
           <div className="flex justify-between items-center gap-3 mb-4">
             <h2 className="text-lg font-semibold dark:text-white">
-              {dayjs(selectedDate).format('YYYY년 M월 D일 (ddd)')} 근무 입력
+              {dayjs(selectedDate).format('YYYY년 M월 D일 (ddd)')} {showSummary ? '근무 기록' : '근무 입력'}
+              {showSummary && (
+                <Badge tone="success" className="ml-2 align-middle">
+                  저장됨
+                </Badge>
+              )}
             </h2>
             {isLocked && !isAnnualVacation && !dayLoadError && (
               <div className="flex gap-2 shrink-0">
@@ -839,11 +876,26 @@ export default function Home() {
               </Button>
             </div>
           )}
-          {isAnnualVacation && (
-            <p className="text-xs text-orange-700 dark:text-orange-300 mb-4">
-              연차인 날은 근무 입력을 할 수 없어요. 저장된 근무기록이 있었다면 자동으로 삭제됐어요.
-            </p>
-          )}
+          {isAnnualVacation && vacation ? (
+            <div className="rounded-lg bg-orange-50 dark:bg-orange-950/30 px-4 py-6 text-center">
+              <p className="font-medium text-orange-800 dark:text-orange-200">
+                {withRo(VACATION_TYPE_LABEL[vacation as VacationType])} 등록된 날이에요
+              </p>
+              <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">
+                근무시간은 입력하지 않아요. 휴가를 취소하면 다시 입력할 수 있어요.
+              </p>
+            </div>
+          ) : showSummary ? (
+            <DaySummary
+              startTime={startTime}
+              endTime={endTime}
+              isNextDay={isNextDay}
+              breakMinutes={breakMinutes}
+              totalHours={calcCurrentTotalHours()}
+              matters={matters}
+              memo={memo}
+            />
+          ) : (
           <div className="space-y-5">
             {/* 출근 · 퇴근 · 휴게시간: 총 근무시간을 함께 정하는 값이라 한 묶음으로 둔다.
                 모바일은 출근/퇴근 2열 + 휴게 한 줄, PC는 세 칸을 한 줄에. */}
@@ -1021,6 +1073,7 @@ export default function Home() {
               </div>
             )}
           </div>
+          )}
 
           {/* 출장 정산 바로가기 — 입력은 출장 정산 페이지에서 한다 (출근하지 않은 날도 입력 가능).
               별도 카드로 두면 입력 카드와 같은 무게가 돼서, 입력 카드 하단의 보조 줄로 둔다. */}

@@ -118,9 +118,7 @@ export default function Sidebar() {
       {/* 로고 */}
       <div className="h-20 flex items-center px-4 border-b border-gray-100 dark:border-zinc-700 shrink-0">
         <img src="/logo/toray-logo.png" alt="TORAY" className="h-5 w-auto" />
-        <span className="ml-2 text-xs font-semibold text-gray-500 dark:text-zinc-400 tracking-wide">
-          WORK TRACKER
-        </span>
+        <span className="ml-2 text-sm font-semibold text-gray-700 dark:text-zinc-300">근무관리</span>
       </div>
 
       {/* 메뉴 그룹 */}
