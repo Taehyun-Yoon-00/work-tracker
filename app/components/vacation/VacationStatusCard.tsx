@@ -70,6 +70,13 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
           <p className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">{remaining}일</p>
         </div>
       </div>
+      {totalVacation === 0 ? (
+        // 총 휴가 일수가 아직 정해지지 않았으면 0/0/0 막대 대신 이유를 알려 준다
+        <p className="text-xs text-gray-600 dark:text-zinc-400">
+          올해 총 휴가 일수가 아직 설정되지 않았어요.
+        </p>
+      ) : (
+        <>
       <div className="w-full bg-gray-100 dark:bg-zinc-700 rounded-full h-2">
         <div
           className="bg-blue-600 h-2 rounded-full transition-all"
@@ -82,6 +89,8 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
         <span>0일</span>
         <span>{totalVacation}일</span>
       </div>
+        </>
+      )}
     </div>
   )
 }

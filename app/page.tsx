@@ -22,10 +22,19 @@ import WorkMattersEditor, {
 } from './components/worklog/WorkMattersEditor'
 import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
+import { VACATION_TYPE_LABEL } from './lib/labels'
+import type { VacationType } from './lib/types'
 import Button from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from './components/ui/field'
 import VacationStatusCard from './components/vacation/VacationStatusCard'
 import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
+
+/** 받침에 맞춰 "로/으로"를 붙인다 (ㄹ 받침은 "로"): 연차로, 특휴/대휴로 */
+function withRo(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  const jong = code >= 0 && code <= 11171 ? code % 28 : 0
+  return word + (jong === 0 || jong === 8 ? '로' : '으로')
+}
 
 export default function Home() {
   const router = useRouter()
@@ -41,10 +50,12 @@ export default function Home() {
     null
   )
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toastSeq = useRef(0)
   const showToast = (type: 'success' | 'error', text: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
-    setToast({ type, text, id: Date.now() })
-    toastTimer.current = setTimeout(() => setToast(null), 2000)
+    setToast({ type, text, id: ++toastSeq.current })
+    // 오류는 읽고 대처할 시간이 필요해서 더 오래 둔다
+    toastTimer.current = setTimeout(() => setToast(null), type === 'error' ? 5000 : 2000)
   }
   useEffect(
     () => () => {
@@ -67,6 +78,14 @@ export default function Home() {
   const [substituteHolidays, setSubstituteHolidays] = useState<string[]>([])
   const [viewedWeek, setViewedWeek] = useState<Date>(new Date())
   const [monthPickerOpen, setMonthPickerOpen] = useState(false)
+  // 이 날짜에 저장된 근무기록이 있는가 (수정 취소, 연차 확인창에 쓴다)
+  const [hasSavedLog, setHasSavedLog] = useState(false)
+  // 날짜 데이터를 불러오지 못한 상태. "기록 없음"과 구분해서 잘못된 값으로 덮어쓰지 않게 저장을 막는다.
+  const [dayLoadError, setDayLoadError] = useState(false)
+  // 연차/특휴는 저장된 근무기록·원격근무를 지우므로, 지울 것이 있으면 먼저 확인받는다.
+  const [pendingVacation, setPendingVacation] = useState<VacationType | null>(null)
+  // 날짜를 빠르게 바꿀 때 늦게 도착한 이전 날짜의 응답을 버리기 위한 요청 번호
+  const dayRequest = useRef(0)
 
   useEffect(() => {
     const getUser = async () => {
@@ -85,15 +104,23 @@ export default function Home() {
       fetchMonthlyLogs()
       fetchMonthlyVacations()
       fetchMonthlyRemoteWorks()
-      fetchVacation(selectedDate)
-      fetchDayLog(selectedDate)
-      fetchRemote(selectedDate)
+      loadDay(selectedDate)
     }
   }, [user, selectedDate])
 
   useEffect(() => {
     if (user) fetchWeeklyLogs()
   }, [user, viewedWeek])
+
+  // 월 선택 팝오버는 Esc로 닫는다
+  useEffect(() => {
+    if (!monthPickerOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMonthPickerOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [monthPickerOpen])
 
   // 날짜를 클릭하면 보고 있는 주간도 그 날짜의 주로 동기화
   useEffect(() => {
@@ -178,167 +205,203 @@ export default function Home() {
     }))
   }
 
-  const fetchDayLog = async (date: Date) => {
-    const { data } = await supabase
-      .from('work_logs')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('date', dayjs(date).format('YYYY-MM-DD'))
-      .single()
+  /**
+   * 선택한 날짜의 근무기록·휴가·원격근무를 함께 불러온다.
+   * - 날짜를 빠르게 바꾸면 이전 요청의 응답이 늦게 도착할 수 있어, 마지막 요청의 응답만 화면에 반영한다.
+   * - 불러오기 실패는 "기록 없음"으로 취급하지 않는다. 그렇게 하면 직전 기록이 미리 채워진 채
+   *   잠금이 풀려서, 그대로 저장하면 실제 기록을 덮어쓴다.
+   */
+  const loadDay = async (date: Date) => {
+    const req = ++dayRequest.current
+    const isStale = () => req !== dayRequest.current
+    const dateStr = dayjs(date).format('YYYY-MM-DD')
+    setDayLoadError(false)
 
+    const [logRes, vacRes, remoteRes] = await Promise.all([
+      supabase.from('work_logs').select('*').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
+      supabase.from('vacations').select('type').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
+      supabase.from('remote_works').select('id').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
+    ])
+    if (isStale()) return
+    if (logRes.error || vacRes.error || remoteRes.error) {
+      console.error('근무기록 불러오기 실패', logRes.error || vacRes.error || remoteRes.error)
+      setDayLoadError(true)
+      setHasSavedLog(false)
+      setIsLocked(true)
+      return
+    }
+    setVacation(vacRes.data?.type || null)
+    setIsRemote(!!remoteRes.data)
+    await applyDayLog(logRes.data, isStale)
+  }
+
+  const applyDayLog = async (data: any, isStale: () => boolean) => {
     if (data) {
+      const loadedMatters = await fetchMattersFor(data.id)
+      if (isStale()) return
       setStartTime(data.start_time.slice(0, 5))
       setEndTime(data.end_time.slice(0, 5))
       setBreakMinutes(String(data.break_minutes))
       setMemo(data.memo || '')
-      setIsLocked(true)
       setIsNextDay(data.is_next_day || false)
-      setMatters(await fetchMattersFor(data.id))
+      setMatters(loadedMatters)
+      setHasSavedLog(true)
+      setIsLocked(true)
+      return
+    }
+
+    // 기록이 없으면 가장 최근에 "저장"한 기록을 기본값으로 채워줌
+    let lastLog = null
+    const { data: lastByCreated, error: createdErr } = await supabase
+      .from('work_logs')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (!createdErr && lastByCreated) {
+      lastLog = lastByCreated
     } else {
-      // 기록이 없으면 가장 최근에 "저장"한 기록을 기본값으로 채워줌
-      let lastLog = null
-      const { data: lastByCreated, error: createdErr } = await supabase
+      // created_at 컬럼이 없는 경우 날짜 기준으로 폴백
+      const { data: lastByDate } = await supabase
         .from('work_logs')
         .select('*')
         .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
+        .order('date', { ascending: false })
         .limit(1)
         .maybeSingle()
-
-      if (!createdErr && lastByCreated) {
-        lastLog = lastByCreated
-      } else {
-        // created_at 컬럼이 없는 경우 날짜 기준으로 폴백
-        const { data: lastByDate } = await supabase
-          .from('work_logs')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('date', { ascending: false })
-          .limit(1)
-          .maybeSingle()
-        lastLog = lastByDate
-      }
-
-      if (lastLog) {
-        setStartTime(lastLog.start_time.slice(0, 5))
-        setEndTime(lastLog.end_time.slice(0, 5))
-        setBreakMinutes(String(lastLog.break_minutes))
-        setMemo(lastLog.memo || '')
-        setIsNextDay(lastLog.is_next_day || false)
-        // 안건 세부 내용은 이어서 쓰되, key/시간은 새 항목으로 취급(그대로 저장 안 되게)
-        const carried = await fetchMattersFor(lastLog.id)
-        setMatters(carried.map((m) => ({ ...m, key: Math.random().toString(36).slice(2) })))
-      } else {
-        setStartTime('')
-        setEndTime('')
-        setBreakMinutes('60')
-        setMemo('')
-        setIsNextDay(false)
-        setMatters([emptyMatterEntry()])
-      }
-      setIsLocked(false)
+      lastLog = lastByDate
     }
-  }
 
-  const fetchVacation = async (date: Date) => {
-    const { data } = await supabase
-      .from('vacations')
-      .select('type')
-      .eq('user_id', user.id)
-      .eq('date', dayjs(date).format('YYYY-MM-DD'))
-      .single()
-    setVacation(data?.type || null)
-  }
-  const fetchRemote = async (date: Date) => {
-    const { data } = await supabase
-      .from('remote_works')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('date', dayjs(date).format('YYYY-MM-DD'))
-      .single()
-    setIsRemote(!!data)
+    // 안건 세부 내용은 이어서 쓰되, key/시간은 새 항목으로 취급(그대로 저장 안 되게)
+    const carried = lastLog ? await fetchMattersFor(lastLog.id) : null
+    if (isStale()) return
+    if (lastLog && carried) {
+      setStartTime(lastLog.start_time.slice(0, 5))
+      setEndTime(lastLog.end_time.slice(0, 5))
+      setBreakMinutes(String(lastLog.break_minutes))
+      setMemo(lastLog.memo || '')
+      setIsNextDay(lastLog.is_next_day || false)
+      setMatters(carried.map((m) => ({ ...m, key: Math.random().toString(36).slice(2) })))
+    } else {
+      setStartTime('')
+      setEndTime('')
+      setBreakMinutes('60')
+      setMemo('')
+      setIsNextDay(false)
+      setMatters([emptyMatterEntry()])
+    }
+    setHasSavedLog(false)
+    setIsLocked(false)
   }
 
   const isAnnualVacation = vacation === 'annual' || vacation === 'special'
 
+  // 쓰기에 실패하면 화면을 성공처럼 바꾸지 않고, 서버 상태로 다시 맞춘 뒤 알린다.
+  const resyncAfterError = (message: string) => {
+    showToast('error', message)
+    loadDay(selectedDate)
+    fetchMonthlyLogs()
+    fetchMonthlyVacations()
+    fetchMonthlyRemoteWorks()
+    fetchWeeklyLogs()
+  }
+
   const handleRemote = async () => {
     if (isAnnualVacation) return
     setRemoteLoading(true)
-    if (isRemote) {
-      await supabase
-        .from('remote_works')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('date', dayjs(selectedDate).format('YYYY-MM-DD'))
-      setIsRemote(false)
-    } else {
-      await supabase.from('remote_works').upsert(
-        {
-          user_id: user.id,
-          date: dayjs(selectedDate).format('YYYY-MM-DD'),
-        },
-        { onConflict: 'user_id,date' }
-      )
-      setIsRemote(true)
-    }
-    fetchMonthlyRemoteWorks()
+    const dateStr = dayjs(selectedDate).format('YYYY-MM-DD')
+    const { error } = isRemote
+      ? await supabase.from('remote_works').delete().eq('user_id', user.id).eq('date', dateStr)
+      : await supabase
+          .from('remote_works')
+          .upsert({ user_id: user.id, date: dateStr }, { onConflict: 'user_id,date' })
     setRemoteLoading(false)
+    if (error) {
+      console.error('원격근무 저장 실패', error)
+      resyncAfterError('원격근무를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      return
+    }
+    showToast('success', isRemote ? '원격근무를 취소했어요.' : '원격근무로 등록했어요.')
+    setIsRemote(!isRemote)
+    fetchMonthlyRemoteWorks()
   }
 
-  const handleVacation = async (type: string) => {
+  /** 칩을 눌렀을 때: 연차/특휴로 바꾸면서 지워질 기록이 있으면 확인창을 먼저 띄운다. */
+  const requestVacation = (type: VacationType) => {
+    const removesWork = (type === 'annual' || type === 'special') && vacation !== type
+    if (removesWork && (hasSavedLog || isRemote)) setPendingVacation(type)
+    else handleVacation(type)
+  }
+
+  const handleVacation = async (type: VacationType) => {
+    const label = VACATION_TYPE_LABEL[type]
+    const dateStr = dayjs(selectedDate).format('YYYY-MM-DD')
     setVacationLoading(true)
-    if (vacation === type) {
-      // 같은 버튼 누르면 취소
-      await supabase
+    try {
+      if (vacation === type) {
+        // 같은 버튼 누르면 취소
+        const { error } = await supabase
+          .from('vacations')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('date', dateStr)
+        if (error) throw error
+        setVacation(null)
+        showToast('success', `${label} 등록을 취소했어요.`)
+        fetchMonthlyVacations()
+        return
+      }
+
+      const { error } = await supabase
         .from('vacations')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('date', dayjs(selectedDate).format('YYYY-MM-DD'))
-      setVacation(null)
-    } else {
-      await supabase.from('vacations').upsert(
-        {
-          user_id: user.id,
-          date: dayjs(selectedDate).format('YYYY-MM-DD'),
-          type,
-        },
-        { onConflict: 'user_id,date' }
-      )
+        .upsert({ user_id: user.id, date: dateStr, type }, { onConflict: 'user_id,date' })
+      if (error) throw error
       setVacation(type)
 
       // 연차/특휴일에는 근무 기록을 남길 수 없도록 기존 기록도 함께 지운다.
       if (type === 'annual' || type === 'special') {
-        await supabase
+        const { error: logError } = await supabase
           .from('work_logs')
           .delete()
           .eq('user_id', user.id)
-          .eq('date', dayjs(selectedDate).format('YYYY-MM-DD'))
+          .eq('date', dateStr)
+        if (logError) throw logError
         setStartTime('')
         setEndTime('')
         setBreakMinutes('60')
         setMemo('')
         setIsNextDay(false)
         setMatters([emptyMatterEntry()])
+        setHasSavedLog(false)
         setIsLocked(false)
         fetchWeeklyLogs()
         fetchMonthlyLogs()
 
         // 연차/특휴일에는 원격근무도 함께 둘 수 없으므로 이미 선택돼 있었다면 해제한다.
         if (isRemote) {
-          await supabase
+          const { error: remoteError } = await supabase
             .from('remote_works')
             .delete()
             .eq('user_id', user.id)
-            .eq('date', dayjs(selectedDate).format('YYYY-MM-DD'))
+            .eq('date', dateStr)
+          if (remoteError) throw remoteError
           setIsRemote(false)
           fetchMonthlyRemoteWorks()
         }
       }
+      showToast('success', `${dayjs(selectedDate).format('M월 D일')} ${withRo(label)} 등록했어요.`)
+      fetchMonthlyVacations()
+    } catch (error) {
+      console.error('휴가 저장 실패', error)
+      resyncAfterError(`${label}를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.`)
+    } finally {
+      setVacationLoading(false)
     }
-    setVacationLoading(false)
   }
 
-  const workInputDisabled = isLocked || isAnnualVacation
+  const workInputDisabled = isLocked || isAnnualVacation || dayLoadError
 
   const calcCurrentTotalHours = () => {
     if (!startTime || !endTime) return 0
@@ -400,8 +463,21 @@ export default function Home() {
         return
       }
     }
-    const sumHours = matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0)
+    const breakMin = Number(breakMinutes)
+    if (breakMinutes === '' || !Number.isFinite(breakMin) || breakMin < 0 || breakMin > 720) {
+      showToast('error', '휴게시간은 0~720분 사이로 입력해주세요.')
+      return
+    }
     const total = calcCurrentTotalHours()
+    if (total <= 0) {
+      showToast('error', '퇴근이 출근보다 빨라요. 다음 날 퇴근이면 익일을 켜 주세요.')
+      return
+    }
+    if (total > 24) {
+      showToast('error', '근무시간이 24시간을 넘어요. 출퇴근 시간과 익일 설정을 확인해 주세요.')
+      return
+    }
+    const sumHours = matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0)
     if (Math.abs(total - sumHours) > 0.01) {
       showToast('error', '안건별 시간 합계가 총 근무시간과 일치하지 않아요.')
       return
@@ -427,14 +503,15 @@ export default function Home() {
       .single()
 
     if (error || !savedLog) {
-      showToast('error', '저장 실패: ' + (error?.message || '알 수 없는 오류'))
+      console.error('근무기록 저장 실패', error)
+      showToast('error', '저장하지 못했어요. 입력한 내용은 그대로 있으니 잠시 후 다시 저장해 주세요.')
       setLoading(false)
       return
     }
 
-    // 기존 안건들을 지우고 지금 입력된 안건들로 교체
-    await supabase.from('work_log_matters').delete().eq('work_log_id', savedLog.id)
-    const { error: mattersError } = await supabase.from('work_log_matters').insert(
+    // 새 안건을 먼저 넣고, 성공한 뒤에 예전 안건을 지운다.
+    // (먼저 지우면 넣기가 실패했을 때 그날 안건이 하나도 남지 않는다)
+    const { data: insertedMatters, error: mattersError } = await supabase.from('work_log_matters').insert(
       matters.map((m, idx) => ({
         work_log_id: savedLog.id,
         category: m.category,
@@ -445,25 +522,47 @@ export default function Home() {
         matter_cost_code: m.category === '청구안건' ? m.matter.costCode || null : null,
         sort_order: idx,
       }))
-    )
+    ).select('id')
 
-    if (mattersError) {
-      showToast('error', '저장 실패: ' + mattersError.message)
+    let cleanupError = null
+    if (!mattersError && insertedMatters) {
+      const keepIds = insertedMatters.map((m) => m.id).join(',')
+      const { error: deleteError } = await supabase
+        .from('work_log_matters')
+        .delete()
+        .eq('work_log_id', savedLog.id)
+        .not('id', 'in', `(${keepIds})`)
+      cleanupError = deleteError
+    }
+
+    if (mattersError || cleanupError) {
+      console.error('안건 저장 실패', mattersError || cleanupError)
+      showToast('error', '안건별 공수를 저장하지 못했어요. 입력한 내용은 그대로 있으니 다시 저장해 주세요.')
     } else {
-      showToast('success', '저장 완료!')
+      showToast('success', '저장했어요.')
+      setHasSavedLog(true)
       setIsLocked(true)
       fetchWeeklyLogs()
+      fetchMonthlyLogs()
       matters.filter((m) => m.category === '청구안건').forEach((m) => recordMatterUsage(m.matter))
     }
     setLoading(false)
   }
   const handleDelete = async () => {
     setDeleteLoading(true)
-    await supabase
+    const { error } = await supabase
       .from('work_logs')
       .delete()
       .eq('user_id', user.id)
       .eq('date', dayjs(selectedDate).format('YYYY-MM-DD'))
+    if (error) {
+      console.error('근무기록 삭제 실패', error)
+      setDeleteLoading(false)
+      showToast('error', '삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      return
+    }
+    showToast('success', '근무기록을 삭제했어요.')
+    setHasSavedLog(false)
     setStartTime('')
     setEndTime('')
     setBreakMinutes('60')
@@ -528,7 +627,19 @@ export default function Home() {
     if (view !== 'month') return null
     const dateStr = dayjs(date).format('YYYY-MM-DD')
     const isRemoteOnDate = monthlyRemoteWorks.some((remoteWork) => remoteWork.date === dateStr)
-    return isRemoteOnDate ? <span className="wt-remote-dot" aria-hidden="true" /> : null
+    // 색으로만 보이는 상태를 스크린리더에도 읽어 준다 ("12월 3일, 근무 기록, 원격근무")
+    const vacationOnDate = monthlyVacations.find((v) => v.date === dateStr)
+    const status = [
+      monthlyLogs.some((log) => log.date === dateStr) ? '근무 기록' : null,
+      vacationOnDate ? VACATION_TYPE_LABEL[vacationOnDate.type as VacationType] : null,
+      isRemoteOnDate ? '원격근무' : null,
+    ].filter(Boolean)
+    return (
+      <>
+        {isRemoteOnDate && <span className="wt-remote-dot" aria-hidden="true" />}
+        {status.length > 0 && <span className="sr-only">, {status.join(', ')}</span>}
+      </>
+    )
   }
   const calcHours = (log: any) => calcWorkHours(log).toFixed(2)
 
@@ -582,6 +693,7 @@ export default function Home() {
                       <div className="fixed inset-0 z-10" onClick={() => setMonthPickerOpen(false)} />
                       <div className="absolute z-20 top-full left-1/2 -translate-x-1/2 mt-1 flex gap-1.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg p-2">
                         <select
+                          autoFocus
                           value={viewMonth.year()}
                           onChange={(e) => {
                             moveCalendarMonth(viewMonth.year(Number(e.target.value)))
@@ -649,15 +761,10 @@ export default function Home() {
             좁은 화면: 휴가 4개 한 줄 + 원격근무 한 줄 / 넓은 화면: 5개 한 줄 */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
           <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
-            {[
-              { type: 'annual', label: '연차' },
-              { type: 'morning', label: '오전반차' },
-              { type: 'afternoon', label: '오후반차' },
-              { type: 'special', label: '특휴/대휴' },
-            ].map(({ type, label }) => (
+            {(['annual', 'morning', 'afternoon', 'special'] as const).map((type) => (
               <button
                 key={type}
-                onClick={() => handleVacation(type)}
+                onClick={() => requestVacation(type)}
                 disabled={vacationLoading}
                 aria-pressed={vacation === type}
                 title={vacation === type ? '다시 누르면 취소돼요' : undefined}
@@ -667,7 +774,7 @@ export default function Home() {
                     : 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950/80'
                 }`}
               >
-                {label}
+                {VACATION_TYPE_LABEL[type]}
                 {vacation === type && <X size={12} strokeWidth={3} />}
               </button>
             ))}
@@ -706,7 +813,7 @@ export default function Home() {
             <h2 className="text-lg font-semibold dark:text-white">
               {dayjs(selectedDate).format('YYYY년 M월 D일 (ddd)')} 근무 입력
             </h2>
-            {isLocked && !isAnnualVacation && (
+            {isLocked && !isAnnualVacation && !dayLoadError && (
               <div className="flex gap-2 shrink-0">
                 <Button size="sm" variant="secondary" onClick={() => setIsLocked(false)} className="flex items-center gap-1">
                   <Pencil size={12} strokeWidth={2} /> 수정
@@ -721,6 +828,17 @@ export default function Home() {
               </div>
             )}
           </div>
+          {dayLoadError && (
+            <div
+              role="alert"
+              className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"
+            >
+              <span>이 날의 기록을 불러오지 못했어요. 잘못 덮어쓰지 않도록 입력을 잠가 두었어요.</span>
+              <Button size="sm" variant="secondary" onClick={() => loadDay(selectedDate)} className="shrink-0">
+                다시 시도
+              </Button>
+            </div>
+          )}
           {isAnnualVacation && (
             <p className="text-xs text-orange-700 dark:text-orange-300 mb-4">
               연차인 날은 근무 입력을 할 수 없어요. 저장된 근무기록이 있었다면 자동으로 삭제됐어요.
@@ -843,6 +961,9 @@ export default function Home() {
                 <input
                   type="number"
                   inputMode="numeric"
+                  min={0}
+                  max={720}
+                  step={5}
                   value={breakMinutes}
                   onChange={(e) => applyTimes({ breakMin: e.target.value })}
                   disabled={workInputDisabled}
@@ -850,6 +971,14 @@ export default function Home() {
                 />
               </label>
             </div>
+
+            {!workInputDisabled && startTime && endTime && (calcCurrentTotalHours() <= 0 || calcCurrentTotalHours() > 16) && (
+              <p className="-mt-2 text-sm text-orange-700 dark:text-orange-300">
+                {calcCurrentTotalHours() <= 0
+                  ? '퇴근이 출근보다 빨라요. 다음 날 퇴근이면 익일을 켜 주세요.'
+                  : `근무시간이 ${formatHours(calcCurrentTotalHours())}으로 계산됐어요. 출퇴근 시간과 익일 설정을 확인해 주세요.`}
+              </p>
+            )}
 
             <WorkMattersEditor
               entries={matters}
@@ -873,9 +1002,22 @@ export default function Home() {
               // 모바일에서는 저장이 화면 맨 아래로 밀리므로, 입력 카드가 보이는 동안 하단 탭 바로 위에 붙여 둔다.
               // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
               <div className="sticky bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent">
-                <Button onClick={handleSave} disabled={loading} fullWidth className="py-3 lg:py-2">
-                  {loading ? '저장 중...' : '저장'}
-                </Button>
+                <div className="flex gap-2">
+                  {hasSavedLog && (
+                    // 수정을 시작했다가 그만둘 때: 저장된 값으로 되돌리고 다시 잠근다
+                    <Button
+                      variant="secondary"
+                      onClick={() => loadDay(selectedDate)}
+                      disabled={loading}
+                      className="shrink-0 py-3 lg:py-2"
+                    >
+                      취소
+                    </Button>
+                  )}
+                  <Button onClick={handleSave} disabled={loading} fullWidth className="py-3 lg:py-2">
+                    {loading ? '저장 중...' : '저장'}
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -981,6 +1123,26 @@ export default function Home() {
             <span className="text-sm text-white">{toast.text}</span>
           </div>
         )}
+
+        <ConfirmDialog
+          open={pendingVacation !== null}
+          tone="danger"
+          busy={vacationLoading}
+          title={pendingVacation ? `${withRo(VACATION_TYPE_LABEL[pendingVacation])} 바꿀까요?` : ''}
+          description={`${dayjs(selectedDate).format('M월 D일')}에 저장된 ${[
+            hasSavedLog ? `근무기록(${formatHours(calcCurrentTotalHours())})` : null,
+            isRemote ? '원격근무 등록' : null,
+          ]
+            .filter(Boolean)
+            .join('과 ')}이 함께 삭제돼요.`}
+          confirmLabel={pendingVacation ? `${VACATION_TYPE_LABEL[pendingVacation]} 등록` : '등록'}
+          onCancel={() => setPendingVacation(null)}
+          onConfirm={() => {
+            const type = pendingVacation
+            setPendingVacation(null)
+            if (type) handleVacation(type)
+          }}
+        />
 
         <ConfirmDialog
           open={confirmingDelete}
