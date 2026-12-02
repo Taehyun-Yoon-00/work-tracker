@@ -11,6 +11,7 @@ import {
 } from '../../lib/matterHistory'
 // 카테고리 정의는 DB CHECK 제약과 짝을 이루므로 lib/types.ts가 원본이다.
 import { ALL_CATEGORIES } from '../../lib/types'
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
 import type { WorkCategory } from '../../lib/types'
 
 export type { WorkCategory }
@@ -78,15 +79,14 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
   const matches = Math.abs(diff) < 0.01
 
   return (
-    <div className="mb-3">
-      <label className="text-sm text-gray-500 dark:text-zinc-400">안건별 공수</label>
+    <div>
+      <span className={FIELD_LABEL_CLASS}>안건별 공수</span>
 
-      <div className="space-y-3 mt-2">
+      {/* 안건마다 테두리 상자를 두면 입력 카드 안에 카드가 겹친다. 행으로 나열하고,
+          청구안건의 추가 입력만 옅은 바탕으로 묶는다. */}
+      <div className="space-y-2 mt-1.5">
         {entries.map((entry, idx) => (
-          <div
-            key={entry.key}
-            className="border border-gray-200 dark:border-zinc-600 rounded-lg p-3"
-          >
+          <div key={entry.key}>
             <div className="flex items-center gap-2">
               <select
                 value={entry.category}
@@ -94,7 +94,8 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
                 onChange={(e) =>
                   updateEntry(entry.key, { category: e.target.value as WorkCategory })
                 }
-                className="flex-1 border rounded-lg px-2 py-2 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                aria-label={`안건 ${idx + 1} 구분`}
+                className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
               >
                 {ALL_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -110,7 +111,8 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
                 disabled={disabled}
                 onChange={(e) => updateEntry(entry.key, { hours: e.target.value })}
                 placeholder="시간"
-                className="w-20 border rounded-lg px-2 py-2 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                aria-label={`안건 ${idx + 1} 시간`}
+                className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums`}
               />
               {entries.length > 1 && !disabled && (
                 <button
@@ -125,7 +127,7 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
             </div>
 
             {entry.category === '청구안건' && (
-              <div className="mt-3 border-t border-gray-100 dark:border-zinc-700 pt-3">
+              <div className="mt-2 rounded-lg bg-gray-50 dark:bg-zinc-900/40 p-3">
                 {presets.length > 0 && (
                   <div className="mb-3">
                     <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1.5">
@@ -229,9 +231,7 @@ function MatterField({
         placeholder={placeholder}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full border rounded-lg px-3 py-2 mt-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${
-          disabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''
-        }`}
+        className={`${FIELD_CLASS} mt-1 w-full`}
       />
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-1.5">

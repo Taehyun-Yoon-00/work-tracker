@@ -23,7 +23,7 @@ import WorkMattersEditor, {
 import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
 import Button from './components/ui/Button'
-import StatCard from './components/ui/StatCard'
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from './components/ui/field'
 import VacationStatusCard from './components/vacation/VacationStatusCard'
 import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
 
@@ -700,24 +700,21 @@ export default function Home() {
 
         {/* 오른쪽: 입력/요약 영역 (페이지 스크롤은 이 영역이 담당) */}
         <div className="min-w-0">
-        {/* 근무시간 입력 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
-          <div className="flex justify-between items-center mb-3">
-            <h2 className="font-semibold dark:text-white">
+        {/* 근무시간 입력 — 이 화면의 주인공. 다른 카드보다 여백과 제목을 한 단계 키운다. */}
+        <section className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4">
+          <div className="flex justify-between items-center gap-3 mb-4">
+            <h2 className="text-lg font-semibold dark:text-white">
               {dayjs(selectedDate).format('YYYY년 MM월 DD일')} 근무 입력
             </h2>
             {isLocked && !isAnnualVacation && (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setIsLocked(false)}
-                  className="flex items-center gap-1 text-xs bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 px-3 py-1 rounded-lg hover:bg-gray-200 dark:hover:bg-zinc-600"
-                >
+              <div className="flex gap-2 shrink-0">
+                <Button size="sm" variant="secondary" onClick={() => setIsLocked(false)} className="flex items-center gap-1">
                   <Pencil size={12} strokeWidth={2} /> 수정
-                </button>
+                </Button>
                 <button
                   onClick={() => setConfirmingDelete(true)}
                   disabled={deleteLoading}
-                  className="flex items-center gap-1 text-xs bg-red-50 text-red-700 px-3 py-1 rounded-lg hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+                  className="flex items-center gap-1 text-xs font-medium bg-red-50 text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
                 >
                   <Trash2 size={12} strokeWidth={2} /> 삭제
                 </button>
@@ -725,16 +722,21 @@ export default function Home() {
             )}
           </div>
           {isAnnualVacation && (
-            <p className="text-xs text-orange-700 dark:text-orange-300 mb-3">
+            <p className="text-xs text-orange-700 dark:text-orange-300 mb-4">
               연차인 날은 근무 입력을 할 수 없어요. 저장된 근무기록이 있었다면 자동으로 삭제됐어요.
             </p>
           )}
-          <div className="flex gap-2 mb-2">
-            <div className="flex gap-20 lg:gap-6 mb-2">
-              <div className="flex-1">
-                <label className="text-sm text-gray-500 dark:text-zinc-400">출근</label>
-                <div className="flex gap-1 mt-1">
+          <div className="space-y-5">
+            {/* 출근 · 퇴근 · 휴게시간: 총 근무시간을 함께 정하는 값이라 한 묶음으로 둔다.
+                모바일은 출근/퇴근 2열 + 휴게 한 줄, PC는 세 칸을 한 줄에. */}
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
+              <div className="min-w-0">
+                <div className="h-6 flex items-center">
+                  <span className={FIELD_LABEL_CLASS}>출근</span>
+                </div>
+                <div className="flex items-center gap-1 mt-1.5">
                   <select
+                    aria-label="출근 시"
                     value={startTime ? startTime.split(':')[0] : ''}
                     onChange={(e) =>
                       applyTimes({
@@ -742,7 +744,7 @@ export default function Home() {
                       })
                     }
                     disabled={workInputDisabled}
-                    className={`flex-1 border rounded-lg px-2 py-2 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
+                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
                   >
                     <option value="">시</option>
                     {Array.from({ length: 24 }, (_, i) => (
@@ -751,8 +753,9 @@ export default function Home() {
                       </option>
                     ))}
                   </select>
-                  <span className="flex items-center text-gray-400">:</span>
+                  <span className="text-gray-400 dark:text-zinc-500" aria-hidden="true">:</span>
                   <select
+                    aria-label="출근 분"
                     value={startTime ? startTime.split(':')[1] : ''}
                     onChange={(e) =>
                       applyTimes({
@@ -760,7 +763,7 @@ export default function Home() {
                       })
                     }
                     disabled={workInputDisabled}
-                    className={`flex-1 border rounded-lg px-2 py-2  dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
+                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
                   >
                     <option value="">분</option>
                     <option value="00">00</option>
@@ -771,10 +774,31 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="flex-1">
-                <label className="text-sm text-gray-500 dark:text-zinc-400">퇴근</label>
-                <div className="flex gap-1 mt-1 items-center">
+              <div className="min-w-0">
+                {/* 익일은 퇴근 시각에 붙는 속성이라 퇴근 레이블 줄 오른쪽에 둔다 (좁은 화면에서 줄 밖으로 밀리지 않게) */}
+                <div className="h-6 flex items-center justify-between gap-2">
+                  <span className={FIELD_LABEL_CLASS}>퇴근</span>
+                  {!workInputDisabled && (
+                    <button
+                      type="button"
+                      aria-pressed={isNextDay}
+                      onClick={() => applyTimes({ nextDay: !isNextDay })}
+                      className={`text-xs font-medium px-2 h-6 rounded-md border transition ${
+                        isNextDay
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-600 hover:bg-gray-50 dark:hover:bg-zinc-600'
+                      }`}
+                    >
+                      익일
+                    </button>
+                  )}
+                  {isLocked && isNextDay && (
+                    <span className="text-xs font-medium text-blue-700 dark:text-blue-400">익일</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 mt-1.5">
                   <select
+                    aria-label="퇴근 시"
                     value={endTime ? endTime.split(':')[0] : ''}
                     onChange={(e) =>
                       applyTimes({
@@ -782,7 +806,7 @@ export default function Home() {
                       })
                     }
                     disabled={workInputDisabled}
-                    className={`flex-1 border rounded-lg px-2 py-2  dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
+                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
                   >
                     <option value="">시</option>
                     {Array.from({ length: 24 }, (_, i) => (
@@ -791,8 +815,9 @@ export default function Home() {
                       </option>
                     ))}
                   </select>
-                  <span className="flex items-center text-gray-400">:</span>
+                  <span className="text-gray-400 dark:text-zinc-500" aria-hidden="true">:</span>
                   <select
+                    aria-label="퇴근 분"
                     value={endTime ? endTime.split(':')[1] : ''}
                     onChange={(e) =>
                       applyTimes({
@@ -800,7 +825,7 @@ export default function Home() {
                       })
                     }
                     disabled={workInputDisabled}
-                    className={`flex-1 border rounded-lg px-2 py-2  dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''}`}
+                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
                   >
                     <option value="">분</option>
                     <option value="00">00</option>
@@ -808,97 +833,106 @@ export default function Home() {
                     <option value="30">30</option>
                     <option value="45">45</option>
                   </select>
-                  {!workInputDisabled && (
-                    <button
-                      onClick={() => applyTimes({ nextDay: !isNextDay })}
-                      className={`text-[12px] px-1.5 py-1 rounded-lg border transition shrink-0 ${
-                        isNextDay
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-500'
-                      }`}
-                    >
-                      익일
-                    </button>
-                  )}
-                  {isLocked && isNextDay && (
-                    <span className="text-[11px] text-blue-700 dark:text-blue-400 shrink-0">익일</span>
-                  )}
                 </div>
               </div>
+
+              <label className="col-span-2 lg:col-span-1 min-w-0 block">
+                <span className="h-6 flex items-center">
+                  <span className={FIELD_LABEL_CLASS}>휴게시간 (분)</span>
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={breakMinutes}
+                  onChange={(e) => applyTimes({ breakMin: e.target.value })}
+                  disabled={workInputDisabled}
+                  className={`${FIELD_CLASS} mt-1.5 w-full lg:text-right tabular-nums`}
+                />
+              </label>
             </div>
-          </div>
-          <WorkMattersEditor
-            entries={matters}
-            onChange={setMatters}
-            totalHours={calcCurrentTotalHours()}
-            disabled={workInputDisabled}
-          />
-          <div className="mb-2">
-            <label className="text-sm text-gray-500 dark:text-zinc-400">휴게시간 (분)</label>
-            <input
-              type="number"
-              value={breakMinutes}
-              onChange={(e) => applyTimes({ breakMin: e.target.value })}
+
+            <WorkMattersEditor
+              entries={matters}
+              onChange={setMatters}
+              totalHours={calcCurrentTotalHours()}
               disabled={workInputDisabled}
-              className={`w-full border rounded-lg px-3 py-2 mt-1 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${
-                workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''
-              }`}
             />
+
+            <label className="block">
+              <span className={FIELD_LABEL_CLASS}>메모</span>
+              <input
+                type="text"
+                value={memo}
+                onChange={(e) => setMemo(e.target.value)}
+                disabled={workInputDisabled}
+                className={`${FIELD_CLASS} mt-1.5 w-full`}
+              />
+            </label>
+
+            {!workInputDisabled && (
+              <Button onClick={handleSave} disabled={loading} fullWidth>
+                {loading ? '저장 중...' : '저장'}
+              </Button>
+            )}
           </div>
-          <div className="mb-3">
-            <label className="text-sm text-gray-500 dark:text-zinc-400">메모</label>
-            <input
-              type="text"
-              value={memo}
-              onChange={(e) => setMemo(e.target.value)}
-              disabled={workInputDisabled}
-              className={`w-full border rounded-lg px-3 py-2 mt-1 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 ${
-                workInputDisabled ? 'bg-gray-50 dark:bg-zinc-900 text-gray-400' : ''
-              }`}
-            />
-          </div>
-          {!workInputDisabled && (
-            <Button onClick={handleSave} disabled={loading} fullWidth>
-              {loading ? '저장 중...' : '저장'}
-            </Button>
-          )}
-        </div>
-        {/* 출장 정산 바로가기 — 입력은 출장 정산 페이지에서 한다 (출근하지 않은 날도 입력 가능) */}
-        <Link
-          href={`/settlement?date=${dayjs(selectedDate).format('YYYY-MM-DD')}`}
-          className="flex items-center justify-between bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4 hover:bg-gray-50 dark:hover:bg-zinc-700/60 transition"
-        >
-          <span className="text-sm font-medium dark:text-white">
-            {dayjs(selectedDate).format('MM월 DD일')} 출장 정산 입력
-          </span>
-          <ChevronRight size={16} className="text-gray-500 dark:text-zinc-400" />
-        </Link>
+
+          {/* 출장 정산 바로가기 — 입력은 출장 정산 페이지에서 한다 (출근하지 않은 날도 입력 가능).
+              별도 카드로 두면 입력 카드와 같은 무게가 돼서, 입력 카드 하단의 보조 줄로 둔다. */}
+          <Link
+            href={`/settlement?date=${dayjs(selectedDate).format('YYYY-MM-DD')}`}
+            className="mt-5 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 px-4 sm:px-5 py-3.5 flex items-center justify-between border-t border-gray-100 dark:border-zinc-700 rounded-b-lg text-sm text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700/60 transition"
+          >
+            <span>{dayjs(selectedDate).format('MM월 DD일')} 출장 정산 입력</span>
+            <ChevronRight size={16} className="text-gray-500 dark:text-zinc-400" />
+          </Link>
+        </section>
 
         {/* 주간 합산 */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-8">
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-1 mb-3">
             <h2 className="font-semibold flex-1 dark:text-white">주간 근무시간</h2>
+            {/* 달력과 같은 화살표 버튼을 쓴다 (◀▶ 기호를 따로 쓰지 않는다) */}
             <button
+              type="button"
               onClick={() => setViewedWeek(dayjs(viewedWeek).subtract(1, 'week').toDate())}
-              className="px-3 py-1 bg-gray-100 dark:bg-zinc-700 dark:text-zinc-300 rounded-lg hover:bg-gray-200 dark:hover:bg-zinc-600 text-sm"
+              aria-label="이전 주"
+              className="w-9 h-9 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-zinc-700"
             >
-              ◀
+              <ChevronLeft size={18} />
             </button>
-            <span className="text-sm font-semibold text-gray-700 dark:text-zinc-300">
+            <span className="text-sm font-medium tabular-nums text-gray-700 dark:text-zinc-300">
               {dayjs(viewedWeek).startOf('isoWeek').format('MM/DD')} ~{' '}
               {dayjs(viewedWeek).endOf('isoWeek').format('MM/DD')}
             </span>
             <button
+              type="button"
               onClick={() => setViewedWeek(dayjs(viewedWeek).add(1, 'week').toDate())}
-              className="px-3 py-1 bg-gray-100 dark:bg-zinc-700 dark:text-zinc-300 rounded-lg hover:bg-gray-200 dark:hover:bg-zinc-600 text-sm"
+              aria-label="다음 주"
+              className="w-9 h-9 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-zinc-700"
             >
-              ▶
+              <ChevronRight size={18} />
             </button>
           </div>
-          <div className="flex gap-2 mb-3">
-            <StatCard label="전체" value={`${totalWeeklyHours.toFixed(2)}시간`} tone="gray" />
-            <StatCard label="평일" value={`${weekdayHours.toFixed(2)}시간`} tone="blue" />
-            <StatCard label="휴일" value={`${weekendHours.toFixed(2)}시간`} tone="orange" />
+          {/* 파스텔 타일 세 개 대신, 같은 화면의 휴가 현황과 같은 3칸 구분선 요약을 쓴다 */}
+          <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-3 py-1">
+            <div className="text-center">
+              <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">전체</p>
+              <p className="text-lg font-semibold tabular-nums dark:text-white">
+                {totalWeeklyHours.toFixed(2)}시간
+              </p>
+            </div>
+            <div className="text-center">
+              <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">평일</p>
+              <p className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+                {weekdayHours.toFixed(2)}시간
+              </p>
+            </div>
+            <div className="text-center">
+              <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">휴일</p>
+              <p className="text-lg font-semibold tabular-nums text-orange-700 dark:text-orange-300">
+                {weekendHours.toFixed(2)}시간
+              </p>
+            </div>
           </div>
           {weeklyLogs.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-zinc-400">이 주 기록이 없어요.</p>
@@ -906,7 +940,7 @@ export default function Home() {
             weeklyLogs.map((log) => (
               <div
                 key={log.id}
-                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b dark:border-zinc-700 dark:text-zinc-300"
+                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 dark:text-zinc-300"
               >
                 <span>{dayjs(log.date).format('MM/DD (ddd)')}</span>
                 {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
