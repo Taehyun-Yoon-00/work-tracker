@@ -610,13 +610,13 @@ export default function DashboardPage() {
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">평일 근무</p>
-              <p className="text-sm font-semibold text-blue-500">
+              <p className="text-sm font-semibold text-blue-700 dark:text-blue-400">
                 {(totalStats?.weekdayHours ?? 0).toLocaleString()}h
               </p>
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">휴일 근무</p>
-              <p className="text-sm font-semibold text-orange-500">
+              <p className="text-sm font-semibold text-orange-700 dark:text-orange-300">
                 {(totalStats?.holidayHours ?? 0).toLocaleString()}h
               </p>
             </div>
@@ -832,9 +832,9 @@ export default function DashboardPage() {
                               >
                                 <div className="font-medium">{stat.total}h</div>
                                 <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                  <span className="text-blue-500">{stat.weekday}</span>
+                                  <span className="text-blue-700 dark:text-blue-400">{stat.weekday}</span>
                                   <span> · </span>
-                                  <span className="text-orange-500">{stat.holiday}</span>
+                                  <span className="text-orange-700 dark:text-orange-300">{stat.holiday}</span>
                                 </div>
                               </td>
                             ))}
@@ -858,9 +858,9 @@ export default function DashboardPage() {
                                   >
                                     <div className="font-medium">{stat.total}h</div>
                                     <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                      <span className="text-blue-500">{stat.weekday}</span>
+                                      <span className="text-blue-700 dark:text-blue-400">{stat.weekday}</span>
                                       <span> · </span>
-                                      <span className="text-orange-500">{stat.holiday}</span>
+                                      <span className="text-orange-700 dark:text-orange-300">{stat.holiday}</span>
                                     </div>
                                   </td>
                                 ))}

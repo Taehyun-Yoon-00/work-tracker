@@ -5,13 +5,13 @@ type Tone = 'gray' | 'blue' | 'green' | 'orange' | 'red'
 // Tailwind는 클래스명을 정적으로 스캔하므로 `bg-${tone}-50` 같은 조합은 쓸 수 없다.
 const TONE_CLASS: Record<Tone, { bg: string; text: string }> = {
   gray: { bg: 'bg-gray-50 dark:bg-zinc-900/40', text: 'text-gray-700 dark:text-white' },
-  blue: { bg: 'bg-blue-50 dark:bg-blue-950/40', text: 'text-blue-500 dark:text-blue-300' },
-  green: { bg: 'bg-green-50 dark:bg-green-950/40', text: 'text-green-500 dark:text-green-300' },
+  blue: { bg: 'bg-blue-50 dark:bg-blue-950/40', text: 'text-blue-700 dark:text-blue-300' },
+  green: { bg: 'bg-green-50 dark:bg-green-950/40', text: 'text-green-700 dark:text-green-300' },
   orange: {
     bg: 'bg-orange-50 dark:bg-orange-950/40',
-    text: 'text-orange-500 dark:text-orange-300',
+    text: 'text-orange-700 dark:text-orange-300',
   },
-  red: { bg: 'bg-red-50 dark:bg-red-950/40', text: 'text-red-500 dark:text-red-300' },
+  red: { bg: 'bg-red-50 dark:bg-red-950/40', text: 'text-red-700 dark:text-red-300' },
 }
 
 const VALUE_SIZE_CLASS = {
@@ -32,7 +32,7 @@ export default function StatCard({ label, value, tone, valueSize = 'lg' }: StatC
   const { bg, text } = TONE_CLASS[tone]
   return (
     <div className={`flex-1 ${bg} rounded-lg p-3 text-center`}>
-      <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">{label}</p>
+      <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">{label}</p>
       <p className={`${VALUE_SIZE_CLASS[valueSize]} font-semibold ${text}`}>{value}</p>
     </div>
   )

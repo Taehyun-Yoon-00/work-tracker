@@ -13,9 +13,9 @@ function statusLabel(status: string): { text: string; tone: BadgeTone } {
 // 신청 타입은 실제로 서로 다른 종류를 구분해야 하므로 기존 색을 그대로 유지한다
 // (휴가=orange, 원격=indigo, 휴일=red — 5가지 공통 tone 밖의 예외).
 function typeLabel(type: string): { text: string; colorClassName: string } {
-  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-500' }
-  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-indigo-50 text-indigo-500' }
-  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-500' }
+  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' }
+  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' }
+  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' }
   return { text: type, colorClassName: 'bg-gray-100 text-gray-500' }
 }
 

@@ -4,9 +4,9 @@ import Button from '../ui/Button'
 
 // ApprovalCard와 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 그대로 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
-  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-500' }
-  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-indigo-50 text-indigo-500' }
-  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-500' }
+  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' }
+  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' }
+  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' }
   return { text: type, colorClassName: 'bg-gray-100 text-gray-500' }
 }
 
@@ -84,7 +84,7 @@ export default function ApprovalDetailModal({
                 <li key={i} className="text-xs">
                   {dayjs(entry.date).format('MM월 DD일')}
                   {selectedRequest.type === 'vacation' && (
-                    <span className="ml-1 text-orange-500">
+                    <span className="ml-1 text-orange-700 dark:text-orange-300">
                       ({vacationTypeLabel(entry.vacationType)})
                     </span>
                   )}
@@ -114,7 +114,7 @@ export default function ApprovalDetailModal({
             <p className="text-gray-500 dark:text-zinc-400 text-xs">요청자가 취소한 요청이에요.</p>
           )}
           {selectedRequest.status === 'approved' && cancelRequested && (
-            <p className="text-orange-500 text-xs">
+            <p className="text-orange-700 dark:text-orange-300 text-xs">
               {isRequester
                 ? '승인 취소를 요청했어요. 결재권자의 처리를 기다리고 있어요.'
                 : '요청자가 이미 승인된 건에 대해 취소를 요청했어요.'}

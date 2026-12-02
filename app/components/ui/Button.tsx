@@ -22,16 +22,16 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
 // 가리킬 때 다른 색을 쓰지 않도록. success/warning/pending은 결재 승인·반려·취소
 // 같은 상태 전환 액션에서만 쓴다(취소=warning, 대기 상태로 되돌리는 액션=pending).
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: 'bg-blue-500 text-white hover:bg-blue-600',
+  primary: 'bg-blue-600 text-white hover:bg-blue-700',
   secondary:
     'border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700',
-  danger: 'bg-red-500 text-white hover:bg-red-600',
-  success: 'bg-green-500 text-white hover:bg-green-600',
-  warning: 'bg-orange-400 text-white hover:bg-orange-500',
-  pending: 'bg-yellow-500 text-white hover:bg-yellow-600',
+  danger: 'bg-red-600 text-white hover:bg-red-700',
+  success: 'bg-green-700 text-white hover:bg-green-800',
+  warning: 'bg-orange-700 text-white hover:bg-orange-800',
+  pending: 'bg-yellow-700 text-white hover:bg-yellow-800',
   ghost: 'text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700',
   /** "+ 항목 생성"처럼 페이지 안에서 튀지 않되 여전히 액션임을 알려야 하는 2순위 CTA. */
-  tint: 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20',
+  tint: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20',
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

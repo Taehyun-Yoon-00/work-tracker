@@ -663,8 +663,8 @@ export default function Home() {
                 title={vacation === type ? '다시 누르면 취소돼요' : undefined}
                 className={`py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                   vacation === type
-                    ? 'bg-orange-500 text-white dark:bg-orange-700 dark:text-orange-50'
-                    : 'bg-orange-50 text-orange-500 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950/80'
+                    ? 'bg-orange-700 text-white dark:bg-orange-700 dark:text-orange-50'
+                    : 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950/80'
                 }`}
               >
                 {label}
@@ -678,10 +678,10 @@ export default function Home() {
               title={isRemote ? '다시 누르면 취소돼요' : undefined}
               className={`col-span-4 sm:col-span-1 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                 isRemote
-                  ? 'bg-indigo-500 text-white dark:bg-indigo-700 dark:text-indigo-50'
+                  ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
                   : isAnnualVacation
                     ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
-                    : 'bg-indigo-50 text-indigo-500 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950/80'
+                    : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950/80'
               }`}
             >
               원격근무
@@ -717,7 +717,7 @@ export default function Home() {
                 <button
                   onClick={() => setConfirmingDelete(true)}
                   disabled={deleteLoading}
-                  className="flex items-center gap-1 text-xs bg-red-50 text-red-500 px-3 py-1 rounded-lg hover:bg-red-100"
+                  className="flex items-center gap-1 text-xs bg-red-50 text-red-700 px-3 py-1 rounded-lg hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
                 >
                   <Trash2 size={12} strokeWidth={2} /> 삭제
                 </button>
@@ -725,7 +725,7 @@ export default function Home() {
             )}
           </div>
           {isAnnualVacation && (
-            <p className="text-xs text-orange-500 mb-3">
+            <p className="text-xs text-orange-700 dark:text-orange-300 mb-3">
               연차인 날은 근무 입력을 할 수 없어요. 저장된 근무기록이 있었다면 자동으로 삭제됐어요.
             </p>
           )}
@@ -813,15 +813,15 @@ export default function Home() {
                       onClick={() => applyTimes({ nextDay: !isNextDay })}
                       className={`text-[12px] px-1.5 py-1 rounded-lg border transition shrink-0 ${
                         isNextDay
-                          ? 'bg-blue-500 text-white border-blue-500'
-                          : 'bg-white dark:bg-zinc-700 text-gray-400 dark:text-zinc-300 border-gray-300 dark:border-zinc-500'
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-500'
                       }`}
                     >
                       익일
                     </button>
                   )}
                   {isLocked && isNextDay && (
-                    <span className="text-[11px] text-blue-500 shrink-0">익일</span>
+                    <span className="text-[11px] text-blue-700 dark:text-blue-400 shrink-0">익일</span>
                   )}
                 </div>
               </div>
@@ -871,7 +871,7 @@ export default function Home() {
           <span className="text-sm font-medium dark:text-white">
             {dayjs(selectedDate).format('MM월 DD일')} 출장 정산 입력
           </span>
-          <ChevronRight size={16} className="text-gray-400" />
+          <ChevronRight size={16} className="text-gray-500 dark:text-zinc-400" />
         </Link>
 
         {/* 주간 합산 */}
@@ -931,7 +931,7 @@ export default function Home() {
           >
             <span
               className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white ${
-                toast.type === 'success' ? 'bg-green-500' : 'bg-red-500'
+                toast.type === 'success' ? 'bg-green-700' : 'bg-red-600'
               }`}
             >
               {toast.type === 'success' ? (

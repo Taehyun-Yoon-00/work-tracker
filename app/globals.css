@@ -25,6 +25,21 @@ body {
 }
 
 /*
+ * 입력칸 안내 문구(placeholder) 기본색. 브라우저 기본값은 흰 바탕에서 3.4:1이라 읽기 어렵다.
+ * 라이트는 gray-500(4.8:1), 다크는 입력칸 배경(zinc-700) 위 5.1:1.
+ * base 레이어에 두어 화면별 placeholder-* 유틸리티가 있으면 그쪽이 이긴다.
+ */
+@layer base {
+  ::placeholder {
+    color: #6b7280;
+    opacity: 1;
+  }
+  .dark ::placeholder {
+    color: #b4b4bb;
+  }
+}
+
+/*
  * 근무기록 페이지 달력 (react-calendar)
  * - 'react-calendar/dist/Calendar.css'가 정상 로드되지 않을 경우를 대비해 핵심 골격은 직접 정의한다.
  * - 근무/연차/반차/오늘/선택 표시는 칸 전체가 아니라 칸 안쪽에 살짝 작은 둥근 도형(::before)으로 그린다.
@@ -45,7 +60,7 @@ body {
      라이트 모드에서는 실제로 적용되지 않는다(흰색). 화면에 보이는 모습 그대로 맞춘다. */
   --wt-neighbor-bg: transparent;
   --wt-text: #171717;
-  --wt-muted: #d1d5db; /* 이전/다음 달 날짜 */
+  --wt-muted: #6b7280; /* 이전/다음 달 날짜: gray-500 (눌러서 이동할 수 있는 버튼이라 4.5:1을 지킨다) */
   --wt-weekday: #4b5563;
   --wt-hover: #f3f4f6;
   --wt-work: #dbeafe; /* 8시간 근무: blue-100 */
@@ -53,8 +68,8 @@ body {
   --wt-today-bg: #fef08a; /* yellow-200 */
   --wt-today-text: #713f12; /* yellow-900 */
   --wt-selected: #2563eb;
-  --wt-sat: #3b82f6;
-  --wt-red: #ef4444;
+  --wt-sat: #2563eb; /* 토요일: blue-600 (흰 바탕 5.2:1) */
+  --wt-red: #dc2626; /* 일요일·공휴일: red-600 (흰 바탕 4.8:1) */
   --wt-dot: #6366f1; /* 원격근무 점: indigo-500 */
   --wt-half-work: transparent; /* 반차인 날의 근무 쪽 색 (근무기록이 있으면 --wt-work) */
 
@@ -281,7 +296,9 @@ body {
   /* 팀 달력의 zinc-900/40이 격자 배경(zinc-700) 위에 반투명으로 섞여 보이는 색과 같다 */
   --wt-neighbor-bg: #2f2f34;
   --wt-text: #f9fafb;
-  --wt-muted: #52525b; /* zinc-600 */
+  --wt-muted: #a1a1aa; /* zinc-400 (이전/다음 달 칸 배경 위 5.2:1) */
+  --wt-sat: #60a5fa; /* blue-400 */
+  --wt-red: #f87171; /* red-400 */
   --wt-weekday: #a1a1aa;
   --wt-hover: #52525b;
   --wt-work: #172554; /* blue-950 */

@@ -1216,7 +1216,7 @@ function ApprovalPageContent() {
           setStep(1)
           setMessage('')
         }}
-        className="fixed bottom-24 right-4 bg-blue-500 text-white px-4 py-3 rounded-full shadow-lg z-40 text-sm font-medium"
+        className="fixed bottom-24 right-4 bg-blue-600 text-white px-4 py-3 rounded-full shadow-lg z-40 text-sm font-medium"
       >
         + 결재 요청
       </button>

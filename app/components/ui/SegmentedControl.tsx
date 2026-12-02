@@ -46,8 +46,8 @@ export default function SegmentedControl<T extends string = string>({
             onClick={() => onChange(opt.value)}
             className={`${fullWidth ? 'flex-1' : ''} px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition ${
               active
-                ? 'bg-white dark:bg-zinc-600 shadow text-blue-500 font-semibold'
-                : 'text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-200'
+                ? 'bg-white dark:bg-zinc-600 shadow text-blue-700 dark:text-blue-200 font-semibold'
+                : 'text-gray-600 dark:text-zinc-300 hover:text-gray-800 dark:hover:text-white'
             }`}
           >
             {opt.label}

@@ -5,12 +5,12 @@ import type { ReactNode } from 'react'
 export type BadgeTone = 'neutral' | 'info' | 'pending' | 'success' | 'warning' | 'danger'
 
 const TONE_CLASS: Record<BadgeTone, string> = {
-  neutral: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400',
-  info: 'bg-blue-50 text-blue-500 dark:bg-blue-950/40 dark:text-blue-300',
-  pending: 'bg-yellow-50 text-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-300',
-  success: 'bg-green-50 text-green-500 dark:bg-green-950/40 dark:text-green-300',
-  warning: 'bg-orange-50 text-orange-500 dark:bg-orange-950/40 dark:text-orange-300',
-  danger: 'bg-red-50 text-red-500 dark:bg-red-950/40 dark:text-red-300',
+  neutral: 'bg-gray-100 text-gray-600 dark:bg-zinc-700 dark:text-zinc-300',
+  info: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
+  pending: 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300',
+  success: 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300',
+  warning: 'bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300',
+  danger: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300',
 }
 
 interface BadgeProps {

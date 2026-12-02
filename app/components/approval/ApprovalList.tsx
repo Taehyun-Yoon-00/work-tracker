@@ -106,8 +106,8 @@ export default function ApprovalList({
             Icon: Palmtree,
             style:
               filterType === 'vacation'
-                ? 'bg-orange-500 text-white'
-                : 'bg-orange-50 dark:bg-zinc-700 text-orange-500 dark:text-orange-300',
+                ? 'bg-orange-700 text-white'
+                : 'bg-orange-50 dark:bg-zinc-700 text-orange-700 dark:text-orange-300',
           },
           {
             value: 'remote',
@@ -115,8 +115,8 @@ export default function ApprovalList({
             Icon: Laptop,
             style:
               filterType === 'remote'
-                ? 'bg-indigo-500 text-white'
-                : 'bg-indigo-50 dark:bg-zinc-700 text-indigo-500 dark:text-indigo-300',
+                ? 'bg-indigo-600 text-white'
+                : 'bg-indigo-50 dark:bg-zinc-700 text-indigo-700 dark:text-indigo-300',
           },
           {
             value: 'holiday',
@@ -124,8 +124,8 @@ export default function ApprovalList({
             Icon: Building2,
             style:
               filterType === 'holiday'
-                ? 'bg-red-500 text-white'
-                : 'bg-red-50 dark:bg-zinc-700 text-red-500 dark:text-red-300',
+                ? 'bg-red-600 text-white'
+                : 'bg-red-50 dark:bg-zinc-700 text-red-700 dark:text-red-300',
           },
         ].map(({ value, label, style, Icon }) => (
           <button

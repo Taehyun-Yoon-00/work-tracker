@@ -63,16 +63,16 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
         </div>
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">사용</p>
-          <p className="text-lg font-semibold text-orange-500">{usedVacation}일</p>
+          <p className="text-lg font-semibold text-orange-700 dark:text-orange-300">{usedVacation}일</p>
         </div>
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">잔여</p>
-          <p className="text-lg font-semibold text-blue-500">{remaining}일</p>
+          <p className="text-lg font-semibold text-blue-700 dark:text-blue-400">{remaining}일</p>
         </div>
       </div>
       <div className="w-full bg-gray-100 dark:bg-zinc-700 rounded-full h-2">
         <div
-          className="bg-blue-500 h-2 rounded-full transition-all"
+          className="bg-blue-600 h-2 rounded-full transition-all"
           style={{
             width: totalVacation > 0 ? `${Math.max(0, (remaining / totalVacation) * 100)}%` : '0%',
           }}
