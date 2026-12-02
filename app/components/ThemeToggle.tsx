@@ -16,7 +16,8 @@ export default function ThemeToggle() {
       aria-label="다크 모드"
       title={isDark ? '다크 모드 끄기' : '다크 모드 켜기'}
       onClick={toggle}
-      className={`relative shrink-0 w-9 h-5 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-800 ${
+      // 보이는 스위치는 작게 두고, 누르는 영역만 after로 위아래·좌우로 넓힌다 (약 60×44px)
+      className={`relative shrink-0 w-9 h-5 rounded-full border after:absolute after:-inset-x-3 after:-inset-y-3 after:content-[''] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-800 ${
         isDark ? 'bg-blue-500 border-blue-400' : 'bg-gray-400 border-gray-300'
       }`}
     >

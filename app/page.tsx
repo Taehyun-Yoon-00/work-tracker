@@ -870,9 +870,13 @@ export default function Home() {
             </label>
 
             {!workInputDisabled && (
-              <Button onClick={handleSave} disabled={loading} fullWidth>
-                {loading ? '저장 중...' : '저장'}
-              </Button>
+              // 모바일에서는 저장이 화면 맨 아래로 밀리므로, 입력 카드가 보이는 동안 하단 탭 바로 위에 붙여 둔다.
+              // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
+              <div className="sticky bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent">
+                <Button onClick={handleSave} disabled={loading} fullWidth className="py-3 lg:py-2">
+                  {loading ? '저장 중...' : '저장'}
+                </Button>
+              </div>
             )}
           </div>
 

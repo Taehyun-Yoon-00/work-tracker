@@ -326,9 +326,10 @@ body {
     font-size: 12px;
   }
 
+  /* 손가락으로 누르는 칸이라 40px 이상 (칸 폭은 화면 폭/7 ≈ 47px) */
   .react-calendar .react-calendar__tile {
-    height: 32px;
-    max-height: 32px;
+    height: 40px;
+    max-height: 40px;
     padding-bottom: 3px;
     font-size: 12px;
   }

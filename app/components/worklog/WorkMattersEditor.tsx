@@ -119,7 +119,7 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
                 <button
                   type="button"
                   onClick={() => removeEntry(entry.key)}
-                  className="shrink-0 text-gray-500 dark:text-zinc-400 hover:text-red-600 px-1"
+                  className="shrink-0 -mr-2 w-10 h-10 flex items-center justify-center rounded-lg text-gray-500 dark:text-zinc-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-zinc-700"
                   aria-label="안건 삭제"
                 >
                   <X size={14} strokeWidth={1.75} />
@@ -153,7 +153,7 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
                               type="button"
                               onClick={() => handleDeletePreset(p)}
                               aria-label="최근 사용 안건 삭제"
-                              className="w-4 h-4 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-zinc-600 text-[10px] leading-none"
+                              className="w-6 h-6 -my-1 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:text-red-600 hover:bg-gray-200 dark:hover:bg-zinc-600"
                             >
                               <X size={9} strokeWidth={2} />
                             </button>
@@ -254,7 +254,7 @@ function MatterField({
                   type="button"
                   onClick={() => onDeleteSuggestion(s)}
                   aria-label="이력 삭제"
-                  className="w-3.5 h-3.5 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-zinc-600 text-[9px] leading-none"
+                  className="w-6 h-6 -my-1 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:text-red-600 hover:bg-gray-200 dark:hover:bg-zinc-600"
                 >
                   <X size={10} strokeWidth={2} />
                 </button>
