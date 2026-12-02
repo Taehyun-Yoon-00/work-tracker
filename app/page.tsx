@@ -19,6 +19,8 @@ import WorkMattersEditor, {
   MatterEntry,
   WorkCategory,
   emptyMatterEntry,
+  matterHoursMissing,
+  billingDetailMissing,
 } from './components/worklog/WorkMattersEditor'
 import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
@@ -27,6 +29,7 @@ import type { VacationType } from './lib/types'
 import Button from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from './components/ui/field'
 import VacationStatusCard from './components/vacation/VacationStatusCard'
+import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
 import Badge from './components/ui/Badge'
 import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -84,6 +87,8 @@ export default function Home() {
   const [hasSavedLog, setHasSavedLog] = useState(false)
   // 날짜 데이터를 불러오지 못한 상태. "기록 없음"과 구분해서 잘못된 값으로 덮어쓰지 않게 저장을 막는다.
   const [dayLoadError, setDayLoadError] = useState(false)
+  // 저장이 안건 검증에서 막힌 뒤에만 빠진 칸을 표시한다 (입력 도중에는 빨간 표시를 띄우지 않는다)
+  const [showMatterErrors, setShowMatterErrors] = useState(false)
   // 연차/특휴는 저장된 근무기록·원격근무를 지우므로, 지울 것이 있으면 먼저 확인받는다.
   const [pendingVacation, setPendingVacation] = useState<VacationType | null>(null)
   // 날짜를 빠르게 바꿀 때 늦게 도착한 이전 날짜의 응답을 버리기 위한 요청 번호
@@ -229,6 +234,7 @@ export default function Home() {
     const isStale = () => req !== dayRequest.current
     const dateStr = dayjs(date).format('YYYY-MM-DD')
     setDayLoadError(false)
+    setShowMatterErrors(false)
 
     const [logRes, vacRes, remoteRes] = await Promise.all([
       supabase.from('work_logs').select('*').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
@@ -467,26 +473,26 @@ export default function Home() {
       return
     }
     if (!startTime || !endTime) {
-      showToast('error', '출근/퇴근 시간을 입력해주세요.')
+      showToast('error', '출근/퇴근 시간을 입력해 주세요.')
       return
     }
     if (matters.length === 0) {
-      showToast('error', '안건을 1개 이상 추가해주세요.')
+      showToast('error', '안건을 1개 이상 추가해 주세요.')
       return
     }
-    for (const m of matters) {
-      if (!m.hours || parseFloat(m.hours) <= 0) {
-        showToast('error', '모든 안건에 시간을 입력해주세요.')
-        return
-      }
-      if (m.category === '청구안건' && !m.matter.content && !m.matter.place) {
-        showToast('error', '청구 안건의 장소 또는 내용을 입력해주세요.')
-        return
-      }
+    if (matters.some(matterHoursMissing)) {
+      setShowMatterErrors(true)
+      showToast('error', '모든 안건에 시간을 입력해 주세요.')
+      return
+    }
+    if (matters.some(billingDetailMissing)) {
+      setShowMatterErrors(true)
+      showToast('error', '청구 안건의 장소 또는 내용을 입력해 주세요.')
+      return
     }
     const breakMin = Number(breakMinutes)
     if (breakMinutes === '' || !Number.isFinite(breakMin) || breakMin < 0 || breakMin > 720) {
-      showToast('error', '휴게시간은 0~720분 사이로 입력해주세요.')
+      showToast('error', '휴게시간은 0~720분 사이로 입력해 주세요.')
       return
     }
     const total = calcCurrentTotalHours()
@@ -840,7 +846,7 @@ export default function Home() {
                 className={`py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                   vacation === type
                     ? 'bg-orange-700 text-white dark:bg-orange-700 dark:text-orange-50'
-                    : 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-950/80'
+                    : 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/25'
                 }`}
               >
                 {VACATION_TYPE_LABEL[type]}
@@ -856,7 +862,7 @@ export default function Home() {
                   ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
                   : isAnnualVacation
                     ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
-                    : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950/80'
+                    : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25'
               }`}
             >
               원격근무
@@ -916,7 +922,7 @@ export default function Home() {
             </div>
           )}
           {isAnnualVacation && vacation ? (
-            <div className="rounded-lg bg-orange-50 dark:bg-orange-950/30 px-4 py-6 text-center">
+            <div className="rounded-lg bg-orange-50 dark:bg-orange-500/10 px-4 py-6 text-center">
               <p className="font-medium text-orange-800 dark:text-orange-200">
                 {withRo(VACATION_TYPE_LABEL[vacation as VacationType])} 등록된 날이에요
               </p>
@@ -949,44 +955,12 @@ export default function Home() {
                 <div className="h-6 flex items-center">
                   <span className={FIELD_LABEL_CLASS}>출근</span>
                 </div>
-                <div className="flex items-center gap-1 mt-1.5">
-                  <select
-                    aria-label="출근 시"
-                    value={startTime ? startTime.split(':')[0] : ''}
-                    onChange={(e) =>
-                      applyTimes({
-                        start: `${e.target.value}:${startTime ? startTime.split(':')[1] : '00'}`,
-                      })
-                    }
-                    disabled={workInputDisabled}
-                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
-                  >
-                    <option value="">시</option>
-                    {Array.from({ length: 24 }, (_, i) => (
-                      <option key={i} value={String(i).padStart(2, '0')}>
-                        {String(i).padStart(2, '0')}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-gray-400 dark:text-zinc-500" aria-hidden="true">:</span>
-                  <select
-                    aria-label="출근 분"
-                    value={startTime ? startTime.split(':')[1] : ''}
-                    onChange={(e) =>
-                      applyTimes({
-                        start: `${startTime ? startTime.split(':')[0] : '00'}:${e.target.value}`,
-                      })
-                    }
-                    disabled={workInputDisabled}
-                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
-                  >
-                    <option value="">분</option>
-                    <option value="00">00</option>
-                    <option value="15">15</option>
-                    <option value="30">30</option>
-                    <option value="45">45</option>
-                  </select>
-                </div>
+                <TimeSelect
+                  label="출근"
+                  value={startTime}
+                  onChange={(t) => applyTimes({ start: t })}
+                  disabled={workInputDisabled}
+                />
               </div>
 
               <div className="min-w-0">
@@ -1011,44 +985,12 @@ export default function Home() {
                     <span className="text-xs font-medium text-blue-700 dark:text-blue-400">익일</span>
                   )}
                 </div>
-                <div className="flex items-center gap-1 mt-1.5">
-                  <select
-                    aria-label="퇴근 시"
-                    value={endTime ? endTime.split(':')[0] : ''}
-                    onChange={(e) =>
-                      applyTimes({
-                        end: `${e.target.value}:${endTime ? endTime.split(':')[1] : '00'}`,
-                      })
-                    }
-                    disabled={workInputDisabled}
-                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
-                  >
-                    <option value="">시</option>
-                    {Array.from({ length: 24 }, (_, i) => (
-                      <option key={i} value={String(i).padStart(2, '0')}>
-                        {String(i).padStart(2, '0')}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-gray-400 dark:text-zinc-500" aria-hidden="true">:</span>
-                  <select
-                    aria-label="퇴근 분"
-                    value={endTime ? endTime.split(':')[1] : ''}
-                    onChange={(e) =>
-                      applyTimes({
-                        end: `${endTime ? endTime.split(':')[0] : '00'}:${e.target.value}`,
-                      })
-                    }
-                    disabled={workInputDisabled}
-                    className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
-                  >
-                    <option value="">분</option>
-                    <option value="00">00</option>
-                    <option value="15">15</option>
-                    <option value="30">30</option>
-                    <option value="45">45</option>
-                  </select>
-                </div>
+                <TimeSelect
+                  label="퇴근"
+                  value={endTime}
+                  onChange={(t) => applyTimes({ end: t })}
+                  disabled={workInputDisabled}
+                />
               </div>
 
               <label className="col-span-2 lg:col-span-1 min-w-0 block">
@@ -1082,6 +1024,7 @@ export default function Home() {
               onChange={setMatters}
               totalHours={calcCurrentTotalHours()}
               disabled={workInputDisabled}
+              showErrors={showMatterErrors}
             />
 
             <label className="block">
@@ -1224,7 +1167,7 @@ export default function Home() {
             key={toast.id}
             role="status"
             aria-live="polite"
-            className="fixed bottom-24 md:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2"
+            className="fixed bottom-[9.5rem] md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] pointer-events-none w-max flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2"
           >
             <span
               className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white ${
@@ -1237,7 +1180,7 @@ export default function Home() {
                 <X size={14} strokeWidth={3} />
               )}
             </span>
-            <span className="text-sm text-white">{toast.text}</span>
+            <span className="text-sm text-white break-keep">{toast.text}</span>
           </div>
         )}
 

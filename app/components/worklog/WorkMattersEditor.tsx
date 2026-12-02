@@ -12,6 +12,7 @@ import {
 // 카테고리 정의는 DB CHECK 제약과 짝을 이루므로 lib/types.ts가 원본이다.
 import { ALL_CATEGORIES } from '../../lib/types'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
+import Button from '../ui/Button'
 import { formatHours } from '../../lib/workTime'
 import type { WorkCategory } from '../../lib/types'
 
@@ -45,9 +46,25 @@ interface Props {
   onChange: (entries: MatterEntry[]) => void
   totalHours: number
   disabled?: boolean
+  /** 저장을 시도했는데 막힌 뒤부터 true. 빠진 칸을 입력칸 옆에 표시한다. */
+  showErrors?: boolean
 }
 
-export default function WorkMattersEditor({ entries, onChange, totalHours, disabled }: Props) {
+/** 저장 전 안건 검증. 페이지의 저장 검증과 입력칸 표시가 같은 기준을 쓴다. */
+export function matterHoursMissing(entry: MatterEntry) {
+  return !entry.hours || parseFloat(entry.hours) <= 0
+}
+export function billingDetailMissing(entry: MatterEntry) {
+  return entry.category === '청구안건' && !entry.matter.content && !entry.matter.place
+}
+
+export default function WorkMattersEditor({
+  entries,
+  onChange,
+  totalHours,
+  disabled,
+  showErrors = false,
+}: Props) {
   const [presets, setPresets] = useState(() => getMatterPresets())
   const [suggestionTick, setSuggestionTick] = useState(0)
 
@@ -86,7 +103,10 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
       {/* 안건마다 테두리 상자를 두면 입력 카드 안에 카드가 겹친다. 행으로 나열하고,
           청구안건의 추가 입력만 옅은 바탕으로 묶는다. */}
       <div className="space-y-2 mt-1.5">
-        {entries.map((entry, idx) => (
+        {entries.map((entry, idx) => {
+          const hoursError = showErrors && matterHoursMissing(entry)
+          const billingError = showErrors && billingDetailMissing(entry)
+          return (
           <div key={entry.key}>
             <div className="flex items-center gap-2">
               <select
@@ -113,7 +133,11 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
                 onChange={(e) => updateEntry(entry.key, { hours: e.target.value })}
                 placeholder="시간"
                 aria-label={`안건 ${idx + 1} 시간`}
-                className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums`}
+                aria-invalid={hoursError || undefined}
+                aria-describedby={hoursError ? `${entry.key}-hours-error` : undefined}
+                className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums ${
+                  hoursError ? '!border-red-600 dark:!border-red-400' : ''
+                }`}
               />
               {entries.length > 1 && !disabled && (
                 <button
@@ -126,19 +150,24 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
                 </button>
               )}
             </div>
+            {hoursError && (
+              <p id={`${entry.key}-hours-error`} className="mt-1 text-right text-sm text-red-600 dark:text-red-400">
+                시간을 입력해 주세요.
+              </p>
+            )}
 
             {entry.category === '청구안건' && (
               <div className="mt-2 rounded-lg bg-gray-50 dark:bg-zinc-900/40 p-3">
                 {presets.length > 0 && (
                   <div className="mb-3">
-                    <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1.5">
+                    <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1.5">
                       최근 사용한 안건
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {presets.map((p, i) => (
                         <span
                           key={i}
-                          className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-zinc-700 dark:text-zinc-300"
+                          className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full text-xs bg-white text-gray-700 ring-1 ring-gray-200 dark:bg-zinc-700 dark:text-zinc-200 dark:ring-zinc-600"
                         >
                           <button
                             type="button"
@@ -163,6 +192,11 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
                     </div>
                   </div>
                 )}
+                {billingError && (
+                  <p role="alert" className="mb-2.5 text-sm text-red-600 dark:text-red-400">
+                    업무 장소나 작업 내용 중 하나는 입력해 주세요.
+                  </p>
+                )}
                 {FIELD_DEFS.map(({ key: fk, label, placeholder }) => (
                   <MatterField
                     key={fk}
@@ -180,17 +214,14 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
               </div>
             )}
           </div>
-        ))}
+          )
+        })}
       </div>
 
       {!disabled && (
-        <button
-          type="button"
-          onClick={addEntry}
-          className="w-full mt-2 py-2 rounded-lg text-sm font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:border dark:border-blue-800/70 dark:hover:bg-blue-950"
-        >
+        <Button type="button" variant="tint" fullWidth onClick={addEntry} className="mt-2">
           + 안건 추가
-        </button>
+        </Button>
       )}
 
       {/* 공수 합계가 총 근무시간과 맞아야 저장할 수 있다. 저장 전에 가장 많이 막히는 지점이라
@@ -241,21 +272,23 @@ function MatterField({
 }) {
   return (
     <div className="mb-2.5">
-      <label className="text-xs text-gray-500 dark:text-zinc-400">{label}</label>
-      <input
-        type="text"
-        value={value}
-        placeholder={placeholder}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${FIELD_CLASS} mt-1 w-full`}
-      />
+      <label className="block">
+        <span className="text-xs text-gray-600 dark:text-zinc-400">{label}</span>
+        <input
+          type="text"
+          value={value}
+          placeholder={placeholder}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${FIELD_CLASS} mt-1 w-full`}
+        />
+      </label>
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-1.5">
           {suggestions.map((s) => (
             <span
               key={s}
-              className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-[11px] bg-gray-50 text-gray-500 dark:bg-zinc-800 dark:text-zinc-400"
+              className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-xs bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
             >
               <button
                 type="button"
