@@ -88,6 +88,9 @@ export default function Home() {
   const [pendingVacation, setPendingVacation] = useState<VacationType | null>(null)
   // 날짜를 빠르게 바꿀 때 늦게 도착한 이전 날짜의 응답을 버리기 위한 요청 번호
   const dayRequest = useRef(0)
+  // 기록 없는 날 미리 채울 "직전 저장 기록". 저장·삭제할 때만 바뀌므로 세션 동안 기억해 두고,
+  // 날짜를 누를 때마다 다시 조회하지 않는다. 저장·삭제·연차 처리 때 비운다.
+  const prefillCache = useRef<{ log: any; matters: MatterEntry[] | null } | null>(null)
 
   useEffect(() => {
     const getUser = async () => {
@@ -101,18 +104,26 @@ export default function Home() {
     loadSubstituteHolidays()
   }, [])
 
+  // 날짜를 누를 때마다 같은 달·같은 주의 데이터를 다시 받지 않도록, 달력 표시용 월간 데이터는 달이 바뀔 때만,
+  // 주간 합계는 주가 바뀔 때만 불러온다. (예전에는 날짜 클릭 한 번에 8~10건의 요청이 나갔다)
+  const monthKey = dayjs(selectedDate).format('YYYY-MM')
+  const weekKey = dayjs(viewedWeek).startOf('isoWeek').format('YYYY-MM-DD')
+
   useEffect(() => {
     if (user) {
       fetchMonthlyLogs()
       fetchMonthlyVacations()
       fetchMonthlyRemoteWorks()
-      loadDay(selectedDate)
     }
+  }, [user, monthKey])
+
+  useEffect(() => {
+    if (user) loadDay(selectedDate)
   }, [user, selectedDate])
 
   useEffect(() => {
     if (user) fetchWeeklyLogs()
-  }, [user, viewedWeek])
+  }, [user, weekKey])
 
   // 월 선택 팝오버는 Esc로 닫는다
   useEffect(() => {
@@ -237,22 +248,8 @@ export default function Home() {
     await applyDayLog(logRes.data, isStale)
   }
 
-  const applyDayLog = async (data: any, isStale: () => boolean) => {
-    if (data) {
-      const loadedMatters = await fetchMattersFor(data.id)
-      if (isStale()) return
-      setStartTime(data.start_time.slice(0, 5))
-      setEndTime(data.end_time.slice(0, 5))
-      setBreakMinutes(String(data.break_minutes))
-      setMemo(data.memo || '')
-      setIsNextDay(data.is_next_day || false)
-      setMatters(loadedMatters)
-      setHasSavedLog(true)
-      setIsLocked(true)
-      return
-    }
-
-    // 기록이 없으면 가장 최근에 "저장"한 기록을 기본값으로 채워줌
+  /** 기록 없는 날 미리 채울 직전 저장 기록과 그 안건 */
+  const fetchPrefillSource = async () => {
     let lastLog = null
     const { data: lastByCreated, error: createdErr } = await supabase
       .from('work_logs')
@@ -275,9 +272,28 @@ export default function Home() {
         .maybeSingle()
       lastLog = lastByDate
     }
+    return { log: lastLog, matters: lastLog ? await fetchMattersFor(lastLog.id) : null }
+  }
 
+  const applyDayLog = async (data: any, isStale: () => boolean) => {
+    if (data) {
+      const loadedMatters = await fetchMattersFor(data.id)
+      if (isStale()) return
+      setStartTime(data.start_time.slice(0, 5))
+      setEndTime(data.end_time.slice(0, 5))
+      setBreakMinutes(String(data.break_minutes))
+      setMemo(data.memo || '')
+      setIsNextDay(data.is_next_day || false)
+      setMatters(loadedMatters)
+      setHasSavedLog(true)
+      setIsLocked(true)
+      return
+    }
+
+    // 기록이 없으면 가장 최근에 "저장"한 기록을 기본값으로 채워줌
+    if (!prefillCache.current) prefillCache.current = await fetchPrefillSource()
     // 안건 세부 내용은 이어서 쓰되, key/시간은 새 항목으로 취급(그대로 저장 안 되게)
-    const carried = lastLog ? await fetchMattersFor(lastLog.id) : null
+    const { log: lastLog, matters: carried } = prefillCache.current
     if (isStale()) return
     if (lastLog && carried) {
       setStartTime(lastLog.start_time.slice(0, 5))
@@ -377,6 +393,7 @@ export default function Home() {
         setIsNextDay(false)
         setMatters([emptyMatterEntry()])
         setHasSavedLog(false)
+        prefillCache.current = null
         setIsLocked(false)
         fetchWeeklyLogs()
         fetchMonthlyLogs()
@@ -545,6 +562,7 @@ export default function Home() {
     } else {
       showToast('success', '저장했어요.')
       setHasSavedLog(true)
+      prefillCache.current = null
       setIsLocked(true)
       fetchWeeklyLogs()
       fetchMonthlyLogs()
@@ -567,6 +585,7 @@ export default function Home() {
     }
     showToast('success', '근무기록을 삭제했어요.')
     setHasSavedLog(false)
+    prefillCache.current = null
     setStartTime('')
     setEndTime('')
     setBreakMinutes('60')
@@ -648,6 +667,26 @@ export default function Home() {
   const calcHours = (log: any) => calcWorkHours(log).toFixed(2)
 
   const totalWeeklyHours = sumWorkHours(weeklyLogs)
+
+  // 주간 목록: 기록이 있는 날 + 기록이 빠진 지난 평일(공휴일·연차·특휴 제외)
+  const today = dayjs().format('YYYY-MM-DD')
+  const weekRows = Array.from({ length: 7 }, (_, i) =>
+    dayjs(viewedWeek).startOf('isoWeek').add(i, 'day')
+  )
+    .map((d) => {
+      const date = d.format('YYYY-MM-DD')
+      const log = weeklyLogs.find((l) => l.date === date)
+      if (log) return { date, log }
+      const vac = monthlyVacations.find((v) => v.date === date)?.type
+      const missing =
+        d.isoWeekday() <= 5 &&
+        date <= today &&
+        !isHoliday(d.toDate()) &&
+        vac !== 'annual' &&
+        vac !== 'special'
+      return missing ? { date, log: null } : null
+    })
+    .filter((row): row is { date: string; log: any } => row !== null)
 
   const weekdayHours = weeklyLogs
     .filter((log) => !isHoliday(new Date(log.date)))
@@ -896,7 +935,13 @@ export default function Home() {
               memo={memo}
             />
           ) : (
-          <div className="space-y-5">
+          <form
+            className="space-y-5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!workInputDisabled && !loading) handleSave()
+            }}
+          >
             {/* 출근 · 퇴근 · 휴게시간: 총 근무시간을 함께 정하는 값이라 한 묶음으로 둔다.
                 모바일은 출근/퇴근 2열 + 휴게 한 줄, PC는 세 칸을 한 줄에. */}
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
@@ -1058,6 +1103,7 @@ export default function Home() {
                   {hasSavedLog && (
                     // 수정을 시작했다가 그만둘 때: 저장된 값으로 되돌리고 다시 잠근다
                     <Button
+                      type="button"
                       variant="secondary"
                       onClick={() => loadDay(selectedDate)}
                       disabled={loading}
@@ -1066,13 +1112,13 @@ export default function Home() {
                       취소
                     </Button>
                   )}
-                  <Button onClick={handleSave} disabled={loading} fullWidth className="py-3 lg:py-2">
+                  <Button type="submit" disabled={loading} fullWidth className="py-3 lg:py-2">
                     {loading ? '저장 중...' : '저장'}
                   </Button>
                 </div>
               </div>
             )}
-          </div>
+          </form>
           )}
 
           {/* 출장 정산 바로가기 — 입력은 출장 정산 페이지에서 한다 (출근하지 않은 날도 입력 가능).
@@ -1133,22 +1179,40 @@ export default function Home() {
               </p>
             </div>
           </div>
-          {weeklyLogs.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-zinc-400">이 주 기록이 없어요.</p>
+          {weekRows.length === 0 ? (
+            <p className="text-sm text-gray-600 dark:text-zinc-400">이 주 기록이 없어요.</p>
           ) : (
-            weeklyLogs.map((log) => (
-              <div
-                key={log.id}
-                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 dark:text-zinc-300"
-              >
-                <span className="tabular-nums">{dayjs(log.date).format('MM/DD (ddd)')}</span>
-                {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
-                <span className="w-[8.5rem] text-center tabular-nums">
-                  {log.start_time?.slice(0, 5)} ~ {log.end_time?.slice(0, 5)}
-                </span>
-                <span className="font-semibold text-right tabular-nums">{formatHours(calcWorkHours(log))}</span>
-              </div>
-            ))
+            weekRows.map((row) =>
+              row.log ? (
+                <div
+                  key={row.date}
+                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 dark:text-zinc-300"
+                >
+                  <span className="tabular-nums">{dayjs(row.date).format('MM/DD (ddd)')}</span>
+                  {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
+                  <span className="w-[8.5rem] text-center tabular-nums">
+                    {row.log.start_time?.slice(0, 5)} ~ {row.log.end_time?.slice(0, 5)}
+                  </span>
+                  <span className="font-semibold text-right tabular-nums">
+                    {formatHours(calcWorkHours(row.log))}
+                  </span>
+                </div>
+              ) : (
+                // 지난 평일인데 기록이 없는 날: 눌러서 바로 그 날 입력으로 간다
+                <button
+                  key={row.date}
+                  type="button"
+                  onClick={() => setSelectedDate(dayjs(row.date).toDate())}
+                  className="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 text-left hover:bg-gray-50 dark:hover:bg-zinc-700/50"
+                >
+                  <span className="tabular-nums text-gray-600 dark:text-zinc-400">
+                    {dayjs(row.date).format('MM/DD (ddd)')}
+                  </span>
+                  <span className="w-[8.5rem] text-center text-gray-600 dark:text-zinc-400">기록 없음</span>
+                  <span className="text-right font-medium text-blue-700 dark:text-blue-400">입력하기</span>
+                </button>
+              )
+            )
           )}
         </div>
 
