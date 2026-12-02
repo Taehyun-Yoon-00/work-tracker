@@ -84,7 +84,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-zinc-900">
       <div className="bg-white dark:bg-zinc-800 p-8 rounded-xl shadow-md w-full max-w-md">
-        <h1 className="text-xl font-semibold text-center mb-6 dark:text-white">
+        <h1 className="text-2xl font-semibold tracking-tight text-center mb-6 dark:text-white">
           {isSignUp ? '회원가입' : '로그인'}
         </h1>
 

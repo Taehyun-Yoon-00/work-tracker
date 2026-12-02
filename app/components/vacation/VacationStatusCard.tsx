@@ -59,15 +59,15 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
       <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-4">
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">총 휴가</p>
-          <p className="text-lg font-semibold dark:text-white">{totalVacation}일</p>
+          <p className="text-lg font-semibold tabular-nums dark:text-white">{totalVacation}일</p>
         </div>
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">사용</p>
-          <p className="text-lg font-semibold text-orange-700 dark:text-orange-300">{usedVacation}일</p>
+          <p className="text-lg font-semibold tabular-nums text-orange-700 dark:text-orange-300">{usedVacation}일</p>
         </div>
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">잔여</p>
-          <p className="text-lg font-semibold text-blue-700 dark:text-blue-400">{remaining}일</p>
+          <p className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">{remaining}일</p>
         </div>
       </div>
       <div className="w-full bg-gray-100 dark:bg-zinc-700 rounded-full h-2">

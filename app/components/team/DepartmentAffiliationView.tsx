@@ -208,7 +208,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
       <div className="max-w-2xl mx-auto">
         {/* 헤더 */}
         <div className="mb-6">
-          <h1 className="text-xl font-semibold dark:text-white">{department?.name}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">{department?.name}</h1>
           <p className="text-sm text-gray-500 dark:text-zinc-400 mt-0.5">
             {headName ? `부장 ${headName}` : '부장 미지정'} · 소속 {allMembers.length}명
           </p>

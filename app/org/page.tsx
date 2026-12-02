@@ -2552,7 +2552,7 @@ export default function OrgPage() {
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2 mb-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h1 className="text-xl font-semibold dark:text-white">조직 관리</h1>
+              <h1 className="text-2xl font-semibold tracking-tight dark:text-white">조직 관리</h1>
             </div>
             {hasTopAccess && (
               <Button

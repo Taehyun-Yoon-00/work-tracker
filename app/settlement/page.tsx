@@ -56,7 +56,7 @@ function SettlementContent() {
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-5xl mx-auto">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-xl font-semibold dark:text-white">출장 정산</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">출장 정산</h1>
         </div>
 
         <SettlementTabs value={type} onChange={setType} isAdmin={isAdmin} />

@@ -37,6 +37,13 @@ body {
   .dark ::placeholder {
     color: #b4b4bb;
   }
+
+  /* 제목은 줄 길이를 고르게 나눠 한 글자만 다음 줄로 떨어지지 않게 한다 */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 }
 
 /*
@@ -316,14 +323,14 @@ body {
   .react-calendar .react-calendar__month-view__weekdays {
     height: 24px;
     padding-bottom: 4px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .react-calendar .react-calendar__tile {
     height: 32px;
     max-height: 32px;
     padding-bottom: 3px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .react-calendar .react-calendar__month-view__days__day::before {
@@ -332,7 +339,7 @@ body {
   }
 
   .react-calendar .react-calendar__month-view__days__day abbr {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .react-calendar .wt-remote-dot {

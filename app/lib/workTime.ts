@@ -32,3 +32,12 @@ export function calcWorkHours({
 export function sumWorkHours(logs: WorkTimeInput[]): number {
   return logs.reduce((acc, log) => acc + calcWorkHours(log), 0)
 }
+
+/**
+ * 화면에 보여줄 시간 문구. 소수 둘째 자리까지 두되 불필요한 0은 뺀다.
+ * 8 → "8시간", 7.5 → "7.5시간", 7.25 → "7.25시간" ("8.00시간"처럼 자리를 채우지 않는다)
+ */
+export function formatHours(hours: number): string {
+  const rounded = Math.round(hours * 100) / 100
+  return `${rounded.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}시간`
+}

@@ -250,7 +250,7 @@ export default function TeamDetailPage() {
               {departmentName}
             </p>
           )}
-          <h1 className="text-xl font-semibold dark:text-white truncate">{team?.name}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white truncate">{team?.name}</h1>
           <p className="text-sm text-gray-500 dark:text-zinc-400 mt-0.5">
             {leaders.length > 0
               ? `팀장 ${leaders.map((l) => l.name).join(', ')}`

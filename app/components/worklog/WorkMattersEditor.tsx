@@ -12,6 +12,7 @@ import {
 // 카테고리 정의는 DB CHECK 제약과 짝을 이루므로 lib/types.ts가 원본이다.
 import { ALL_CATEGORIES } from '../../lib/types'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
+import { formatHours } from '../../lib/workTime'
 import type { WorkCategory } from '../../lib/types'
 
 export type { WorkCategory }
@@ -195,11 +196,11 @@ export default function WorkMattersEditor({ entries, onChange, totalHours, disab
       <p
         className={`text-xs mt-2 text-right ${matches ? 'text-gray-500 dark:text-zinc-400' : 'text-red-600 dark:text-red-400'}`}
       >
-        입력한 시간 합계 {sumHours.toFixed(2)}시간 / 총 근무시간 {totalHours.toFixed(2)}시간
+        입력한 시간 합계 {formatHours(sumHours)} / 총 근무시간 {formatHours(totalHours)}
         {!matches &&
           (diff > 0
-            ? ` (${diff.toFixed(2)}시간 부족)`
-            : ` (${Math.abs(diff).toFixed(2)}시간 초과)`)}
+            ? ` (${formatHours(diff)} 부족)`
+            : ` (${formatHours(Math.abs(diff))} 초과)`)}
       </p>
     </div>
   )

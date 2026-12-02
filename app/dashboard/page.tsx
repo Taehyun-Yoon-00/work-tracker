@@ -517,7 +517,7 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-xl font-semibold dark:text-white">대시보드</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">대시보드</h1>
         </div>
 
         {/* 조직 단위 필터 — 통계 기간과 독립된, 가장 상단의 별도 섹션 */}

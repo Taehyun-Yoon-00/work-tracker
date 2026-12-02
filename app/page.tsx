@@ -14,7 +14,7 @@ import {
   isPublicHoliday,
   fetchSubstituteHolidays,
 } from './lib/holidays'
-import { calcWorkHours, sumWorkHours } from './lib/workTime'
+import { calcWorkHours, sumWorkHours, formatHours } from './lib/workTime'
 import WorkMattersEditor, {
   MatterEntry,
   WorkCategory,
@@ -547,7 +547,7 @@ export default function Home() {
       <div className="max-w-2xl lg:max-w-5xl mx-auto">
         {/* 헤더 */}
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-xl font-semibold dark:text-white">근무시간 기록</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">근무시간 기록</h1>
         </div>
 
         {/* 모바일: 위에서 아래로 한 줄 / PC(lg 이상): 왼쪽 달력·휴가칩(스크롤해도 고정) + 오른쪽 입력 영역
@@ -704,7 +704,7 @@ export default function Home() {
         <section className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4">
           <div className="flex justify-between items-center gap-3 mb-4">
             <h2 className="text-lg font-semibold dark:text-white">
-              {dayjs(selectedDate).format('YYYY년 MM월 DD일')} 근무 입력
+              {dayjs(selectedDate).format('YYYY년 M월 D일 (ddd)')} 근무 입력
             </h2>
             {isLocked && !isAnnualVacation && (
               <div className="flex gap-2 shrink-0">
@@ -882,7 +882,7 @@ export default function Home() {
             href={`/settlement?date=${dayjs(selectedDate).format('YYYY-MM-DD')}`}
             className="mt-5 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 px-4 sm:px-5 py-3.5 flex items-center justify-between border-t border-gray-100 dark:border-zinc-700 rounded-b-lg text-sm text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700/60 transition"
           >
-            <span>{dayjs(selectedDate).format('MM월 DD일')} 출장 정산 입력</span>
+            <span>{dayjs(selectedDate).format('M월 D일')} 출장 정산 입력</span>
             <ChevronRight size={16} className="text-gray-500 dark:text-zinc-400" />
           </Link>
         </section>
@@ -901,8 +901,8 @@ export default function Home() {
               <ChevronLeft size={18} />
             </button>
             <span className="text-sm font-medium tabular-nums text-gray-700 dark:text-zinc-300">
-              {dayjs(viewedWeek).startOf('isoWeek').format('MM/DD')} ~{' '}
-              {dayjs(viewedWeek).endOf('isoWeek').format('MM/DD')}
+              {dayjs(viewedWeek).startOf('isoWeek').format('M/D')} ~{' '}
+              {dayjs(viewedWeek).endOf('isoWeek').format('M/D')}
             </span>
             <button
               type="button"
@@ -918,19 +918,19 @@ export default function Home() {
             <div className="text-center">
               <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">전체</p>
               <p className="text-lg font-semibold tabular-nums dark:text-white">
-                {totalWeeklyHours.toFixed(2)}시간
+                {formatHours(totalWeeklyHours)}
               </p>
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">평일</p>
               <p className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">
-                {weekdayHours.toFixed(2)}시간
+                {formatHours(weekdayHours)}
               </p>
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">휴일</p>
               <p className="text-lg font-semibold tabular-nums text-orange-700 dark:text-orange-300">
-                {weekendHours.toFixed(2)}시간
+                {formatHours(weekendHours)}
               </p>
             </div>
           </div>
@@ -942,12 +942,12 @@ export default function Home() {
                 key={log.id}
                 className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 dark:text-zinc-300"
               >
-                <span>{dayjs(log.date).format('MM/DD (ddd)')}</span>
+                <span className="tabular-nums">{dayjs(log.date).format('MM/DD (ddd)')}</span>
                 {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
                 <span className="w-[8.5rem] text-center tabular-nums">
                   {log.start_time?.slice(0, 5)} ~ {log.end_time?.slice(0, 5)}
                 </span>
-                <span className="font-semibold text-right">{calcHours(log)}시간</span>
+                <span className="font-semibold text-right tabular-nums">{formatHours(calcWorkHours(log))}</span>
               </div>
             ))
           )}
@@ -983,7 +983,7 @@ export default function Home() {
           tone="danger"
           busy={deleteLoading}
           title="이 날의 근무기록을 삭제할까요?"
-          description={`${dayjs(selectedDate).format('YYYY년 MM월 DD일')}의 근무 시간과 안건별 공수가 함께 삭제돼요.`}
+          description={`${dayjs(selectedDate).format('YYYY년 M월 D일')}의 근무 시간과 안건별 공수가 함께 삭제돼요.`}
           confirmLabel="삭제"
           onCancel={() => setConfirmingDelete(false)}
           onConfirm={() => {

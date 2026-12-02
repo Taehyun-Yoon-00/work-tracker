@@ -224,7 +224,7 @@ export default function AdminPage() {
       <div className="max-w-2xl mx-auto">
         {/* 헤더 */}
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-xl font-semibold dark:text-white">관리</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">관리</h1>
           <button
             onClick={() => router.push('/mypage')}
             className="text-sm text-gray-500 dark:text-zinc-400 hover:underline"

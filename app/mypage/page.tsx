@@ -201,7 +201,7 @@ export default function MyPage() {
       <div className="max-w-2xl mx-auto">
         {/* 헤더 */}
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-xl font-semibold dark:text-white">마이페이지</h1>
+          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">마이페이지</h1>
           {isMaster && (
             <button
               onClick={() => router.push('/admin')}

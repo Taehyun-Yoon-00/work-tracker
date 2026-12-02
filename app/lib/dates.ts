@@ -1,9 +1,12 @@
 import dayjs from 'dayjs'
 import isoWeek from 'dayjs/plugin/isoWeek'
+import 'dayjs/locale/ko'
 
 // isoWeek(월요일 시작) 플러그인은 여기서 한 번만 등록한다.
 // 주간 계산이 필요한 곳은 이 모듈을 거치므로 각 페이지에서 따로 extend하지 않아도 된다.
 dayjs.extend(isoWeek)
+// 요일 표기((ddd) → 월·화·수)를 한국어로. 알림 센터에만 있던 설정을 공통 모듈로 옮겨 둔다.
+dayjs.locale('ko')
 
 export type DateLike = Date | string | dayjs.Dayjs
 
