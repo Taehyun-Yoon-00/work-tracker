@@ -80,6 +80,7 @@ body {
   --wt-today-text: #713f12; /* yellow-900 */
   --wt-today-ring: #fde047; /* yellow-300: 선택한 오늘(파란 배경)의 안쪽 테두리 */
   --wt-selected: #2563eb;
+  --wt-focus: #1d4ed8; /* blue-700: 흰 바탕 6.7:1 */
   --wt-sat: #2563eb; /* 토요일: blue-600 (흰 바탕 5.2:1) */
   --wt-red: #dc2626; /* 일요일·공휴일: red-600 (흰 바탕 4.8:1) */
   --wt-dot: #6366f1; /* 원격근무 점: indigo-500 */
@@ -208,8 +209,11 @@ body {
   font-size: 14px;
 }
 
-.react-calendar .react-calendar__month-view__days__day:focus-visible::before {
-  box-shadow: 0 0 0 2px #93c5fd;
+/* 키보드 포커스는 칸 자체의 outline으로 그린다. 표시 도형(::before)의 box-shadow로 그리면
+   근무·휴가 테두리와 오늘 링 규칙에 덮여 보이지 않는다. 안쪽으로 그려 격자의 overflow에 잘리지 않게 한다. */
+.react-calendar .react-calendar__month-view__days__day:focus-visible {
+  outline: 2px solid var(--wt-focus);
+  outline-offset: -2px;
 }
 
 /* 아무 표시도 없는 날짜에만 hover 배경 (오늘/선택 날짜는 제외) */
@@ -332,6 +336,7 @@ body {
   --wt-work: #2b3953; /* blue-500 20% on zinc-800 */
   --wt-vac: #4d3526; /* orange-500 18% on zinc-800 */
   --wt-work-edge: #60a5fa; /* blue-400 */
+  --wt-focus: #93c5fd; /* blue-300: zinc-800 바탕 9:1 */
   --wt-vac-edge: #fb923c; /* orange-400 */
   --wt-today-bg: #854d0e; /* yellow-800 */
   --wt-today-text: #fef9c3; /* yellow-100 */

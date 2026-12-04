@@ -143,6 +143,8 @@ export default function Home() {
   // 되돌리기처럼 화면 밖에서 데이터를 바꾼 뒤, 지금 보고 있는 날짜·달을 다시 불러오게 하는 신호
   const [reloadTick, setReloadTick] = useState(0)
   // 저장하지 않은 변경이 있을 때 다른 날짜로 가려 하면, 확인을 받을 때까지 이동을 보류한다.
+  // 저장하지 않은 변경이 있을 때 이 화면의 링크(출장 정산)로 나가려 하면 확인을 받는다
+  const [pendingLeave, setPendingLeave] = useState<string | null>(null)
   const [pendingNav, setPendingNav] = useState<{ date: Date; reveal: boolean; focusTile: boolean } | null>(
     null
   )
@@ -341,7 +343,7 @@ export default function Home() {
     }
     setVacation(vacRes.data?.type || null)
     setIsRemote(!!remoteRes.data)
-    await applyDayLog(logRes.data, isStale)
+    await applyDayLog(logRes.data, date, isStale)
     if (!isStale()) setDayLoading(false)
   }
 
@@ -389,7 +391,7 @@ export default function Home() {
     setPrefilledFrom(null)
   }
 
-  const applyDayLog = async (data: any, isStale: () => boolean) => {
+  const applyDayLog = async (data: any, date: Date, isStale: () => boolean) => {
     if (data) {
       const loadedMatters = await fetchMattersFor(data.id)
       if (isStale()) return
@@ -404,6 +406,15 @@ export default function Home() {
       setPrefilledFrom(null)
       setHasSavedLog(true)
       setIsLocked(true)
+      return
+    }
+
+    // 주말·공휴일·미래 날짜는 미리 채우지 않는다. 평일 기록이 그대로 들어가면 휴일근무(결재가 필요한
+    // 별도 근무)나 아직 오지 않은 날의 근무를 확인 없이 저장하기 쉽다.
+    if (isHoliday(date) || dayjs(date).isAfter(dayjs(), 'day')) {
+      clearWorkForm()
+      setHasSavedLog(false)
+      setIsLocked(false)
       return
     }
 
@@ -517,6 +528,8 @@ export default function Home() {
     const dateStr = dayjs(selectedDate).format('YYYY-MM-DD')
     // 되돌리기용: 누르기 전 휴가 상태. 원격근무는 연차·특휴로 바꾸며 함께 지울 때만 되살린다.
     const removesRemote = (type === 'annual' || type === 'special') && vacation !== type && isRemote
+    // 되돌리기는 휴가·원격만 되살린다. 지운 근무기록은 돌아오지 않으므로 알림에서 미리 밝힌다.
+    const removesLog = (type === 'annual' || type === 'special') && vacation !== type && hasSavedLog
     const prev = { vacation, isRemote: removesRemote ? true : undefined }
     const undo = { label: '되돌리기', onClick: () => undoChip(dateStr, prev) }
     setVacationLoading(true)
@@ -569,7 +582,13 @@ export default function Home() {
           fetchMonthlyRemoteWorks()
         }
       }
-      showToast('success', `${dayjs(selectedDate).format('M월 D일')} ${withRo(label)} 등록했어요.`, undo)
+      showToast(
+        'success',
+        `${dayjs(selectedDate).format('M월 D일')} ${withRo(label)} 등록했어요.${
+          removesLog ? ' 지운 근무기록은 되돌릴 수 없어요.' : ''
+        }`,
+        undo
+      )
       fetchMonthlyVacations()
       fetchWeeklyLogs()
     } catch (error) {
@@ -586,6 +605,17 @@ export default function Home() {
   const isFormDirty =
     !workInputDisabled &&
     workFormKey({ startTime, endTime, breakMinutes, memo, isNextDay, matters }) !== cleanFormKey
+
+  // 새로고침·탭 닫기·주소 이동 때도 저장하지 않은 입력을 잃지 않게 브라우저 확인을 띄운다
+  useEffect(() => {
+    if (!isFormDirty) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [isFormDirty])
 
   const calcCurrentTotalHours = () => {
     if (!startTime || !endTime) return 0
@@ -1088,8 +1118,15 @@ export default function Home() {
           </div>
         </div>
         {/* 휴가 · 원격근무 — 누르면 바로 저장되는 칩. 선택된 칩은 ✕(다시 누르면 취소).
-            좁은 화면: 휴가 4개 한 줄 + 원격근무 한 줄 / 넓은 화면: 5개 한 줄 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
+            좁은 화면: 휴가 4개 한 줄 + 원격근무 한 줄 / 넓은 화면: 5개 한 줄
+            날짜를 불러오는 동안은 입력 카드와 같이 잠그고 잠깐 뒤 흐리게 한다 (이전 날짜 상태로 처리되지 않게) */}
+        <div
+          inert={dayLoading}
+          aria-busy={dayLoading}
+          className={`bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4 transition-opacity ${
+            dayLoading ? 'opacity-50 delay-200' : ''
+          }`}
+        >
           <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
             {(['annual', 'morning', 'afternoon', 'special'] as const).map((type) => (
               <button
@@ -1167,17 +1204,25 @@ export default function Home() {
               )}
             </h2>
             {isLocked && !isAnnualVacation && !dayLoadError && (
-              <div className="flex gap-2 shrink-0">
-                <Button size="sm" variant="secondary" onClick={() => setIsLocked(false)} className="flex items-center gap-1">
+              // 모바일은 손가락으로 누르므로 44px, 두 버튼 사이도 띄운다 (PC는 보조 버튼 크기)
+              <div className="flex gap-3 lg:gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setIsLocked(false)}
+                  className="min-h-11 lg:min-h-0 flex items-center gap-1"
+                >
                   <Pencil size={12} strokeWidth={2} /> 수정
                 </Button>
-                <button
+                <Button
+                  size="sm"
+                  variant="danger-tint"
                   onClick={() => setConfirmingDelete(true)}
                   disabled={deleteLoading}
-                  className="flex items-center gap-1 text-xs font-medium bg-red-50 text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+                  className="min-h-11 lg:min-h-0 flex items-center gap-1"
                 >
                   <Trash2 size={12} strokeWidth={2} /> 삭제
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -1400,6 +1445,11 @@ export default function Home() {
               별도 카드로 두면 입력 카드와 같은 무게가 돼서, 입력 카드 하단의 보조 줄로 둔다. */}
           <Link
             href={`/settlement?date=${dayjs(selectedDate).format('YYYY-MM-DD')}`}
+            onClick={(e) => {
+              if (!isFormDirty) return
+              e.preventDefault()
+              setPendingLeave(e.currentTarget.getAttribute('href'))
+            }}
             className="mt-5 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 px-4 sm:px-5 py-3.5 flex items-center justify-between border-t border-gray-100 dark:border-zinc-700 rounded-b-lg text-sm text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700/60 transition"
           >
             <span>{dayjs(selectedDate).format('M월 D일')} 출장 정산 입력</span>
@@ -1558,20 +1608,26 @@ export default function Home() {
         />
 
         <ConfirmDialog
-          open={pendingNav !== null}
+          open={pendingNav !== null || pendingLeave !== null}
+          // 입력을 잃는 선택이라 위험 톤으로 둔다
+          tone="danger"
           title="저장하지 않은 변경이 있어요"
-          description={
-            pendingNav
-              ? `${dayjs(selectedDate).format('M월 D일')} 입력을 저장하지 않고 ${dayjs(pendingNav.date).format('M월 D일')}로 옮기면 입력한 내용이 사라져요.`
-              : ''
-          }
+          description={`${dayjs(selectedDate).format('M월 D일')} 입력을 저장하지 않고 ${
+            pendingNav ? `${dayjs(pendingNav.date).format('M월 D일')}로` : '출장 정산으로'
+          } 옮기면 입력한 내용이 사라져요.`}
           cancelLabel="계속 입력"
           confirmLabel="저장하지 않고 이동"
-          onCancel={() => setPendingNav(null)}
+          onCancel={() => {
+            setPendingNav(null)
+            setPendingLeave(null)
+          }}
           onConfirm={() => {
             const nav = pendingNav
+            const href = pendingLeave
             setPendingNav(null)
+            setPendingLeave(null)
             if (nav) commitNav(nav)
+            else if (href) router.push(href)
           }}
         />
 

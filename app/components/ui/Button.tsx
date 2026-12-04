@@ -9,6 +9,7 @@ type ButtonVariant =
   | 'pending'
   | 'ghost'
   | 'tint'
+  | 'danger-tint'
 type ButtonSize = 'sm' | 'md'
 
 // py-1.5/py-2/py-2.5/py-3.5가 화면마다 맥락 없이 섞여 있던 걸 두 단계로 수렴한다.
@@ -32,6 +33,9 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   ghost: 'text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700',
   /** "+ 항목 생성"처럼 페이지 안에서 튀지 않되 여전히 액션임을 알려야 하는 2순위 CTA. */
   tint: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20',
+  /** 삭제처럼 위험하지만 화면의 주된 액션은 아닌 보조 버튼. 실행 전에 확인창을 거치는 곳에 쓴다. */
+  'danger-tint':
+    'bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70',
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
