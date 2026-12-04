@@ -97,6 +97,8 @@ export default function Home() {
   const [showTimeErrors, setShowTimeErrors] = useState(false)
   // 연차/특휴는 저장된 근무기록·원격근무를 지우므로, 지울 것이 있으면 먼저 확인받는다.
   const [pendingVacation, setPendingVacation] = useState<VacationType | null>(null)
+  // 기록 없는 날 폼을 직전 기록으로 채웠다면 그 기록의 날짜. 저장 전 초안임을 알리는 데 쓴다.
+  const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null)
   // 날짜를 빠르게 바꿀 때 늦게 도착한 이전 날짜의 응답을 버리기 위한 요청 번호
   const dayRequest = useRef(0)
   // 날짜 데이터를 불러오는 중. 이때 휴가·원격 칩을 누르면 이전 날짜의 상태(저장 기록 유무 등)로
@@ -314,6 +316,17 @@ export default function Home() {
     return { log: lastLog, matters: lastLog ? await fetchMattersFor(lastLog.id) : null }
   }
 
+  /** 폼을 빈 입력으로 되돌린다 (기록 없음·삭제·연차 처리·미리 채운 값 비우기) */
+  const clearWorkForm = () => {
+    setStartTime('')
+    setEndTime('')
+    setBreakMinutes('60')
+    setMemo('')
+    setIsNextDay(false)
+    setMatters([emptyMatterEntry()])
+    setPrefilledFrom(null)
+  }
+
   const applyDayLog = async (data: any, isStale: () => boolean) => {
     if (data) {
       const loadedMatters = await fetchMattersFor(data.id)
@@ -324,6 +337,7 @@ export default function Home() {
       setMemo(data.memo || '')
       setIsNextDay(data.is_next_day || false)
       setMatters(loadedMatters)
+      setPrefilledFrom(null)
       setHasSavedLog(true)
       setIsLocked(true)
       return
@@ -338,16 +352,13 @@ export default function Home() {
       setStartTime(lastLog.start_time.slice(0, 5))
       setEndTime(lastLog.end_time.slice(0, 5))
       setBreakMinutes(String(lastLog.break_minutes))
-      setMemo(lastLog.memo || '')
+      // 메모는 그날만의 내용이라 이어 쓰지 않는다
+      setMemo('')
       setIsNextDay(lastLog.is_next_day || false)
       setMatters(carried.map((m) => ({ ...m, key: Math.random().toString(36).slice(2) })))
+      setPrefilledFrom(lastLog.date)
     } else {
-      setStartTime('')
-      setEndTime('')
-      setBreakMinutes('60')
-      setMemo('')
-      setIsNextDay(false)
-      setMatters([emptyMatterEntry()])
+      clearWorkForm()
     }
     setHasSavedLog(false)
     setIsLocked(false)
@@ -427,12 +438,7 @@ export default function Home() {
           .eq('user_id', user.id)
           .eq('date', dateStr)
         if (logError) throw logError
-        setStartTime('')
-        setEndTime('')
-        setBreakMinutes('60')
-        setMemo('')
-        setIsNextDay(false)
-        setMatters([emptyMatterEntry()])
+        clearWorkForm()
         setHasSavedLog(false)
         prefillCache.current = null
         setIsLocked(false)
@@ -627,6 +633,7 @@ export default function Home() {
     } else {
       showToast('success', '저장했어요.')
       setHasSavedLog(true)
+      setPrefilledFrom(null)
       prefillCache.current = null
       setIsLocked(true)
       fetchWeeklyLogs()
@@ -651,12 +658,8 @@ export default function Home() {
     showToast('success', '근무기록을 삭제했어요.')
     setHasSavedLog(false)
     prefillCache.current = null
-    setStartTime('')
-    setEndTime('')
-    setBreakMinutes('60')
-    setMemo('')
+    clearWorkForm()
     setIsLocked(false)
-    setMatters([emptyMatterEntry()])
     fetchWeeklyLogs()
     fetchMonthlyLogs()
     setDeleteLoading(false)
@@ -1039,6 +1042,27 @@ export default function Home() {
               if (!workInputDisabled && !loading) handleSave()
             }}
           >
+            {/* 미리 채운 값이 저장된 기록처럼 보이면 저장하지 않고 넘어가기 쉽다. 출처와 저장 전임을 밝힌다. */}
+            {prefilledFrom && !workInputDisabled && (
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-blue-50 dark:bg-blue-500/10 px-3 py-2.5 text-sm text-blue-800 dark:text-blue-200">
+                <p className="break-keep">
+                  {dayjs(prefilledFrom).format('M월 D일')} 기록을 불러왔어요. 확인하고 저장해 주세요.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="shrink-0"
+                  onClick={() => {
+                    clearWorkForm()
+                    focusField('start-time')
+                  }}
+                >
+                  비우기
+                </Button>
+              </div>
+            )}
+
             {/* 출근 · 퇴근 · 휴게시간: 총 근무시간을 함께 정하는 값이라 한 묶음으로 둔다.
                 모바일은 출근/퇴근 2열 + 휴게 한 줄, PC는 세 칸을 한 줄에. */}
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">

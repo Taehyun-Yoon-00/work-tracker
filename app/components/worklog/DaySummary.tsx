@@ -58,7 +58,9 @@ export default function DaySummary({
           {matters.map((m) => {
             const detail =
               m.category === '청구안건'
-                ? [m.matter.place, m.matter.content, m.matter.costCode].filter(Boolean).join(' · ')
+                ? [m.matter.place, m.matter.division, m.matter.content, m.matter.costCode]
+                    .filter(Boolean)
+                    .join(' · ')
                 : ''
             return (
               <li key={m.key} className="flex items-baseline justify-between gap-3 py-2 text-sm">
@@ -67,7 +69,7 @@ export default function DaySummary({
                     {m.category === '청구안건' ? '청구 안건' : m.category}
                   </span>
                   {detail && (
-                    <span className="block truncate text-xs text-gray-600 dark:text-zinc-400">
+                    <span className="block line-clamp-2 break-words text-xs text-gray-600 dark:text-zinc-400">
                       {detail}
                     </span>
                   )}
