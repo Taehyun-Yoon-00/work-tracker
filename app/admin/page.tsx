@@ -337,20 +337,22 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mt-4">
             <h2 className="font-semibold mb-3 dark:text-white">대체공휴일 관리</h2>
 
-            {/* 추가 */}
-            <div className="flex gap-2 mb-4">
+            {/* 추가 — 좁은 화면에서는 세로로 쌓아 추가 버튼이 화면 밖으로 밀리지 않게 한다 */}
+            <div className="flex flex-col sm:flex-row gap-2 mb-4">
               <input
                 type="date"
                 value={newHolidayDate}
                 onChange={(e) => setNewHolidayDate(e.target.value)}
-                className="flex-1 border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
+                aria-label="대체공휴일 날짜"
+                className="sm:flex-1 min-w-0 border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
               />
               <input
                 type="text"
                 value={newHolidayName}
                 onChange={(e) => setNewHolidayName(e.target.value)}
                 placeholder="명칭 (예: 광복절 대체)"
-                className="flex-1 border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
+                aria-label="대체공휴일 명칭"
+                className="sm:flex-1 min-w-0 border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
               />
               <Button onClick={handleAddHoliday}>추가</Button>
             </div>

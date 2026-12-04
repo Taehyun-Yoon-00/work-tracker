@@ -536,7 +536,8 @@ export default function DashboardPage() {
 
         {/* 통계 기간 (연/월 선택 + 집계 기준 토글, 한 행에 배치) */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
-          <div className="flex items-center justify-between gap-2">
+          {/* 좁은 화면에서는 한 줄에 다 들어가지 않아 화면 밖으로 밀리므로, 토글을 다음 줄 오른쪽으로 내린다 */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 onClick={() => moveMonth(-1)}
@@ -577,7 +578,7 @@ export default function DashboardPage() {
             </div>
 
             <SegmentedControl
-              className="shrink-0"
+              className="shrink-0 ml-auto"
               value={periodMode}
               onChange={setPeriodMode}
               options={[
