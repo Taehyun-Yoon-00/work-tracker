@@ -108,6 +108,8 @@ export default function Home() {
     []
   )
   const [weeklyLogs, setWeeklyLogs] = useState<any[]>([])
+  // 주간 목록의 "기록 없음" 판정용 휴가. 주가 두 달에 걸치면 달력의 월간 휴가만으로는 빠지는 날이 생긴다.
+  const [weeklyVacations, setWeeklyVacations] = useState<{ date: string; type: string }[]>([])
   const [vacation, setVacation] = useState<string | null>(null)
   const [vacationLoading, setVacationLoading] = useState(false)
   const [isLocked, setIsLocked] = useState(false)
@@ -221,15 +223,24 @@ export default function Home() {
     const startOfWeek = dayjs(viewedWeek).startOf('isoWeek').format('YYYY-MM-DD')
     const endOfWeek = dayjs(viewedWeek).endOf('isoWeek').format('YYYY-MM-DD')
 
-    const { data } = await supabase
-      .from('work_logs')
-      .select('*')
-      .eq('user_id', user.id)
-      .gte('date', startOfWeek)
-      .lte('date', endOfWeek)
-      .order('date', { ascending: true })
+    const [{ data }, { data: vacs }] = await Promise.all([
+      supabase
+        .from('work_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .gte('date', startOfWeek)
+        .lte('date', endOfWeek)
+        .order('date', { ascending: true }),
+      supabase
+        .from('vacations')
+        .select('date, type')
+        .eq('user_id', user.id)
+        .gte('date', startOfWeek)
+        .lte('date', endOfWeek),
+    ])
 
     if (data) setWeeklyLogs(data)
+    if (vacs) setWeeklyVacations(vacs)
   }
   const fetchMonthlyLogs = async () => {
     const startOfMonth = dayjs(viewedMonth).startOf('month').format('YYYY-MM-DD')
@@ -521,6 +532,7 @@ export default function Home() {
         setVacation(null)
         showToast('success', `${label} 등록을 취소했어요.`, undo)
         fetchMonthlyVacations()
+        fetchWeeklyLogs()
         return
       }
 
@@ -559,6 +571,7 @@ export default function Home() {
       }
       showToast('success', `${dayjs(selectedDate).format('M월 D일')} ${withRo(label)} 등록했어요.`, undo)
       fetchMonthlyVacations()
+      fetchWeeklyLogs()
     } catch (error) {
       console.error('휴가 저장 실패', error)
       resyncAfterError(`${label}를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.`)
@@ -918,7 +931,7 @@ export default function Home() {
       const date = d.format('YYYY-MM-DD')
       const log = weeklyLogs.find((l) => l.date === date)
       if (log) return { date, log }
-      const vac = monthlyVacations.find((v) => v.date === date)?.type
+      const vac = weeklyVacations.find((v) => v.date === date)?.type
       const missing =
         d.isoWeekday() <= 5 &&
         date <= today &&
