@@ -85,16 +85,21 @@ export default function Home() {
   const [memo, setMemo] = useState('')
   const [matters, setMatters] = useState<MatterEntry[]>([emptyMatterEntry()])
   const [loading, setLoading] = useState(false)
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string; id: number } | null>(
-    null
-  )
+  type ToastAction = { label: string; onClick: () => void }
+  const [toast, setToast] = useState<{
+    type: 'success' | 'error'
+    text: string
+    id: number
+    action?: ToastAction
+  } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const toastSeq = useRef(0)
-  const showToast = (type: 'success' | 'error', text: string) => {
+  const showToast = (type: 'success' | 'error', text: string, action?: ToastAction) => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
-    setToast({ type, text, id: ++toastSeq.current })
+    setToast({ type, text, id: ++toastSeq.current, action })
     // 오류는 읽고 대처할 시간이 필요해서 더 오래 둔다
-    toastTimer.current = setTimeout(() => setToast(null), type === 'error' ? 5000 : 2000)
+    // 오류와 되돌리기가 있는 알림은 읽고 누를 시간이 필요해서 더 오래 둔다
+    toastTimer.current = setTimeout(() => setToast(null), type === 'error' || action ? 6000 : 2000)
   }
   useEffect(
     () => () => {
@@ -133,6 +138,8 @@ export default function Home() {
   const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null)
   // 마지막으로 불러오거나 저장한 폼 값. 지금 값과 다르면 저장하지 않은 변경이 있는 것이다.
   const [cleanFormKey, setCleanFormKey] = useState('')
+  // 되돌리기처럼 화면 밖에서 데이터를 바꾼 뒤, 지금 보고 있는 날짜·달을 다시 불러오게 하는 신호
+  const [reloadTick, setReloadTick] = useState(0)
   // 저장하지 않은 변경이 있을 때 다른 날짜로 가려 하면, 확인을 받을 때까지 이동을 보류한다.
   const [pendingNav, setPendingNav] = useState<{ date: Date; reveal: boolean; focusTile: boolean } | null>(
     null
@@ -170,11 +177,11 @@ export default function Home() {
       fetchMonthlyVacations()
       fetchMonthlyRemoteWorks()
     }
-  }, [user, monthKey])
+  }, [user, monthKey, reloadTick])
 
   useEffect(() => {
     if (user) loadDay(selectedDate)
-  }, [user, selectedDate])
+  }, [user, selectedDate, reloadTick])
 
   useEffect(() => {
     if (user) fetchWeeklyLogs()
@@ -424,6 +431,43 @@ export default function Home() {
     fetchWeeklyLogs()
   }
 
+  /**
+   * 휴가·원격 칩을 누르기 전 상태로 되돌린다. 칩은 누르는 즉시 기록되므로 잘못 누른 경우를 위한 것.
+   * 연차·특휴로 지워진 근무기록은 되살리지 않는다(지울 기록이 있으면 누르기 전에 이미 확인창을 거친다).
+   */
+  const undoChip = async (
+    dateStr: string,
+    prev: { vacation?: string | null; isRemote?: boolean }
+  ) => {
+    setToast(null)
+    const ops = []
+    if (prev.vacation !== undefined) {
+      ops.push(
+        prev.vacation
+          ? supabase
+              .from('vacations')
+              .upsert({ user_id: user.id, date: dateStr, type: prev.vacation }, { onConflict: 'user_id,date' })
+          : supabase.from('vacations').delete().eq('user_id', user.id).eq('date', dateStr)
+      )
+    }
+    if (prev.isRemote !== undefined) {
+      ops.push(
+        prev.isRemote
+          ? supabase
+              .from('remote_works')
+              .upsert({ user_id: user.id, date: dateStr }, { onConflict: 'user_id,date' })
+          : supabase.from('remote_works').delete().eq('user_id', user.id).eq('date', dateStr)
+      )
+    }
+    const results = await Promise.all(ops)
+    const failed = results.find((r) => r.error)
+    if (failed) console.error('되돌리기 실패', failed.error)
+    showToast(failed ? 'error' : 'success', failed ? '되돌리지 못했어요. 잠시 후 다시 시도해 주세요.' : '되돌렸어요.')
+    // 그사이 다른 날짜로 옮겼을 수 있으니, 지금 보고 있는 날짜·달을 기준으로 다시 맞춘다
+    setReloadTick((t) => t + 1)
+    fetchWeeklyLogs()
+  }
+
   const handleRemote = async () => {
     if (isAnnualVacation || dayLoadError || dayLoading) return
     setRemoteLoading(true)
@@ -439,7 +483,11 @@ export default function Home() {
       resyncAfterError('원격근무를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
       return
     }
-    showToast('success', isRemote ? '원격근무를 취소했어요.' : '원격근무로 등록했어요.')
+    const prevRemote = isRemote
+    showToast('success', isRemote ? '원격근무를 취소했어요.' : '원격근무로 등록했어요.', {
+      label: '되돌리기',
+      onClick: () => undoChip(dateStr, { isRemote: prevRemote }),
+    })
     setIsRemote(!isRemote)
     fetchMonthlyRemoteWorks()
   }
@@ -456,6 +504,10 @@ export default function Home() {
   const handleVacation = async (type: VacationType) => {
     const label = VACATION_TYPE_LABEL[type]
     const dateStr = dayjs(selectedDate).format('YYYY-MM-DD')
+    // 되돌리기용: 누르기 전 휴가 상태. 원격근무는 연차·특휴로 바꾸며 함께 지울 때만 되살린다.
+    const removesRemote = (type === 'annual' || type === 'special') && vacation !== type && isRemote
+    const prev = { vacation, isRemote: removesRemote ? true : undefined }
+    const undo = { label: '되돌리기', onClick: () => undoChip(dateStr, prev) }
     setVacationLoading(true)
     try {
       if (vacation === type) {
@@ -467,7 +519,7 @@ export default function Home() {
           .eq('date', dateStr)
         if (error) throw error
         setVacation(null)
-        showToast('success', `${label} 등록을 취소했어요.`)
+        showToast('success', `${label} 등록을 취소했어요.`, undo)
         fetchMonthlyVacations()
         return
       }
@@ -505,7 +557,7 @@ export default function Home() {
           fetchMonthlyRemoteWorks()
         }
       }
-      showToast('success', `${dayjs(selectedDate).format('M월 D일')} ${withRo(label)} 등록했어요.`)
+      showToast('success', `${dayjs(selectedDate).format('M월 D일')} ${withRo(label)} 등록했어요.`, undo)
       fetchMonthlyVacations()
     } catch (error) {
       console.error('휴가 저장 실패', error)
@@ -1061,9 +1113,10 @@ export default function Home() {
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-600 dark:text-zinc-400">
+            {/* 칩이 어느 날짜에 적용되는지 여기서 바로 보이게 한다 (PC에서는 날짜가 오른쪽 카드에만 있다) */}
             {dayLoadError
               ? '이 날의 기록을 불러온 뒤에 누를 수 있어요.'
-              : '누르면 바로 등록되고, 한 번 더 누르면 취소돼요.'}
+              : `${dayjs(selectedDate).format('M월 D일 (ddd)')}에 바로 등록되고, 한 번 더 누르면 취소돼요.`}
           </p>
         </div>
 
@@ -1443,7 +1496,9 @@ export default function Home() {
             // 실패는 바로 읽어 주고(alert), 성공은 하던 일을 끊지 않게 알린다(status)
             role={toast.type === 'error' ? 'alert' : 'status'}
             aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
-            className="fixed bottom-[9.5rem] md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] pointer-events-none w-max flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2"
+            className={`fixed bottom-[9.5rem] md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] ${
+              toast.action ? 'pointer-events-auto' : 'pointer-events-none'
+            } w-max flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2`}
           >
             <span
               className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white ${
@@ -1457,6 +1512,15 @@ export default function Home() {
               )}
             </span>
             <span className="text-sm text-white break-keep">{toast.text}</span>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={toast.action.onClick}
+                className="shrink-0 -my-2 -mr-2 min-h-11 px-2 text-sm font-semibold text-blue-200 underline underline-offset-2 hover:text-white"
+              >
+                {toast.action.label}
+              </button>
+            )}
           </div>
         )}
 

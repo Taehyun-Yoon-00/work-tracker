@@ -52,6 +52,9 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
   }, [userId, refreshKey])
 
   const remaining = totalVacation - usedVacation
+  // 총 휴가 일수가 정해지지 않았으면 총·잔여는 계산할 수 없는 값이라 "—"로 둔다 (0일·음수 잔여로 보이지 않게)
+  const unset = totalVacation === 0
+  const NEUTRAL = 'text-gray-500 dark:text-zinc-400'
 
   return (
     <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
@@ -59,18 +62,37 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
       <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-4">
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">총 휴가</p>
-          <p className="text-lg font-semibold tabular-nums dark:text-white">{totalVacation}일</p>
+          <p className={`text-lg font-semibold tabular-nums ${unset ? NEUTRAL : 'dark:text-white'}`}>
+            {unset ? '—' : `${totalVacation}일`}
+          </p>
         </div>
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">사용</p>
-          <p className="text-lg font-semibold tabular-nums text-orange-700 dark:text-orange-300">{usedVacation}일</p>
+          <p
+            className={`text-lg font-semibold tabular-nums ${
+              usedVacation > 0 ? 'text-orange-700 dark:text-orange-300' : NEUTRAL
+            }`}
+          >
+            {usedVacation}일
+          </p>
         </div>
         <div className="text-center">
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">잔여</p>
-          <p className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">{remaining}일</p>
+          {/* 잔여가 음수면 초과 사용이라 경고색, 0이나 미설정은 중립색 */}
+          <p
+            className={`text-lg font-semibold tabular-nums ${
+              unset || remaining === 0
+                ? NEUTRAL
+                : remaining < 0
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-blue-700 dark:text-blue-400'
+            }`}
+          >
+            {unset ? '—' : `${remaining}일`}
+          </p>
         </div>
       </div>
-      {totalVacation === 0 ? (
+      {unset ? (
         // 총 휴가 일수가 아직 정해지지 않았으면 0/0/0 막대 대신 이유를 알려 준다
         <p className="text-xs text-gray-600 dark:text-zinc-400">
           올해 총 휴가 일수가 아직 설정되지 않았어요.
