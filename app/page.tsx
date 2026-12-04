@@ -125,6 +125,8 @@ export default function Home() {
   const [showMatterErrors, setShowMatterErrors] = useState(false)
   // 출퇴근·휴게시간도 같은 방식: 저장이 막힌 뒤부터 칸 아래에 오류를 표시한다
   const [showTimeErrors, setShowTimeErrors] = useState(false)
+  // 저장 실패 문구. 토스트는 몇 초 뒤 사라지고 모바일에서는 저장 버튼을 가리므로, 저장 버튼 위에 남긴다.
+  const [saveError, setSaveError] = useState<string | null>(null)
   // 연차/특휴는 저장된 근무기록·원격근무를 지우므로, 지울 것이 있으면 먼저 확인받는다.
   const [pendingVacation, setPendingVacation] = useState<VacationType | null>(null)
   // 기록 없는 날 폼을 직전 기록으로 채웠다면 그 기록의 날짜. 저장 전 초안임을 알리는 데 쓴다.
@@ -300,6 +302,7 @@ export default function Home() {
     setDayLoadError(false)
     setShowMatterErrors(false)
     setShowTimeErrors(false)
+    setSaveError(null)
 
     const [logRes, vacRes, remoteRes] = await Promise.all([
       supabase.from('work_logs').select('*').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
@@ -620,10 +623,12 @@ export default function Home() {
     if (Math.abs(currentTotal - sumHours) > 0.01) {
       // 공수 합계 줄이 이미 부족/초과를 보여 준다. 시간 칸이 그 줄을 설명으로 읽도록 표시만 켠다.
       setShowMatterErrors(true)
-      focusField(matterHoursId(0))
+      // 보통 마지막에 추가·수정한 안건이 합계를 어긋나게 한다
+      focusField(matterHoursId(matters.length - 1))
       return
     }
 
+    setSaveError(null)
     setLoading(true)
 
     const { data: savedLog, error } = await supabase
@@ -645,7 +650,7 @@ export default function Home() {
 
     if (error || !savedLog) {
       console.error('근무기록 저장 실패', error)
-      showToast('error', '저장하지 못했어요. 입력한 내용은 그대로 있으니 잠시 후 다시 저장해 주세요.')
+      setSaveError('저장하지 못했어요. 입력한 내용은 그대로 있으니 잠시 후 다시 저장해 주세요.')
       setLoading(false)
       return
     }
@@ -678,7 +683,7 @@ export default function Home() {
 
     if (mattersError || cleanupError) {
       console.error('안건 저장 실패', mattersError || cleanupError)
-      showToast('error', '안건별 공수를 저장하지 못했어요. 입력한 내용은 그대로 있으니 다시 저장해 주세요.')
+      setSaveError('안건별 공수를 저장하지 못했어요. 입력한 내용은 그대로 있으니 다시 저장해 주세요.')
     } else {
       showToast('success', '저장했어요.')
       setHasSavedLog(true)
@@ -1298,6 +1303,11 @@ export default function Home() {
               // 모바일에서는 저장이 화면 맨 아래로 밀리므로, 입력 카드가 보이는 동안 하단 탭 바로 위에 붙여 둔다.
               // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
               <div className="sticky bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent">
+                {saveError && (
+                  <p role="alert" className="mb-2 text-sm break-keep text-red-600 dark:text-red-400">
+                    {saveError}
+                  </p>
+                )}
                 <div className="flex gap-2">
                   {hasSavedLog && (
                     // 수정을 시작했다가 그만둘 때: 저장된 값으로 되돌리고 다시 잠근다

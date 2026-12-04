@@ -55,6 +55,7 @@ interface Props {
 export const matterHoursId = (idx: number) => `matter-${idx}-hours`
 export const matterPlaceId = (idx: number) => `matter-${idx}-place`
 const SUM_ID = 'matters-sum'
+const SUM_HINT_ID = 'matters-sum-hint'
 
 /** 저장 전 안건 검증. 페이지의 저장 검증과 입력칸 표시가 같은 기준을 쓴다. */
 export function matterHoursMissing(entry: MatterEntry) {
@@ -114,7 +115,11 @@ export default function WorkMattersEditor({
         {entries.map((entry, idx) => {
           const hoursError = showErrors && matterHoursMissing(entry)
           const billingError = showErrors && billingDetailMissing(entry)
-          const describedBy = [hoursError ? `${entry.key}-hours-error` : null, sumError ? SUM_ID : null]
+          const describedBy = [
+            hoursError ? `${entry.key}-hours-error` : null,
+            sumError ? SUM_ID : null,
+            sumError ? SUM_HINT_ID : null,
+          ]
             .filter(Boolean)
             .join(' ')
           return (
@@ -148,7 +153,7 @@ export default function WorkMattersEditor({
                 aria-invalid={hoursError || sumError || undefined}
                 aria-describedby={describedBy || undefined}
                 className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums ${
-                  hoursError ? '!border-red-600 dark:!border-red-400' : ''
+                  hoursError || sumError ? '!border-red-600 dark:!border-red-400' : ''
                 }`}
               />
               {entries.length > 1 && !disabled && (
@@ -263,6 +268,14 @@ export default function WorkMattersEditor({
             (diff > 0 ? ` · ${formatHours(diff)} 부족` : ` · ${formatHours(Math.abs(diff))} 초과`)}
         </span>
       </p>
+      {/* 저장이 합계 불일치로 막힌 뒤에만, 무엇을 고치면 되는지 알려 준다 */}
+      {sumError && (
+        <p id={SUM_HINT_ID} className="mt-1 text-right text-sm break-keep text-red-600 dark:text-red-400">
+          {diff > 0
+            ? `안건 시간을 ${formatHours(diff)} 늘리거나, 안건을 추가해 주세요.`
+            : `안건 시간을 ${formatHours(Math.abs(diff))} 줄이거나, 출퇴근 시간을 확인해 주세요.`}
+        </p>
+      )}
     </div>
   )
 }
