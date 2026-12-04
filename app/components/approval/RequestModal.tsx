@@ -1,8 +1,10 @@
+import { useId } from 'react'
 import dayjs from 'dayjs'
 import DatePicker from 'react-multi-date-picker'
 import { X, Palmtree, Laptop, Building2 } from 'lucide-react'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
+import { useDialogA11y } from '../ui/useDialogA11y'
 import { weekendClassName } from '@/app/lib/dates'
 import { koCalendarProps } from '@/app/lib/koDatePicker'
 
@@ -91,6 +93,8 @@ export default function RequestModal({
   onClose,
 }: RequestModalProps) {
   const currentTypeLabel = typeLabel(requestType)
+  const dialogRef = useDialogA11y(true, onClose)
+  const titleId = useId()
 
   return (
     <div
@@ -98,12 +102,24 @@ export default function RequestModal({
         step === 1 ? 'items-center' : 'items-start'
       }`}
     >
-      <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg w-full max-w-md max-h-[90dvh] flex flex-col">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg w-full max-w-md max-h-[90dvh] flex flex-col outline-none"
+      >
         <div className="flex justify-between items-center p-4 sm:p-6 pb-3 border-b dark:border-zinc-700">
-          <h3 className="font-semibold dark:text-white">
+          <h3 id={titleId} className="font-semibold dark:text-white">
             {isEditing ? '결재 요청 수정' : '결재 요청'}
           </h3>
-          <button onClick={onClose} className="text-gray-500 dark:text-zinc-400">
+          {/* 아이콘만 있는 닫기 버튼이라 이름을 붙이고, 누르기 쉽게 44px로 둔다 */}
+          <button
+            onClick={onClose}
+            aria-label="닫기"
+            className="-mr-2 w-11 h-11 flex items-center justify-center rounded-lg text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
+          >
             <X size={20} strokeWidth={1.75} />
           </button>
         </div>

@@ -1,4 +1,6 @@
+import { useId } from 'react'
 import dayjs from 'dayjs'
+import { useDialogA11y } from '../ui/useDialogA11y'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 
@@ -62,11 +64,22 @@ export default function ApprovalDetailModal({
   const isRequester = selectedRequest.requester_id === user?.id
   const canEditOrCancel = isRequester && selectedRequest.status === 'pending'
   const cancelRequested = !!selectedRequest.cancel_requested
+  const dialogRef = useDialogA11y(true, onClose)
+  const titleId = useId()
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto">
-        <h3 className="font-semibold mb-3 dark:text-white">결재 처리</h3>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto outline-none"
+      >
+        <h3 id={titleId} className="font-semibold mb-3 dark:text-white">
+          결재 처리
+        </h3>
 
         <div className="mb-4 text-sm text-gray-600 dark:text-zinc-300 space-y-2">
           <p>

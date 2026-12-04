@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import { Search } from 'lucide-react'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
+import { useDialogA11y } from '../components/ui/useDialogA11y'
 import ApproverRow from '../components/org/ApproverRow'
 import {
   DivisionRow,
@@ -622,6 +623,8 @@ export default function OrgPage() {
     setMessage('')
   }
   const closeModal = () => setModal(null)
+  const modalRef = useDialogA11y(!!modal, closeModal)
+  const modalTitleId = useId()
 
   const submitModal = async () => {
     if (!modal) return
@@ -2765,8 +2768,9 @@ export default function OrgPage() {
             )}
           </aside>
 
-          {/* 메인 패널 */}
-          <main
+          {/* 메인 패널 (본문 main은 AppShell이 감싸므로 여기는 section) */}
+          <section
+            aria-label="선택한 조직 상세"
             className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-6"
             onClick={(e) => e.stopPropagation()}
           >
@@ -2784,7 +2788,7 @@ export default function OrgPage() {
                 왼쪽에서 부문, 부서 또는 미지정 인원을 선택해주세요.
               </p>
             )}
-          </main>
+          </section>
         </div>
 
         {/* ================= 모바일 레이아웃 ================= */}
@@ -2905,10 +2909,15 @@ export default function OrgPage() {
           onClick={closeModal}
         >
           <div
-            className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-6 sm:p-7 w-full max-w-md"
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={modalTitleId}
+            tabIndex={-1}
+            className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-6 sm:p-7 w-full max-w-md outline-none"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-semibold text-base mb-5 dark:text-white">
+            <h3 id={modalTitleId} className="font-semibold text-base mb-5 dark:text-white">
               {modal.kind === 'createDivision' && '부문 생성'}
               {modal.kind === 'createDepartment' && '부서 생성'}
               {modal.kind === 'createTeam' && '팀 생성'}

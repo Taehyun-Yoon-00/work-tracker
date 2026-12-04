@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Calendar, DateObject } from 'react-multi-date-picker'
 import { weekendClassName } from '@/app/lib/dates'
 import { koCalendarProps } from '@/app/lib/koDatePicker'
 import Button from '../ui/Button'
+import { useDialogA11y } from '../ui/useDialogA11y'
 
 interface DateRangePopupProps {
   startDate: string // YYYY-MM-DD
@@ -29,6 +30,9 @@ export default function DateRangePopup({
     new DateObject(endDate),
   ])
 
+  const dialogRef = useDialogA11y(true, onClose)
+  const titleId = useId()
+
   const handleApply = () => {
     if (range.length === 2) {
       const [s, e] = range
@@ -43,10 +47,17 @@ export default function DateRangePopup({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-4 max-w-full overflow-x-auto"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-4 max-w-full overflow-x-auto outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="text-sm font-semibold mb-3 dark:text-white">기간 선택</p>
+        <p id={titleId} className="text-sm font-semibold mb-3 dark:text-white">
+          기간 선택
+        </p>
         <Calendar
           value={range}
           onChange={(dates: any) => setRange(dates)}

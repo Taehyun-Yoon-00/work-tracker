@@ -67,7 +67,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <Sidebar />
       <TopNav />
-      <div className="flex-1 md:pl-64">{children}</div>
+      {/* 화면 본문 랜드마크. 스크린리더가 메뉴를 건너뛰고 본문으로 바로 갈 수 있다. */}
+      <main className="flex-1 md:pl-64">{children}</main>
       <BottomNav />
     </>
   )
