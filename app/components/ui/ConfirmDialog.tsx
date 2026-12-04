@@ -65,7 +65,7 @@ export default function ConfirmDialog({
           {title}
         </h2>
         {description && (
-          <div className="mt-2 text-sm text-gray-600 dark:text-zinc-300">{description}</div>
+          <div className="mt-2 text-sm break-keep text-gray-600 dark:text-zinc-300">{description}</div>
         )}
         <div className="mt-5 flex gap-2">
           <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={busy} className="flex-1">

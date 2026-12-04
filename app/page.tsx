@@ -32,6 +32,34 @@ import Button from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from './components/ui/field'
 
 const FIELD_ERROR_CLASS = 'mt-1 text-sm break-keep text-red-600 dark:text-red-400'
+
+/** 근무 입력 폼의 값 묶음. 불러온 값과 지금 값을 비교해 "저장하지 않은 변경"을 찾는 데 쓴다. */
+type WorkForm = {
+  startTime: string
+  endTime: string
+  breakMinutes: string
+  memo: string
+  isNextDay: boolean
+  matters: MatterEntry[]
+}
+const emptyWorkForm = (): WorkForm => ({
+  startTime: '',
+  endTime: '',
+  breakMinutes: '60',
+  memo: '',
+  isNextDay: false,
+  matters: [emptyMatterEntry()],
+})
+// 안건 key는 매번 새로 만들어지므로 비교에서 뺀다
+const workFormKey = (f: WorkForm) =>
+  JSON.stringify([
+    f.startTime,
+    f.endTime,
+    f.breakMinutes,
+    f.memo,
+    f.isNextDay,
+    f.matters.map((m) => [m.category, m.hours, m.matter]),
+  ])
 import VacationStatusCard from './components/vacation/VacationStatusCard'
 import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
@@ -49,6 +77,8 @@ export default function Home() {
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
   const [selectedDate, setSelectedDate] = useState<Date>(new Date())
+  // 달력에 보이는 달. 선택한 날짜와 따로 둬서, 다른 달을 넘겨 보기만 해도 입력 중인 날짜가 바뀌지 않게 한다.
+  const [viewedMonth, setViewedMonth] = useState<Date>(() => dayjs().startOf('month').toDate())
   const [startTime, setStartTime] = useState('')
   const [endTime, setEndTime] = useState('')
   const [breakMinutes, setBreakMinutes] = useState('60')
@@ -99,14 +129,18 @@ export default function Home() {
   const [pendingVacation, setPendingVacation] = useState<VacationType | null>(null)
   // 기록 없는 날 폼을 직전 기록으로 채웠다면 그 기록의 날짜. 저장 전 초안임을 알리는 데 쓴다.
   const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null)
+  // 마지막으로 불러오거나 저장한 폼 값. 지금 값과 다르면 저장하지 않은 변경이 있는 것이다.
+  const [cleanFormKey, setCleanFormKey] = useState('')
+  // 저장하지 않은 변경이 있을 때 다른 날짜로 가려 하면, 확인을 받을 때까지 이동을 보류한다.
+  const [pendingNav, setPendingNav] = useState<{ date: Date; reveal: boolean; focusTile: boolean } | null>(
+    null
+  )
   // 날짜를 빠르게 바꿀 때 늦게 도착한 이전 날짜의 응답을 버리기 위한 요청 번호
   const dayRequest = useRef(0)
-  // 날짜 데이터를 불러오는 중. 이때 휴가·원격 칩을 누르면 이전 날짜의 상태(저장 기록 유무 등)로
-  // 판단하게 되므로 무시한다.
-  const dayLoading = useRef(false)
-  // 달력에서 방향키로 날짜를 옮긴 뒤, 다시 그려진 선택 칸으로 포커스를 옮길지
+  // 날짜 데이터를 불러오는 중. 화면은 아직 이전 날짜의 값이라, 이때 칩·수정·삭제·저장을 누르면
+  // 이전 날짜의 상태(저장 기록 유무 등)로 새 날짜를 처리하게 된다. 입력 카드를 잠그고 흐리게 보인다.
+  const [dayLoading, setDayLoading] = useState(false)
   const calendarRef = useRef<HTMLDivElement>(null)
-  const focusActiveTile = useRef(false)
   // 기록 없는 날 미리 채울 "직전 저장 기록". 저장·삭제할 때만 바뀌므로 세션 동안 기억해 두고,
   // 날짜를 누를 때마다 다시 조회하지 않는다. 저장·삭제·연차 처리 때 비운다.
   const prefillCache = useRef<{ log: any; matters: MatterEntry[] | null } | null>(null)
@@ -125,7 +159,7 @@ export default function Home() {
 
   // 날짜를 누를 때마다 같은 달·같은 주의 데이터를 다시 받지 않도록, 달력 표시용 월간 데이터는 달이 바뀔 때만,
   // 주간 합계는 주가 바뀔 때만 불러온다. (예전에는 날짜 클릭 한 번에 8~10건의 요청이 나갔다)
-  const monthKey = dayjs(selectedDate).format('YYYY-MM')
+  const monthKey = dayjs(viewedMonth).format('YYYY-MM')
   const weekKey = dayjs(viewedWeek).startOf('isoWeek').format('YYYY-MM-DD')
 
   useEffect(() => {
@@ -159,13 +193,14 @@ export default function Home() {
   useEffect(() => {
     const root = calendarRef.current
     if (!root) return
-    root.querySelectorAll<HTMLButtonElement>('.react-calendar__month-view__days__day').forEach((tile) => {
-      tile.tabIndex = tile.classList.contains('react-calendar__tile--active') ? 0 : -1
+    const tiles = [...root.querySelectorAll<HTMLButtonElement>('.react-calendar__month-view__days__day')]
+    // 선택한 날짜가 보고 있는 달 밖이면 그 달의 첫날을 탭 정지로 둔다 (달력이 탭으로 닿지 않는 일이 없게)
+    const entry =
+      tiles.find((t) => t.classList.contains('react-calendar__tile--active')) ??
+      tiles.find((t) => !t.classList.contains('react-calendar__month-view__days__day--neighboringMonth'))
+    tiles.forEach((tile) => {
+      tile.tabIndex = tile === entry ? 0 : -1
     })
-    if (focusActiveTile.current) {
-      focusActiveTile.current = false
-      root.querySelector<HTMLButtonElement>('.react-calendar__tile--active')?.focus()
-    }
   })
 
   // 날짜를 클릭하면 보고 있는 주간도 그 날짜의 주로 동기화
@@ -188,8 +223,8 @@ export default function Home() {
     if (data) setWeeklyLogs(data)
   }
   const fetchMonthlyLogs = async () => {
-    const startOfMonth = dayjs(selectedDate).startOf('month').format('YYYY-MM-DD')
-    const endOfMonth = dayjs(selectedDate).endOf('month').format('YYYY-MM-DD')
+    const startOfMonth = dayjs(viewedMonth).startOf('month').format('YYYY-MM-DD')
+    const endOfMonth = dayjs(viewedMonth).endOf('month').format('YYYY-MM-DD')
 
     const { data } = await supabase
       .from('work_logs')
@@ -202,8 +237,8 @@ export default function Home() {
   }
 
   const fetchMonthlyVacations = async () => {
-    const startOfMonth = dayjs(selectedDate).startOf('month').format('YYYY-MM-DD')
-    const endOfMonth = dayjs(selectedDate).endOf('month').format('YYYY-MM-DD')
+    const startOfMonth = dayjs(viewedMonth).startOf('month').format('YYYY-MM-DD')
+    const endOfMonth = dayjs(viewedMonth).endOf('month').format('YYYY-MM-DD')
     const { data } = await supabase
       .from('vacations')
       .select('date, type')
@@ -214,8 +249,8 @@ export default function Home() {
   }
 
   const fetchMonthlyRemoteWorks = async () => {
-    const startOfMonth = dayjs(selectedDate).startOf('month').format('YYYY-MM-DD')
-    const endOfMonth = dayjs(selectedDate).endOf('month').format('YYYY-MM-DD')
+    const startOfMonth = dayjs(viewedMonth).startOf('month').format('YYYY-MM-DD')
+    const endOfMonth = dayjs(viewedMonth).endOf('month').format('YYYY-MM-DD')
     const { data } = await supabase
       .from('remote_works')
       .select('date')
@@ -261,7 +296,7 @@ export default function Home() {
     const req = ++dayRequest.current
     const isStale = () => req !== dayRequest.current
     const dateStr = dayjs(date).format('YYYY-MM-DD')
-    dayLoading.current = true
+    setDayLoading(true)
     setDayLoadError(false)
     setShowMatterErrors(false)
     setShowTimeErrors(false)
@@ -280,13 +315,13 @@ export default function Home() {
       setIsRemote(false)
       setHasSavedLog(false)
       setIsLocked(true)
-      dayLoading.current = false
+      setDayLoading(false)
       return
     }
     setVacation(vacRes.data?.type || null)
     setIsRemote(!!remoteRes.data)
     await applyDayLog(logRes.data, isStale)
-    if (!isStale()) dayLoading.current = false
+    if (!isStale()) setDayLoading(false)
   }
 
   /** 기록 없는 날 미리 채울 직전 저장 기록과 그 안건 */
@@ -316,14 +351,20 @@ export default function Home() {
     return { log: lastLog, matters: lastLog ? await fetchMattersFor(lastLog.id) : null }
   }
 
+  /** 폼에 값을 넣고, 그 값을 "변경 없음" 기준으로 삼는다 */
+  const setWorkForm = (f: WorkForm) => {
+    setStartTime(f.startTime)
+    setEndTime(f.endTime)
+    setBreakMinutes(f.breakMinutes)
+    setMemo(f.memo)
+    setIsNextDay(f.isNextDay)
+    setMatters(f.matters)
+    setCleanFormKey(workFormKey(f))
+  }
+
   /** 폼을 빈 입력으로 되돌린다 (기록 없음·삭제·연차 처리·미리 채운 값 비우기) */
   const clearWorkForm = () => {
-    setStartTime('')
-    setEndTime('')
-    setBreakMinutes('60')
-    setMemo('')
-    setIsNextDay(false)
-    setMatters([emptyMatterEntry()])
+    setWorkForm(emptyWorkForm())
     setPrefilledFrom(null)
   }
 
@@ -331,12 +372,14 @@ export default function Home() {
     if (data) {
       const loadedMatters = await fetchMattersFor(data.id)
       if (isStale()) return
-      setStartTime(data.start_time.slice(0, 5))
-      setEndTime(data.end_time.slice(0, 5))
-      setBreakMinutes(String(data.break_minutes))
-      setMemo(data.memo || '')
-      setIsNextDay(data.is_next_day || false)
-      setMatters(loadedMatters)
+      setWorkForm({
+        startTime: data.start_time.slice(0, 5),
+        endTime: data.end_time.slice(0, 5),
+        breakMinutes: String(data.break_minutes),
+        memo: data.memo || '',
+        isNextDay: data.is_next_day || false,
+        matters: loadedMatters,
+      })
       setPrefilledFrom(null)
       setHasSavedLog(true)
       setIsLocked(true)
@@ -349,13 +392,15 @@ export default function Home() {
     const { log: lastLog, matters: carried } = prefillCache.current
     if (isStale()) return
     if (lastLog && carried) {
-      setStartTime(lastLog.start_time.slice(0, 5))
-      setEndTime(lastLog.end_time.slice(0, 5))
-      setBreakMinutes(String(lastLog.break_minutes))
-      // 메모는 그날만의 내용이라 이어 쓰지 않는다
-      setMemo('')
-      setIsNextDay(lastLog.is_next_day || false)
-      setMatters(carried.map((m) => ({ ...m, key: Math.random().toString(36).slice(2) })))
+      setWorkForm({
+        startTime: lastLog.start_time.slice(0, 5),
+        endTime: lastLog.end_time.slice(0, 5),
+        breakMinutes: String(lastLog.break_minutes),
+        // 메모는 그날만의 내용이라 이어 쓰지 않는다
+        memo: '',
+        isNextDay: lastLog.is_next_day || false,
+        matters: carried.map((m) => ({ ...m, key: Math.random().toString(36).slice(2) })),
+      })
       setPrefilledFrom(lastLog.date)
     } else {
       clearWorkForm()
@@ -377,7 +422,7 @@ export default function Home() {
   }
 
   const handleRemote = async () => {
-    if (isAnnualVacation || dayLoadError || dayLoading.current) return
+    if (isAnnualVacation || dayLoadError || dayLoading) return
     setRemoteLoading(true)
     const dateStr = dayjs(selectedDate).format('YYYY-MM-DD')
     const { error } = isRemote
@@ -399,7 +444,7 @@ export default function Home() {
   /** 칩을 눌렀을 때: 연차/특휴로 바꾸면서 지워질 기록이 있으면 확인창을 먼저 띄운다. */
   const requestVacation = (type: VacationType) => {
     // 그날 기록을 모르는 상태에서는 확인창 없이 기록을 지울 수 있으므로 막는다
-    if (dayLoadError || dayLoading.current) return
+    if (dayLoadError || dayLoading) return
     const removesWork = (type === 'annual' || type === 'special') && vacation !== type
     if (removesWork && (hasSavedLog || isRemote)) setPendingVacation(type)
     else handleVacation(type)
@@ -470,6 +515,9 @@ export default function Home() {
   const workInputDisabled = isLocked || isAnnualVacation || dayLoadError
   // 저장된 기록은 폼 대신 읽기 전용 요약으로 보여준다 (수정을 누르면 폼으로)
   const showSummary = isLocked && hasSavedLog && !dayLoadError && !isAnnualVacation
+  const isFormDirty =
+    !workInputDisabled &&
+    workFormKey({ startTime, endTime, breakMinutes, memo, isNextDay, matters }) !== cleanFormKey
 
   const calcCurrentTotalHours = () => {
     if (!startTime || !endTime) return 0
@@ -538,6 +586,7 @@ export default function Home() {
   }
 
   const handleSave = async () => {
+    if (dayLoading) return
     if (isAnnualVacation) {
       showToast('error', '연차인 날은 근무 입력을 저장할 수 없어요.')
       return
@@ -634,6 +683,7 @@ export default function Home() {
       showToast('success', '저장했어요.')
       setHasSavedLog(true)
       setPrefilledFrom(null)
+      setCleanFormKey(workFormKey({ startTime, endTime, breakMinutes, memo, isNextDay, matters }))
       prefillCache.current = null
       setIsLocked(true)
       fetchWeeklyLogs()
@@ -643,6 +693,7 @@ export default function Home() {
     setLoading(false)
   }
   const handleDelete = async () => {
+    if (dayLoading) return
     setDeleteLoading(true)
     const { error } = await supabase
       .from('work_logs')
@@ -678,10 +729,40 @@ export default function Home() {
   }
 
   // 달력 방향키: ←→ 하루, ↑↓ 한 주, Home/End 주의 처음/끝, PageUp/PageDown 한 달
+  /**
+   * 날짜를 옮기는 모든 경로(달력 클릭·방향키, 주간 목록의 입력하기)가 여기를 지난다.
+   * 저장하지 않은 변경이 있으면 바로 옮기지 않고 확인을 받는다.
+   */
+  const goToDate = (date: Date, opts: { reveal?: boolean; focusTile?: boolean } = {}) => {
+    const nav = { date, reveal: !!opts.reveal, focusTile: !!opts.focusTile }
+    // 같은 날을 다시 누르면 다시 불러오지 않는다 (불러오면 입력 중인 값이 사라진다)
+    if (dayjs(date).isSame(selectedDate, 'day')) {
+      setViewedMonth(dayjs(date).startOf('month').toDate())
+      if (nav.reveal) revealEntryCard()
+      return
+    }
+    if (isFormDirty) setPendingNav(nav)
+    else commitNav(nav)
+  }
+  const commitNav = (nav: { date: Date; reveal: boolean; focusTile: boolean }) => {
+    setSelectedDate(nav.date)
+    setViewedMonth(dayjs(nav.date).startOf('month').toDate())
+    if (nav.reveal) revealEntryCard()
+    // 방향키로 옮겼으면 다시 그려진 선택 칸으로 포커스를 따라 옮긴다
+    if (nav.focusTile) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLButtonElement>('.react-calendar__tile--active')?.focus()
+      )
+    }
+  }
+
   const handleCalendarKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
     if (!target.classList.contains('react-calendar__month-view__days__day')) return
-    const d = dayjs(selectedDate).startOf('day')
+    // 선택한 날짜가 보고 있는 달 밖이면 그 달 1일에서 출발한다
+    const d = dayjs(selectedDate).isSame(viewedMonth, 'month')
+      ? dayjs(selectedDate).startOf('day')
+      : dayjs(viewedMonth).startOf('month')
     const moves: Record<string, dayjs.Dayjs> = {
       ArrowLeft: d.subtract(1, 'day'),
       ArrowRight: d.add(1, 'day'),
@@ -695,15 +776,15 @@ export default function Home() {
     const next = moves[e.key]
     if (!next) return
     e.preventDefault()
-    focusActiveTile.current = true
-    setSelectedDate(next.toDate())
+    goToDate(next.toDate(), { focusTile: true })
   }
 
   const isHoliday = (date: Date) => isHolidayShared(date, substituteHolidays)
   // 달력 상단(‹ YYYY년 M월 ›)과 년/월 선택은 팀 달력(TeamMonthCalendar)과 같은 구성으로 직접 그린다.
   // 월을 옮기면 기존처럼 선택 날짜가 그 달 1일로 바뀌고, 달력은 선택 날짜의 달을 보여준다.
-  const viewMonth = dayjs(selectedDate).startOf('month')
-  const moveCalendarMonth = (target: dayjs.Dayjs) => setSelectedDate(target.startOf('month').toDate())
+  // 월 화살표·연월 선택은 보는 달만 바꾼다. 날짜를 눌러야 입력 카드가 그 날로 바뀐다.
+  const viewMonth = dayjs(viewedMonth)
+  const moveCalendarMonth = (target: dayjs.Dayjs) => setViewedMonth(target.startOf('month').toDate())
   const calendarYearOptions = (() => {
     const nowYear = dayjs().year()
     const years: number[] = []
@@ -885,14 +966,10 @@ export default function Home() {
 
               <div ref={calendarRef} onKeyDown={handleCalendarKeyDown}>
               <Calendar
-                onChange={(date, event) => {
-                  setSelectedDate(date as Date)
+                onChange={(date, event) =>
                   // 마우스·터치로 고른 경우만 스크롤한다. 키보드(detail 0)는 달력에 포커스가 남아 있어야 한다.
-                  if ((event as unknown as MouseEvent).detail > 0) revealEntryCard()
-                }}
-                onActiveStartDateChange={({ activeStartDate }) => {
-                  if (activeStartDate) setSelectedDate(activeStartDate)
-                }}
+                  goToDate(date as Date, { reveal: (event as unknown as MouseEvent).detail > 0 })
+                }
                 value={selectedDate}
                 activeStartDate={viewMonth.toDate()}
                 locale="ko-KR"
@@ -998,8 +1075,14 @@ export default function Home() {
         {/* 근무시간 입력 — 이 화면의 주인공. 다른 카드보다 여백과 제목을 한 단계 키운다. */}
         <section
           id="work-entry"
+          // 날짜를 불러오는 동안은 이전 날짜의 값이 보이므로 누를 수 없게 잠근다.
+          // 흐림은 잠깐 뒤에 걸어서 빠른 응답에는 깜빡이지 않게 한다.
+          inert={dayLoading}
+          aria-busy={dayLoading}
           // 상단 바(h-11) 아래로 붙도록 스크롤 여백을 둔다
-          className="scroll-mt-14 bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4"
+          className={`scroll-mt-14 bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4 transition-opacity ${
+            dayLoading ? 'opacity-50 delay-200' : ''
+          }`}
         >
           <div className="flex justify-between items-center gap-3 mb-4">
             <h2 className="text-lg font-semibold dark:text-white">
@@ -1327,10 +1410,7 @@ export default function Home() {
                 <button
                   key={row.date}
                   type="button"
-                  onClick={() => {
-                    setSelectedDate(dayjs(row.date).toDate())
-                    revealEntryCard()
-                  }}
+                  onClick={() => goToDate(dayjs(row.date).toDate(), { reveal: true })}
                   className="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 text-left hover:bg-gray-50 dark:hover:bg-zinc-700/50"
                 >
                   <span className="tabular-nums text-gray-600 dark:text-zinc-400">
@@ -1387,6 +1467,24 @@ export default function Home() {
             const type = pendingVacation
             setPendingVacation(null)
             if (type) handleVacation(type)
+          }}
+        />
+
+        <ConfirmDialog
+          open={pendingNav !== null}
+          title="저장하지 않은 변경이 있어요"
+          description={
+            pendingNav
+              ? `${dayjs(selectedDate).format('M월 D일')} 입력을 저장하지 않고 ${dayjs(pendingNav.date).format('M월 D일')}로 옮기면 입력한 내용이 사라져요.`
+              : ''
+          }
+          cancelLabel="계속 입력"
+          confirmLabel="저장하지 않고 이동"
+          onCancel={() => setPendingNav(null)}
+          onConfirm={() => {
+            const nav = pendingNav
+            setPendingNav(null)
+            if (nav) commitNav(nav)
           }}
         />
 
