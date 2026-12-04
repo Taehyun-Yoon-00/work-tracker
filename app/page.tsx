@@ -1003,7 +1003,9 @@ export default function Home() {
         >
           <div className="flex justify-between items-center gap-3 mb-4">
             <h2 className="text-lg font-semibold dark:text-white">
-              {dayjs(selectedDate).format('YYYY년 M월 D일 (ddd)')} {showSummary ? '근무 기록' : '근무 입력'}
+              {/* 좁은 화면에서 날짜 중간("4일 / (금)")이 끊기지 않게 날짜는 한 덩어리로 둔다 */}
+              <span className="whitespace-nowrap">{dayjs(selectedDate).format('YYYY년 M월 D일 (ddd)')}</span>{' '}
+              {isAnnualVacation ? '휴가' : showSummary ? '근무 기록' : '근무 입력'}
               {showSummary && (
                 <Badge tone="success" className="ml-2 align-middle">
                   저장됨
@@ -1030,7 +1032,7 @@ export default function Home() {
               role="alert"
               className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-red-50 dark:bg-red-950/40 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"
             >
-              <span>이 날의 기록을 불러오지 못했어요. 잘못 덮어쓰지 않도록 입력을 잠가 두었어요.</span>
+              <span className="break-keep">이 날의 기록을 불러오지 못했어요. 잘못 덮어쓰지 않도록 입력을 잠가 두었어요.</span>
               <Button size="sm" variant="secondary" onClick={() => loadDay(selectedDate)} className="shrink-0">
                 다시 시도
               </Button>
@@ -1282,13 +1284,22 @@ export default function Home() {
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">평일</p>
-              <p className="text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+              {/* 0시간에는 신호색을 쓰지 않는다 (강조할 값이 없다) */}
+              <p
+                className={`text-lg font-semibold tabular-nums ${
+                  weekdayHours > 0 ? 'text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
+                }`}
+              >
                 {formatHours(weekdayHours)}
               </p>
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">휴일</p>
-              <p className="text-lg font-semibold tabular-nums text-orange-700 dark:text-orange-300">
+              <p
+                className={`text-lg font-semibold tabular-nums ${
+                  weekendHours > 0 ? 'text-orange-700 dark:text-orange-300' : 'text-gray-500 dark:text-zinc-400'
+                }`}
+              >
                 {formatHours(weekendHours)}
               </p>
             </div>
@@ -1339,8 +1350,9 @@ export default function Home() {
         {toast && (
           <div
             key={toast.id}
-            role="status"
-            aria-live="polite"
+            // 실패는 바로 읽어 주고(alert), 성공은 하던 일을 끊지 않게 알린다(status)
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
             className="fixed bottom-[9.5rem] md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] pointer-events-none w-max flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2"
           >
             <span
