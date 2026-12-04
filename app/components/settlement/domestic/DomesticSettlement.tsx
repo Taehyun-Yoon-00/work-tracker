@@ -316,6 +316,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-gray-500 dark:text-zinc-400">직급 (양식 AT3)</span>
               <select
+                aria-label="직급 (양식 AT3)"
                 value={rank ?? ''}
                 onChange={(e) =>
                   update((d) => ({
@@ -347,6 +348,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
             <div>
               <label className={LABEL_CLS}>시작 계기판 (km)</label>
               <input
+                aria-label="시작 계기판 (km)"
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -363,6 +365,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
             <div>
               <label className={LABEL_CLS}>차종 (km당 유류 단가 기준)</label>
               <select
+                aria-label="차종 (km당 유류 단가 기준)"
                 value={data.vehicleTypeId ?? ''}
                 onChange={(e) => {
                   const value = e.target.value
@@ -399,6 +402,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                       update((d) => ({ ...d, fuelUnitPrice: value }))
                     }}
                     placeholder="km당 단가를 직접 입력"
+                    aria-label="km당 유류 단가 직접 입력 (원/km)"
                     className={`${INPUT_CLS} pr-14`}
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 dark:text-zinc-500 pointer-events-none">

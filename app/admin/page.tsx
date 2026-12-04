@@ -251,6 +251,7 @@ export default function AdminPage() {
               value={testEmail}
               onChange={(e) => setTestEmail(e.target.value)}
               placeholder="이메일 (예: test1@example.com)"
+              aria-label="테스트 계정 이메일"
               className="flex-1 min-w-[180px] border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
             />
             <input
@@ -258,6 +259,7 @@ export default function AdminPage() {
               value={testName}
               onChange={(e) => setTestName(e.target.value)}
               placeholder="이름 (선택)"
+              aria-label="테스트 계정 이름 (선택)"
               className="flex-1 min-w-[120px] border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
             />
             <Button onClick={handleCreateTestUser} disabled={creatingTestUser}>

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 
 // 출장 정산 입력 UI에서 공통으로 쓰는 작은 조각들.
 
@@ -58,11 +58,15 @@ export function NumberField({
   suffix?: string
   placeholder?: string
 }) {
+  const id = useId()
   return (
     <div>
-      <label className={LABEL_CLS}>{label}</label>
+      <label htmlFor={id} className={LABEL_CLS}>
+        {label}
+      </label>
       <div className="relative">
         <input
+          id={id}
           type="number"
           inputMode="numeric"
           min={0}

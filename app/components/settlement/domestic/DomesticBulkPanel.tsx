@@ -211,6 +211,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
         <div className="min-w-0">
           <label className={LABEL_CLS}>출발지 (숙소)</label>
           <input
+            aria-label="출발지 (숙소)"
             type="text"
             value={form.stay}
             onFocus={() => setTarget('stay')}
@@ -222,6 +223,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
         <div className="min-w-0">
           <label className={LABEL_CLS}>도착지 (근무지)</label>
           <input
+            aria-label="도착지 (근무지)"
             type="text"
             value={form.site}
             onFocus={() => setTarget('site')}

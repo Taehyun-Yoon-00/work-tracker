@@ -2578,6 +2578,7 @@ export default function OrgPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="부문, 부서, 팀 검색"
+                aria-label="부문, 부서, 팀 검색"
                 className="pl-8 pr-3 py-2 text-sm border border-gray-200 dark:border-zinc-700 rounded-lg w-full dark:bg-zinc-800 dark:text-zinc-200"
               />
             </div>

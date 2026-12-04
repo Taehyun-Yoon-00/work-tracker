@@ -81,6 +81,7 @@ export default function DomesticDayEditor({
           <div className="flex-1 min-w-0">
             <label className={LABEL_CLS}>출발지</label>
             <input
+              aria-label="출발지"
               type="text"
               list="trip-places"
               value={entry.from}
@@ -101,6 +102,7 @@ export default function DomesticDayEditor({
           <div className="flex-1 min-w-0">
             <label className={LABEL_CLS}>도착지</label>
             <input
+              aria-label="도착지"
               type="text"
               list="trip-places"
               value={entry.to}
@@ -182,6 +184,7 @@ export default function DomesticDayEditor({
         <div className="mt-2">
           <label className={LABEL_CLS}>이용 목적</label>
           <input
+            aria-label="이용 목적"
             type="text"
             value={entry.purpose}
             onChange={(e) => set({ purpose: e.target.value })}

@@ -212,7 +212,12 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
       <div className="grid grid-cols-2 gap-2 items-end">
         <div>
           <label className={LABEL_CLS}>적용 시작월</label>
-          <select value={selected} onChange={(e) => changeSelected(e.target.value)} className={INPUT_CLS}>
+          <select
+            aria-label="적용 시작월"
+            value={selected}
+            onChange={(e) => changeSelected(e.target.value)}
+            className={INPUT_CLS}
+          >
             {versions.map((v) => (
               <option key={keyOf(v)} value={keyOf(v)}>
                 {v.year}년 {v.month}월부터
@@ -227,6 +232,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
             <div className="flex-1">
               <label className={LABEL_CLS}>연도</label>
               <input
+                aria-label="연도"
                 type="number"
                 value={newYear}
                 min={2000}
@@ -238,6 +244,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
             <div className="w-20">
               <label className={LABEL_CLS}>월</label>
               <input
+                aria-label="월"
                 type="number"
                 value={newMonth}
                 min={1}

@@ -243,6 +243,7 @@ export default function ReportPage() {
             </button>
 
             <select
+              aria-label="연도"
               value={targetYear}
               onChange={(e) => setTargetYear(Number(e.target.value))}
               className="border rounded-lg px-2 py-1.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
@@ -255,6 +256,7 @@ export default function ReportPage() {
             </select>
 
             <select
+              aria-label="월"
               value={targetMonth}
               onChange={(e) => setTargetMonth(Number(e.target.value))}
               className="border rounded-lg px-2 py-1.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
@@ -321,6 +323,7 @@ export default function ReportPage() {
                     <input
                       type="file"
                       accept=".xlsx"
+                      aria-label={`${EXPORT_CONFIG[kind].label} 양식 파일 업로드`}
                       disabled={uploadingTemplate !== null}
                       onChange={(e) => {
                         const file = e.target.files?.[0]

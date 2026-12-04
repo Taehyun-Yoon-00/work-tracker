@@ -225,14 +225,14 @@ export default function MyPage() {
             )}
 
             <div className="mb-4">
-              <label className="text-sm text-gray-500 dark:text-zinc-400">이메일</label>
+              <span className="text-sm text-gray-500 dark:text-zinc-400">이메일</span>
               <p className="text-sm font-medium mt-1 dark:text-zinc-200">{user?.email}</p>
             </div>
 
             <div className="mb-4">
-              <label className="text-sm text-gray-500 dark:text-zinc-400">이름</label>
+              <span className="text-sm text-gray-500 dark:text-zinc-400">이름</span>
               <div className="grid grid-cols-3 gap-2 mt-1">
-                <div className="min-w-0">
+                <label className="min-w-0 block">
                   <span className="text-xs text-gray-500 dark:text-zinc-400">
                     한글 <span className="text-red-500">*</span>
                   </span>
@@ -243,8 +243,8 @@ export default function MyPage() {
                     placeholder="홍길동"
                     className="w-full min-w-0 border rounded-lg px-3 py-2 mt-0.5 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
                   />
-                </div>
-                <div className="min-w-0">
+                </label>
+                <label className="min-w-0 block">
                   <span className="text-xs text-gray-500 dark:text-zinc-400">한자</span>
                   <input
                     type="text"
@@ -253,8 +253,8 @@ export default function MyPage() {
                     placeholder="洪吉童"
                     className="w-full min-w-0 border rounded-lg px-3 py-2 mt-0.5 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
                   />
-                </div>
-                <div className="min-w-0">
+                </label>
+                <label className="min-w-0 block">
                   <span className="text-xs text-gray-500 dark:text-zinc-400">이니셜</span>
                   <input
                     type="text"
@@ -263,7 +263,7 @@ export default function MyPage() {
                     placeholder="HGD"
                     className="w-full min-w-0 border rounded-lg px-3 py-2 mt-0.5 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
                   />
-                </div>
+                </label>
               </div>
               <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
                 앱에는 한글, 출력 파일명에는 이니셜, 파일 안 이름란에는 한자가 쓰여요
@@ -271,8 +271,11 @@ export default function MyPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm text-gray-500 dark:text-zinc-400">직급</label>
+              <label htmlFor="mypage-position" className="text-sm text-gray-500 dark:text-zinc-400">
+                직급
+              </label>
               <select
+                id="mypage-position"
                 value={positionChoice}
                 onChange={(e) => setPositionChoice(e.target.value)}
                 className="w-full border rounded-lg px-3 py-2 mt-1 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
@@ -291,15 +294,19 @@ export default function MyPage() {
                   value={customPosition}
                   onChange={(e) => setCustomPosition(e.target.value)}
                   placeholder="직급을 입력해주세요"
+                  aria-label="직급 직접 입력"
                   className="w-full border rounded-lg px-3 py-2 mt-2 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
                 />
               )}
             </div>
 
             <div className="mb-4">
-              <label className="text-sm text-gray-500 dark:text-zinc-400">총 휴가 일수</label>
+              <label htmlFor="mypage-total-vacation" className="text-sm text-gray-500 dark:text-zinc-400">
+                총 휴가 일수
+              </label>
               <div className="flex items-center gap-2 mt-1">
                 <input
+                  id="mypage-total-vacation"
                   type="number"
                   value={totalVacation}
                   onChange={(e) => setTotalVacation(parseFloat(e.target.value))}
@@ -324,8 +331,11 @@ export default function MyPage() {
           <div className="pt-4">
             <SectionHeader className="mb-3">비밀번호</SectionHeader>
             <div className="mb-3">
-              <label className="text-sm text-gray-500 dark:text-zinc-400">새 비밀번호</label>
+              <label htmlFor="mypage-new-password" className="text-sm text-gray-500 dark:text-zinc-400">
+                새 비밀번호
+              </label>
               <input
+                id="mypage-new-password"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -402,6 +412,7 @@ export default function MyPage() {
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 placeholder={user?.email}
+                aria-label="탈퇴 확인용 이메일 주소"
                 className="w-full border border-red-200 rounded-lg px-3 py-2 mb-3 dark:bg-zinc-700 dark:border-red-900 dark:text-zinc-200"
               />
               {deleteMessage && <p className="text-sm text-red-500 mb-3">{deleteMessage}</p>}
