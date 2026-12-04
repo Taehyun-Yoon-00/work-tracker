@@ -664,6 +664,19 @@ export default function Home() {
     fetchMonthlyLogs()
     setDeleteLoading(false)
   }
+  // 날짜를 고른 뒤 입력 카드가 화면 위쪽에 보이지 않으면 카드로 스크롤한다.
+  // PC는 카드가 이미 보여서 움직이지 않고, 모바일(카드가 달력 아래)에서만 실제로 스크롤된다.
+  const revealEntryCard = () => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('work-entry')
+      if (!el) return
+      const top = el.getBoundingClientRect().top
+      if (top >= 0 && top <= window.innerHeight / 2) return
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' })
+    })
+  }
+
   // 달력 방향키: ←→ 하루, ↑↓ 한 주, Home/End 주의 처음/끝, PageUp/PageDown 한 달
   const handleCalendarKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
@@ -872,7 +885,11 @@ export default function Home() {
 
               <div ref={calendarRef} onKeyDown={handleCalendarKeyDown}>
               <Calendar
-                onChange={(date) => setSelectedDate(date as Date)}
+                onChange={(date, event) => {
+                  setSelectedDate(date as Date)
+                  // 마우스·터치로 고른 경우만 스크롤한다. 키보드(detail 0)는 달력에 포커스가 남아 있어야 한다.
+                  if ((event as unknown as MouseEvent).detail > 0) revealEntryCard()
+                }}
                 onActiveStartDateChange={({ activeStartDate }) => {
                   if (activeStartDate) setSelectedDate(activeStartDate)
                 }}
@@ -926,14 +943,14 @@ export default function Home() {
         {/* 휴가 · 원격근무 — 누르면 바로 저장되는 칩. 선택된 칩은 ✕(다시 누르면 취소).
             좁은 화면: 휴가 4개 한 줄 + 원격근무 한 줄 / 넓은 화면: 5개 한 줄 */}
         <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
-          <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
             {(['annual', 'morning', 'afternoon', 'special'] as const).map((type) => (
               <button
                 key={type}
                 onClick={() => requestVacation(type)}
                 disabled={vacationLoading || dayLoadError}
                 aria-pressed={vacation === type}
-                className={`py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
+                className={`min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                   dayLoadError
                     ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
                     : vacation === type
@@ -949,7 +966,7 @@ export default function Home() {
               onClick={handleRemote}
               disabled={remoteLoading || isAnnualVacation || dayLoadError}
               aria-pressed={isRemote}
-              className={`col-span-4 sm:col-span-1 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
+              className={`col-span-4 sm:col-span-1 min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                 isRemote && !dayLoadError
                   ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
                   : isAnnualVacation || dayLoadError
@@ -979,7 +996,11 @@ export default function Home() {
         {/* 오른쪽: 입력/요약 영역 (페이지 스크롤은 이 영역이 담당) */}
         <div className="min-w-0">
         {/* 근무시간 입력 — 이 화면의 주인공. 다른 카드보다 여백과 제목을 한 단계 키운다. */}
-        <section className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4">
+        <section
+          id="work-entry"
+          // 상단 바(h-11) 아래로 붙도록 스크롤 여백을 둔다
+          className="scroll-mt-14 bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4"
+        >
           <div className="flex justify-between items-center gap-3 mb-4">
             <h2 className="text-lg font-semibold dark:text-white">
               {dayjs(selectedDate).format('YYYY년 M월 D일 (ddd)')} {showSummary ? '근무 기록' : '근무 입력'}
@@ -1095,7 +1116,9 @@ export default function Home() {
                       type="button"
                       aria-pressed={isNextDay}
                       onClick={() => applyTimes({ nextDay: !isNextDay })}
-                      className={`text-xs font-medium px-2 h-6 rounded-md border transition ${
+                      // 보이는 크기는 레이블 줄(24px)에 맞추고, 누르는 영역만 위로 넓혀 44px로 만든다
+                      // (아래로 넓히면 바로 밑 퇴근 select를 누를 때 익일이 눌린다)
+                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] text-xs font-medium px-2 h-6 rounded-md border transition ${
                         isNextDay
                           ? 'bg-blue-600 text-white border-blue-600'
                           : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-600 hover:bg-gray-50 dark:hover:bg-zinc-600'
@@ -1293,7 +1316,10 @@ export default function Home() {
                 <button
                   key={row.date}
                   type="button"
-                  onClick={() => setSelectedDate(dayjs(row.date).toDate())}
+                  onClick={() => {
+                    setSelectedDate(dayjs(row.date).toDate())
+                    revealEntryCard()
+                  }}
                   className="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 text-left hover:bg-gray-50 dark:hover:bg-zinc-700/50"
                 >
                   <span className="tabular-nums text-gray-600 dark:text-zinc-400">
