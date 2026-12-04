@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { supabase } from './lib/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -21,6 +21,8 @@ import WorkMattersEditor, {
   emptyMatterEntry,
   matterHoursMissing,
   billingDetailMissing,
+  matterHoursId,
+  matterPlaceId,
 } from './components/worklog/WorkMattersEditor'
 import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
@@ -28,6 +30,8 @@ import { VACATION_TYPE_LABEL } from './lib/labels'
 import type { VacationType } from './lib/types'
 import Button from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from './components/ui/field'
+
+const FIELD_ERROR_CLASS = 'mt-1 text-sm break-keep text-red-600 dark:text-red-400'
 import VacationStatusCard from './components/vacation/VacationStatusCard'
 import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
@@ -89,10 +93,18 @@ export default function Home() {
   const [dayLoadError, setDayLoadError] = useState(false)
   // 저장이 안건 검증에서 막힌 뒤에만 빠진 칸을 표시한다 (입력 도중에는 빨간 표시를 띄우지 않는다)
   const [showMatterErrors, setShowMatterErrors] = useState(false)
+  // 출퇴근·휴게시간도 같은 방식: 저장이 막힌 뒤부터 칸 아래에 오류를 표시한다
+  const [showTimeErrors, setShowTimeErrors] = useState(false)
   // 연차/특휴는 저장된 근무기록·원격근무를 지우므로, 지울 것이 있으면 먼저 확인받는다.
   const [pendingVacation, setPendingVacation] = useState<VacationType | null>(null)
   // 날짜를 빠르게 바꿀 때 늦게 도착한 이전 날짜의 응답을 버리기 위한 요청 번호
   const dayRequest = useRef(0)
+  // 날짜 데이터를 불러오는 중. 이때 휴가·원격 칩을 누르면 이전 날짜의 상태(저장 기록 유무 등)로
+  // 판단하게 되므로 무시한다.
+  const dayLoading = useRef(false)
+  // 달력에서 방향키로 날짜를 옮긴 뒤, 다시 그려진 선택 칸으로 포커스를 옮길지
+  const calendarRef = useRef<HTMLDivElement>(null)
+  const focusActiveTile = useRef(false)
   // 기록 없는 날 미리 채울 "직전 저장 기록". 저장·삭제할 때만 바뀌므로 세션 동안 기억해 두고,
   // 날짜를 누를 때마다 다시 조회하지 않는다. 저장·삭제·연차 처리 때 비운다.
   const prefillCache = useRef<{ log: any; matters: MatterEntry[] | null } | null>(null)
@@ -139,6 +151,20 @@ export default function Home() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [monthPickerOpen])
+
+  // 달력 날짜 칸 42개가 모두 탭 정지라 입력 폼까지 너무 멀다. 선택한 칸만 탭으로 들어가고
+  // 나머지는 방향키로 옮긴다(롤빙 tabindex). react-calendar가 칸에 tabIndex를 주지 않아 DOM에서 정한다.
+  useEffect(() => {
+    const root = calendarRef.current
+    if (!root) return
+    root.querySelectorAll<HTMLButtonElement>('.react-calendar__month-view__days__day').forEach((tile) => {
+      tile.tabIndex = tile.classList.contains('react-calendar__tile--active') ? 0 : -1
+    })
+    if (focusActiveTile.current) {
+      focusActiveTile.current = false
+      root.querySelector<HTMLButtonElement>('.react-calendar__tile--active')?.focus()
+    }
+  })
 
   // 날짜를 클릭하면 보고 있는 주간도 그 날짜의 주로 동기화
   useEffect(() => {
@@ -233,8 +259,10 @@ export default function Home() {
     const req = ++dayRequest.current
     const isStale = () => req !== dayRequest.current
     const dateStr = dayjs(date).format('YYYY-MM-DD')
+    dayLoading.current = true
     setDayLoadError(false)
     setShowMatterErrors(false)
+    setShowTimeErrors(false)
 
     const [logRes, vacRes, remoteRes] = await Promise.all([
       supabase.from('work_logs').select('*').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
@@ -245,13 +273,18 @@ export default function Home() {
     if (logRes.error || vacRes.error || remoteRes.error) {
       console.error('근무기록 불러오기 실패', logRes.error || vacRes.error || remoteRes.error)
       setDayLoadError(true)
+      // 이전 날짜의 휴가·원격 상태가 남아 있으면 칩이 틀린 상태를 보여 준다
+      setVacation(null)
+      setIsRemote(false)
       setHasSavedLog(false)
       setIsLocked(true)
+      dayLoading.current = false
       return
     }
     setVacation(vacRes.data?.type || null)
     setIsRemote(!!remoteRes.data)
     await applyDayLog(logRes.data, isStale)
+    if (!isStale()) dayLoading.current = false
   }
 
   /** 기록 없는 날 미리 채울 직전 저장 기록과 그 안건 */
@@ -333,7 +366,7 @@ export default function Home() {
   }
 
   const handleRemote = async () => {
-    if (isAnnualVacation) return
+    if (isAnnualVacation || dayLoadError || dayLoading.current) return
     setRemoteLoading(true)
     const dateStr = dayjs(selectedDate).format('YYYY-MM-DD')
     const { error } = isRemote
@@ -354,6 +387,8 @@ export default function Home() {
 
   /** 칩을 눌렀을 때: 연차/특휴로 바꾸면서 지워질 기록이 있으면 확인창을 먼저 띄운다. */
   const requestVacation = (type: VacationType) => {
+    // 그날 기록을 모르는 상태에서는 확인창 없이 기록을 지울 수 있으므로 막는다
+    if (dayLoadError || dayLoading.current) return
     const removesWork = (type === 'annual' || type === 'special') && vacation !== type
     if (removesWork && (hasSavedLog || isRemote)) setPendingVacation(type)
     else handleVacation(type)
@@ -467,46 +502,70 @@ export default function Home() {
     if (total > 0) setMatters([{ ...matters[0], hours: String(total) }])
   }
 
+  // 출퇴근·휴게시간 검증. 저장 검증과 칸 아래 오류 표시가 같은 기준을 쓴다.
+  const breakNum = Number(breakMinutes)
+  const breakInvalid =
+    breakMinutes === '' || !Number.isFinite(breakNum) || breakNum < 0 || breakNum > 720
+  const currentTotal = calcCurrentTotalHours()
+  const timeRangeError =
+    !startTime || !endTime
+      ? null
+      : currentTotal <= 0
+        ? '퇴근이 출근보다 빨라요. 다음 날 퇴근이면 익일을 켜 주세요.'
+        : currentTotal > 24
+          ? '근무시간이 24시간을 넘어요. 출퇴근 시간과 익일 설정을 확인해 주세요.'
+          : null
+  const startError = showTimeErrors && !startTime
+  const endError = showTimeErrors && (!endTime || !!timeRangeError)
+  const breakError = showTimeErrors && breakInvalid
+
+  // 저장이 막히면 토스트 대신 첫 오류 칸으로 포커스를 옮긴다.
+  // 모바일에서 토스트가 칸 아래 오류를 가리지 않게, 오류는 칸 옆에만 남긴다.
+  const focusField = (id: string) => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (!el) return
+      el.focus({ preventScroll: true })
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' })
+    })
+  }
+
   const handleSave = async () => {
     if (isAnnualVacation) {
       showToast('error', '연차인 날은 근무 입력을 저장할 수 없어요.')
       return
     }
-    if (!startTime || !endTime) {
-      showToast('error', '출근/퇴근 시간을 입력해 주세요.')
+    const firstTimeError = !startTime
+      ? 'start-time'
+      : !endTime
+        ? 'end-time'
+        : breakInvalid
+          ? 'break-minutes'
+          : timeRangeError
+            ? 'end-time'
+            : null
+    if (firstTimeError) {
+      setShowTimeErrors(true)
+      focusField(firstTimeError)
       return
     }
     if (matters.length === 0) {
       showToast('error', '안건을 1개 이상 추가해 주세요.')
       return
     }
-    if (matters.some(matterHoursMissing)) {
+    const hoursMissing = matters.findIndex(matterHoursMissing)
+    const billingMissing = matters.findIndex(billingDetailMissing)
+    if (hoursMissing >= 0 || billingMissing >= 0) {
       setShowMatterErrors(true)
-      showToast('error', '모든 안건에 시간을 입력해 주세요.')
-      return
-    }
-    if (matters.some(billingDetailMissing)) {
-      setShowMatterErrors(true)
-      showToast('error', '청구 안건의 장소 또는 내용을 입력해 주세요.')
-      return
-    }
-    const breakMin = Number(breakMinutes)
-    if (breakMinutes === '' || !Number.isFinite(breakMin) || breakMin < 0 || breakMin > 720) {
-      showToast('error', '휴게시간은 0~720분 사이로 입력해 주세요.')
-      return
-    }
-    const total = calcCurrentTotalHours()
-    if (total <= 0) {
-      showToast('error', '퇴근이 출근보다 빨라요. 다음 날 퇴근이면 익일을 켜 주세요.')
-      return
-    }
-    if (total > 24) {
-      showToast('error', '근무시간이 24시간을 넘어요. 출퇴근 시간과 익일 설정을 확인해 주세요.')
+      focusField(hoursMissing >= 0 ? matterHoursId(hoursMissing) : matterPlaceId(billingMissing))
       return
     }
     const sumHours = matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0)
-    if (Math.abs(total - sumHours) > 0.01) {
-      showToast('error', '안건별 시간 합계가 총 근무시간과 일치하지 않아요.')
+    if (Math.abs(currentTotal - sumHours) > 0.01) {
+      // 공수 합계 줄이 이미 부족/초과를 보여 준다. 시간 칸이 그 줄을 설명으로 읽도록 표시만 켠다.
+      setShowMatterErrors(true)
+      focusField(matterHoursId(0))
       return
     }
 
@@ -602,6 +661,28 @@ export default function Home() {
     fetchMonthlyLogs()
     setDeleteLoading(false)
   }
+  // 달력 방향키: ←→ 하루, ↑↓ 한 주, Home/End 주의 처음/끝, PageUp/PageDown 한 달
+  const handleCalendarKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement
+    if (!target.classList.contains('react-calendar__month-view__days__day')) return
+    const d = dayjs(selectedDate).startOf('day')
+    const moves: Record<string, dayjs.Dayjs> = {
+      ArrowLeft: d.subtract(1, 'day'),
+      ArrowRight: d.add(1, 'day'),
+      ArrowUp: d.subtract(1, 'week'),
+      ArrowDown: d.add(1, 'week'),
+      Home: d.startOf('isoWeek'),
+      End: d.endOf('isoWeek').startOf('day'),
+      PageUp: d.subtract(1, 'month'),
+      PageDown: d.add(1, 'month'),
+    }
+    const next = moves[e.key]
+    if (!next) return
+    e.preventDefault()
+    focusActiveTile.current = true
+    setSelectedDate(next.toDate())
+  }
+
   const isHoliday = (date: Date) => isHolidayShared(date, substituteHolidays)
   // 달력 상단(‹ YYYY년 M월 ›)과 년/월 선택은 팀 달력(TeamMonthCalendar)과 같은 구성으로 직접 그린다.
   // 월을 옮기면 기존처럼 선택 날짜가 그 달 1일로 바뀌고, 달력은 선택 날짜의 달을 보여준다.
@@ -786,6 +867,7 @@ export default function Home() {
                 </button>
               </div>
 
+              <div ref={calendarRef} onKeyDown={handleCalendarKeyDown}>
               <Calendar
                 onChange={(date) => setSelectedDate(date as Date)}
                 onActiveStartDateChange={({ activeStartDate }) => {
@@ -803,20 +885,25 @@ export default function Home() {
                 // 날짜는 "26일"이 아니라 숫자만 표시
                 formatDay={(_, date) => String(date.getDate())}
               />
+              </div>
+              <p className="sr-only">방향키로 날짜를 옮길 수 있어요.</p>
               {/* 칸 색이 무슨 뜻인지 바로 알 수 있게 범례를 둔다. 색 값은 달력과 같은 CSS 변수(--wt-*)를 쓴다. */}
               <ul className="wt-legend mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-zinc-400">
                 <li className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-work)' }} aria-hidden="true" />
+                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-work)', boxShadow: 'inset 0 0 0 1px var(--wt-work-edge)' }} aria-hidden="true" />
                   근무
                 </li>
                 <li className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-vac)' }} aria-hidden="true" />
+                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-vac)', boxShadow: 'inset 0 0 0 1px var(--wt-vac-edge)' }} aria-hidden="true" />
                   휴가
                 </li>
                 <li className="flex items-center gap-1">
                   <span
                     className="w-3 h-3 rounded"
-                    style={{ background: 'linear-gradient(to bottom right, var(--wt-vac) 49.5%, var(--wt-work) 50.5%)' }}
+                    style={{
+                      background: 'linear-gradient(to bottom right, var(--wt-vac) 49.5%, var(--wt-work) 50.5%)',
+                      boxShadow: 'inset 0 0 0 1px var(--wt-vac-edge)',
+                    }}
                     aria-hidden="true"
                   />
                   반차
@@ -841,10 +928,12 @@ export default function Home() {
               <button
                 key={type}
                 onClick={() => requestVacation(type)}
-                disabled={vacationLoading}
+                disabled={vacationLoading || dayLoadError}
                 aria-pressed={vacation === type}
                 className={`py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
-                  vacation === type
+                  dayLoadError
+                    ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
+                    : vacation === type
                     ? 'bg-orange-700 text-white dark:bg-orange-700 dark:text-orange-50'
                     : 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/25'
                 }`}
@@ -855,12 +944,12 @@ export default function Home() {
             ))}
             <button
               onClick={handleRemote}
-              disabled={remoteLoading || isAnnualVacation}
+              disabled={remoteLoading || isAnnualVacation || dayLoadError}
               aria-pressed={isRemote}
               className={`col-span-4 sm:col-span-1 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
-                isRemote
+                isRemote && !dayLoadError
                   ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
-                  : isAnnualVacation
+                  : isAnnualVacation || dayLoadError
                     ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
                     : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25'
               }`}
@@ -870,7 +959,9 @@ export default function Home() {
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-600 dark:text-zinc-400">
-            누르면 바로 등록되고, 한 번 더 누르면 취소돼요.
+            {dayLoadError
+              ? '이 날의 기록을 불러온 뒤에 누를 수 있어요.'
+              : '누르면 바로 등록되고, 한 번 더 누르면 취소돼요.'}
           </p>
         </div>
 
@@ -956,11 +1047,19 @@ export default function Home() {
                   <span className={FIELD_LABEL_CLASS}>출근</span>
                 </div>
                 <TimeSelect
+                  id="start-time"
                   label="출근"
                   value={startTime}
                   onChange={(t) => applyTimes({ start: t })}
                   disabled={workInputDisabled}
+                  invalid={startError}
+                  describedBy="start-time-error"
                 />
+                {startError && (
+                  <p id="start-time-error" className={FIELD_ERROR_CLASS}>
+                    출근 시간을 선택해 주세요.
+                  </p>
+                )}
               </div>
 
               <div className="min-w-0">
@@ -986,11 +1085,19 @@ export default function Home() {
                   )}
                 </div>
                 <TimeSelect
+                  id="end-time"
                   label="퇴근"
                   value={endTime}
                   onChange={(t) => applyTimes({ end: t })}
                   disabled={workInputDisabled}
+                  invalid={endError}
+                  describedBy={endTime ? 'time-range-error' : 'end-time-error'}
                 />
+                {showTimeErrors && !endTime && (
+                  <p id="end-time-error" className={FIELD_ERROR_CLASS}>
+                    퇴근 시간을 선택해 주세요.
+                  </p>
+                )}
               </div>
 
               <label className="col-span-2 lg:col-span-1 min-w-0 block">
@@ -998,6 +1105,7 @@ export default function Home() {
                   <span className={FIELD_LABEL_CLASS}>휴게시간 (분)</span>
                 </span>
                 <input
+                  id="break-minutes"
                   type="number"
                   inputMode="numeric"
                   min={0}
@@ -1006,16 +1114,32 @@ export default function Home() {
                   value={breakMinutes}
                   onChange={(e) => applyTimes({ breakMin: e.target.value })}
                   disabled={workInputDisabled}
-                  className={`${FIELD_CLASS} mt-1.5 w-full lg:text-right tabular-nums`}
+                  aria-invalid={breakError || undefined}
+                  aria-describedby={breakError ? 'break-minutes-error' : undefined}
+                  className={`${FIELD_CLASS} mt-1.5 w-full lg:text-right tabular-nums ${
+                    breakError ? '!border-red-600 dark:!border-red-400' : ''
+                  }`}
                 />
+                {breakError && (
+                  <span id="break-minutes-error" className={`block ${FIELD_ERROR_CLASS}`}>
+                    0~720분 사이로 입력해 주세요.
+                  </span>
+                )}
               </label>
             </div>
 
-            {!workInputDisabled && startTime && endTime && (calcCurrentTotalHours() <= 0 || calcCurrentTotalHours() > 16) && (
-              <p className="-mt-2 text-sm text-orange-700 dark:text-orange-300">
-                {calcCurrentTotalHours() <= 0
-                  ? '퇴근이 출근보다 빨라요. 다음 날 퇴근이면 익일을 켜 주세요.'
-                  : `근무시간이 ${formatHours(calcCurrentTotalHours())}으로 계산됐어요. 출퇴근 시간과 익일 설정을 확인해 주세요.`}
+            {/* 저장 전에는 주의(주황)로 미리 알리고, 저장이 이 이유로 막힌 뒤에는 오류(빨강)로 바꾼다 */}
+            {!workInputDisabled && startTime && endTime && (timeRangeError || currentTotal > 16) && (
+              <p
+                id="time-range-error"
+                className={`-mt-2 text-sm ${
+                  showTimeErrors && timeRangeError
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-orange-700 dark:text-orange-300'
+                }`}
+              >
+                {timeRangeError ??
+                  `근무시간이 ${formatHours(currentTotal)}으로 계산됐어요. 출퇴근 시간과 익일 설정을 확인해 주세요.`}
               </p>
             )}
 

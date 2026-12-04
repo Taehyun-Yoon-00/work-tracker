@@ -50,6 +50,12 @@ interface Props {
   showErrors?: boolean
 }
 
+/** 저장이 막혔을 때 페이지가 포커스를 옮길 칸의 id. key는 무작위라 서버·클라이언트 렌더가
+ *  달라지므로(hydration 불일치) 순서로 만든다. */
+export const matterHoursId = (idx: number) => `matter-${idx}-hours`
+export const matterPlaceId = (idx: number) => `matter-${idx}-place`
+const SUM_ID = 'matters-sum'
+
 /** 저장 전 안건 검증. 페이지의 저장 검증과 입력칸 표시가 같은 기준을 쓴다. */
 export function matterHoursMissing(entry: MatterEntry) {
   return !entry.hours || parseFloat(entry.hours) <= 0
@@ -95,6 +101,8 @@ export default function WorkMattersEditor({
   const sumHours = entries.reduce((acc, e) => acc + (parseFloat(e.hours) || 0), 0)
   const diff = Math.round((totalHours - sumHours) * 100) / 100
   const matches = Math.abs(diff) < 0.01
+  // 저장이 합계 불일치로 막힌 뒤에는 시간 칸이 합계 줄을 설명으로 읽게 한다
+  const sumError = showErrors && totalHours > 0 && !matches
 
   return (
     <div>
@@ -106,6 +114,9 @@ export default function WorkMattersEditor({
         {entries.map((entry, idx) => {
           const hoursError = showErrors && matterHoursMissing(entry)
           const billingError = showErrors && billingDetailMissing(entry)
+          const describedBy = [hoursError ? `${entry.key}-hours-error` : null, sumError ? SUM_ID : null]
+            .filter(Boolean)
+            .join(' ')
           return (
           <div key={entry.key}>
             <div className="flex items-center gap-2">
@@ -125,6 +136,7 @@ export default function WorkMattersEditor({
                 ))}
               </select>
               <input
+                id={matterHoursId(idx)}
                 type="number"
                 step="0.25"
                 min="0"
@@ -133,8 +145,8 @@ export default function WorkMattersEditor({
                 onChange={(e) => updateEntry(entry.key, { hours: e.target.value })}
                 placeholder="시간"
                 aria-label={`안건 ${idx + 1} 시간`}
-                aria-invalid={hoursError || undefined}
-                aria-describedby={hoursError ? `${entry.key}-hours-error` : undefined}
+                aria-invalid={hoursError || sumError || undefined}
+                aria-describedby={describedBy || undefined}
                 className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums ${
                   hoursError ? '!border-red-600 dark:!border-red-400' : ''
                 }`}
@@ -200,6 +212,7 @@ export default function WorkMattersEditor({
                 {FIELD_DEFS.map(({ key: fk, label, placeholder }) => (
                   <MatterField
                     key={fk}
+                    id={fk === 'place' ? matterPlaceId(idx) : undefined}
                     label={label}
                     placeholder={placeholder}
                     value={entry.matter[fk]}
@@ -227,6 +240,7 @@ export default function WorkMattersEditor({
       {/* 공수 합계가 총 근무시간과 맞아야 저장할 수 있다. 저장 전에 가장 많이 막히는 지점이라
           색만이 아니라 아이콘과 문구로 맞음·부족·초과를 알려 준다. */}
       <p
+        id={SUM_ID}
         aria-live="polite"
         className={`mt-2 flex items-center justify-end gap-1.5 text-sm tabular-nums ${
           totalHours <= 0
@@ -254,6 +268,7 @@ export default function WorkMattersEditor({
 }
 
 function MatterField({
+  id,
   label,
   placeholder,
   value,
@@ -262,6 +277,7 @@ function MatterField({
   onChange,
   onDeleteSuggestion,
 }: {
+  id?: string
   label: string
   placeholder: string
   value: string
@@ -275,6 +291,7 @@ function MatterField({
       <label className="block">
         <span className="text-xs text-gray-600 dark:text-zinc-400">{label}</span>
         <input
+          id={id}
           type="text"
           value={value}
           placeholder={placeholder}
