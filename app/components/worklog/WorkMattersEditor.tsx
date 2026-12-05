@@ -224,7 +224,7 @@ export default function WorkMattersEditor({
                 )}
                 {/* 필수 규칙은 한 줄로 늘 보여 주고, 막혔을 때 오류 문구를 따로 덧붙인다(무엇이 선택인지 사라지지 않게) */}
                 <p className="mb-2.5 text-xs break-keep text-gray-600 dark:text-zinc-400">
-                  장소나 작업 내용 중 하나는 필수예요 · 서포트리스트 엑셀에 들어가요
+                  장소나 작업 내용 중 하나는 필수예요 · 리포트 화면에서 내려받는 청구 안건 엑셀(서포트리스트)에 그대로 들어가요
                 </p>
                 {billingError && (
                   <p role="alert" className="mb-2.5 text-sm text-red-600 dark:text-red-400">

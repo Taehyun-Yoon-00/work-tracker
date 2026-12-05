@@ -65,7 +65,7 @@ import VacationStatusCard from './components/vacation/VacationStatusCard'
 import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
 import Badge from './components/ui/Badge'
-import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight, Loader2, Info } from 'lucide-react'
+import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight, ChevronDown, Loader2, Info } from 'lucide-react'
 import { PANEL_CLASS } from './components/ui/Card'
 
 /** 받침에 맞춰 "로/으로"를 붙인다 (ㄹ 받침은 "로"): 연차로, 특휴/대휴로 */
@@ -180,6 +180,8 @@ export default function Home() {
   const [isNextDay, setIsNextDay] = useState(false)
   const [substituteHolidays, setSubstituteHolidays] = useState<string[]>([])
   const [viewedWeek, setViewedWeek] = useState<Date>(new Date())
+  // 주간 목록에서 기록 없는 날이 많으면 한 줄로 묶는다. 펼치면 하나씩 보인다.
+  const [showEmptyRows, setShowEmptyRows] = useState(false)
   const [monthPickerOpen, setMonthPickerOpen] = useState(false)
   // 이 날짜에 저장된 근무기록이 있는가 (수정 취소, 연차 확인창에 쓴다)
   const [hasSavedLog, setHasSavedLog] = useState(false)
@@ -986,7 +988,24 @@ export default function Home() {
       setSaveError(describeSaveError(mattersError || cleanupError, '안건별 공수를 저장하지 못했어요.'))
       revealSaveError()
     } else {
-      showToast('success', '저장했어요.')
+      // 주간 목록에 아직 기록이 빠진 날이 있으면, 저장 알림에서 바로 그날로 넘어갈 수 있게 한다
+      const savedDate = dayjs(selectedDate).format('YYYY-MM-DD')
+      // 저장한 날 뒤쪽의 빈 날을 먼저, 없으면 앞쪽의 빈 날을 고른다
+      const emptyRows = weekRows.filter((row) => !row.log && row.date !== savedDate)
+      const nextEmpty = emptyRows.find((row) => row.date > savedDate) ?? emptyRows[0]
+      showToast(
+        'success',
+        '저장했어요.',
+        nextEmpty
+          ? {
+              label: `${dayjs(nextEmpty.date).format('M/D')} 입력하기`,
+              onClick: () => {
+                setToast(null)
+                goToDateRef.current(dayjs(nextEmpty.date).toDate(), { reveal: true })
+              },
+            }
+          : undefined
+      )
       setHasSavedLog(true)
       setPrefilledFrom(null)
       setCleanFormKey(workFormKey({ startTime, endTime, breakMinutes, memo, isNextDay, matters }))
@@ -1062,6 +1081,12 @@ export default function Home() {
       )
     }
   }
+
+  // 저장 알림의 "다음 빈 날"은 저장이 끝난 뒤에 누르므로, 그때의 goToDate(저장 안 한 변경 판단)를 쓴다
+  const goToDateRef = useRef(goToDate)
+  useEffect(() => {
+    goToDateRef.current = goToDate
+  })
 
   const handleCalendarKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
@@ -1179,6 +1204,14 @@ export default function Home() {
       return missing ? { date, log: null } : null
     })
     .filter((row): row is { date: string; log: any } => row !== null)
+
+  // 기록 없는 날이 3일 이상이면 접어서 요약한다. 지금 보고 있는 날은 접어도 줄로 남긴다.
+  const selectedDateStr = dayjs(selectedDate).format('YYYY-MM-DD')
+  const emptyRowCount = weekRows.filter((row) => !row.log).length
+  const collapsibleEmpty = emptyRowCount >= 3
+  const collapsed = collapsibleEmpty && !showEmptyRows
+  const visibleWeekRows = collapsed ? weekRows.filter((row) => row.log || row.date === selectedDateStr) : weekRows
+  const hiddenEmptyRows = weekRows.filter((row) => !row.log && row.date !== selectedDateStr)
 
   const weekdayHours = weeklyLogs
     .filter((log) => !isHoliday(new Date(log.date)))
@@ -1434,12 +1467,20 @@ export default function Home() {
               ? '이 날의 기록을 불러온 뒤에 누를 수 있어요.'
               : holidaySelected
                 ? '휴일에는 휴가를 표시하지 않아요. 원격근무만 표시할 수 있어요.'
+              : vacation || isRemote
+                ? // 켜진 칩이 결재까지 끝난 것으로 오해하지 않게, 켜졌을 때는 "표시만 됐다"를 밝힌다
+                  `${dayjs(selectedDate).format('M월 D일 (ddd)')}에 ${[
+                    vacation ? VACATION_TYPE_LABEL[vacation as VacationType] : null,
+                    isRemote ? '원격근무' : null,
+                  ]
+                    .filter(Boolean)
+                    .join('·')} 표시만 됐어요. 결재가 필요하면 따로 요청해 주세요.`
               : `${dayjs(selectedDate).format('M월 D일 (ddd)')}에 바로 표시되고, 한 번 더 누르면 취소돼요.`}
           </p>
         </div>
 
         {/* 휴가 현황 — 연차 칩을 누르기 전에 잔여를 볼 수 있게 PC·모바일 모두 칩 아래에 둔다 */}
-        {user && <VacationStatusCard userId={user.id} refreshKey={vacation} />}
+        {user && <VacationStatusCard userId={user.id} refreshKey={vacation} onLinkClick={guardLeave} />}
         </div>
 
         {/* 오른쪽: 입력/요약 영역 (페이지 스크롤은 이 영역이 담당) */}
@@ -1843,7 +1884,8 @@ export default function Home() {
             <p className="text-sm text-gray-600 dark:text-zinc-400">이 주 기록이 없어요.</p>
           ) : (
             // 모든 줄을 눌러 그 날로 간다(예전에는 기록 없는 줄만 눌렸다). 지금 보고 있는 날짜 줄은 표시한다.
-            weekRows.map((row) => {
+            <>
+            {visibleWeekRows.map((row) => {
               const isSelectedRow = row.date === dayjs(selectedDate).format('YYYY-MM-DD')
               return (
                 <button
@@ -1885,7 +1927,36 @@ export default function Home() {
                   )}
                 </button>
               )
-            })
+            })}
+            {/* 빈 날이 3일 이상이면 같은 무게의 줄을 반복하지 않고, 몇 날인지와 날짜만 한 줄로 요약한다 */}
+            {collapsibleEmpty && (
+              <button
+                type="button"
+                onClick={() => setShowEmptyRows((v) => !v)}
+                aria-expanded={showEmptyRows}
+                className="mt-1 flex w-[calc(100%+1rem)] items-center justify-between gap-2 -mx-2 px-2 py-2 text-left text-sm rounded-md text-gray-600 hover:bg-gray-50 dark:text-zinc-400 dark:hover:bg-zinc-700/50 transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+              >
+                <span className="min-w-0 break-keep">
+                  {showEmptyRows ? (
+                    '기록 없는 날 접기'
+                  ) : (
+                    <>
+                      기록 없는 평일 <span className="font-semibold text-gray-900 dark:text-zinc-100">{hiddenEmptyRows.length}일</span>
+                      <span className="tabular-nums">
+                        {' '}
+                        · {hiddenEmptyRows.map((row) => dayjs(row.date).format('M/D')).join(', ')}
+                      </span>
+                    </>
+                  )}
+                </span>
+                <ChevronDown
+                  size={16}
+                  aria-hidden="true"
+                  className={`shrink-0 transition-transform duration-150 ${showEmptyRows ? 'rotate-180' : ''}`}
+                />
+              </button>
+            )}
+            </>
           )}
         </div>
 

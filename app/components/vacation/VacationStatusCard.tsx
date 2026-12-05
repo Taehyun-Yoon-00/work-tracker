@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEventHandler } from 'react'
+import Link from 'next/link'
 import dayjs from 'dayjs'
 import { supabase } from '../../lib/supabase'
 import SectionHeader from '../ui/SectionHeader'
@@ -10,13 +11,15 @@ interface VacationStatusCardProps {
   userId: string
   /** 값이 바뀌면 사용 일수를 다시 불러온다 (휴가를 저장/취소한 직후 갱신용) */
   refreshKey?: unknown
+  /** 마이페이지 링크를 누를 때 부른다. 근무기록 화면이 저장 안 한 입력을 지키려고 넘긴다. */
+  onLinkClick?: MouseEventHandler<HTMLAnchorElement>
 }
 
 /**
  * 올해 휴가 현황 카드 (마이페이지의 같은 카드와 같은 모양/계산).
  * 연차 1일, 반차 0.5일, 특휴/대휴 0일로 세고, 집계 기간은 4월 1일 ~ 다음 해 3월 31일이다.
  */
-export default function VacationStatusCard({ userId, refreshKey }: VacationStatusCardProps) {
+export default function VacationStatusCard({ userId, refreshKey, onLinkClick }: VacationStatusCardProps) {
   const [totalVacation, setTotalVacation] = useState(0)
   const [usedVacation, setUsedVacation] = useState(0)
 
@@ -70,8 +73,16 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
         >
           올해 휴가 현황
         </SectionHeader>
-        <p className="mt-1 text-xs text-gray-600 dark:text-zinc-400">
-          총 휴가 일수가 아직 설정되지 않아 잔여는 계산하지 않아요.
+        {/* 총 휴가 일수는 본인이 마이페이지에서 입력한다. 누가 어디서 정하는지 바로 갈 수 있게 둔다. */}
+        <p className="mt-1 text-xs break-keep text-gray-600 dark:text-zinc-400">
+          총 휴가 일수가 아직 없어 잔여는 계산하지 않아요.{' '}
+          <Link
+            href="/mypage"
+            onClick={onLinkClick}
+            className="font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+          >
+            마이페이지에서 입력하기
+          </Link>
         </p>
       </div>
     )
