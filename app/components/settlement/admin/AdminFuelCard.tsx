@@ -340,7 +340,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
             placeholder="예) 하이브리드 1990cc 미만"
             className={INPUT_CLS}
           />
-          <Button size="sm" disabled={busy || !newLabel.trim()} onClick={addType}>
+          <Button size="sm" variant="tint" disabled={busy || !newLabel.trim()} onClick={addType}>
             추가
           </Button>
         </div>

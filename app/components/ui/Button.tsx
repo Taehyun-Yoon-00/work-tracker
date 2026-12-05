@@ -22,14 +22,18 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
 // 색은 Badge.tsx와 같은 5+ 톤 체계를 그대로 따른다 — 버튼과 뱃지가 같은 상태를
 // 가리킬 때 다른 색을 쓰지 않도록. success/warning/pending은 결재 승인·반려·취소
 // 같은 상태 전환 액션에서만 쓴다(취소=warning, 대기 상태로 되돌리는 액션=pending).
+// 채움 버튼만 살짝 떠 있게(Pressable 그림자) 하고, 누르면 그림자가 사라지며 내려앉는다.
+// 정보 패널(Card)은 평평하게 두어 "누를 수 있는 것"과 구분한다 — DESIGN.md Elevation & Depth.
+const PRESSABLE = 'shadow-[0_1px_2px_rgba(0,0,0,0.08)] active:shadow-none disabled:shadow-none'
+
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: 'bg-blue-600 text-white hover:bg-blue-700',
+  primary: `bg-blue-600 text-white hover:bg-blue-700 ${PRESSABLE}`,
   secondary:
     'border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
-  success: 'bg-green-700 text-white hover:bg-green-800',
-  warning: 'bg-orange-700 text-white hover:bg-orange-800',
-  pending: 'bg-yellow-700 text-white hover:bg-yellow-800',
+  danger: `bg-red-600 text-white hover:bg-red-700 ${PRESSABLE}`,
+  success: `bg-green-700 text-white hover:bg-green-800 ${PRESSABLE}`,
+  warning: `bg-orange-700 text-white hover:bg-orange-800 ${PRESSABLE}`,
+  pending: `bg-yellow-700 text-white hover:bg-yellow-800 ${PRESSABLE}`,
   ghost: 'text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700',
   /** "+ 항목 생성"처럼 페이지 안에서 튀지 않되 여전히 액션임을 알려야 하는 2순위 CTA. */
   tint: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20',
@@ -65,7 +69,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={`rounded-lg font-medium transition active:scale-95 disabled:opacity-50 disabled:active:scale-100 ${
+      className={`rounded-lg font-medium transition active:scale-95 disabled:opacity-50 disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
         VARIANT_CLASS[variant]
       } ${SIZE_CLASS[size]} ${fullWidth ? 'w-full' : ''} ${className}`.trim()}
       {...rest}

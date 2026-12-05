@@ -52,6 +52,11 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.333
+  caption:
+    fontFamily: "Pretendard JP Variable, Pretendard JP, system-ui, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif"
+    fontSize: "11px"
+    fontWeight: 400
+    lineHeight: 1.45
 rounded:
   sm: "6px"
   md: "8px"
@@ -129,13 +134,9 @@ components:
 - 해요체 문구와 둥근 모서리로 가볍고 친근하게
 - PC(왼쪽 서랍 메뉴)와 모바일(하단 탭)이 같은 서류함 구조를 공유한다
 
-### 현재 코드와의 차이 (리디자인 대상)
+### 반영 기록
 
-이 문서는 2026-12-05에 정한 방향을 기준으로 쓴다. 아래 항목은 아직 화면에 반영되지 않았다.
-
-- 채움 버튼에 Pressable 그림자가 없어 평평하다. 눌림 반응(작아짐)은 Button과 정산 칩에만 있고, 세그먼트 토글·근무기록 칩에는 없다.
-- 공통 Button에 키보드 포커스 표시가 지정돼 있지 않다(브라우저 기본값). 근무기록 달력·LoadError만 지정돼 있다.
-- 2순위 행동에 진한 파랑 채움 버튼을 쓰는 곳이 남아 있다. tint 버튼으로 옮긴다.
+2026-12-05에 정한 방향은 같은 날 화면에 반영했다: 채움 버튼의 Pressable 그림자, 공통 Button·세그먼트 토글의 키보드 포커스 표시, 세그먼트 토글·근무기록 칩의 눌림 반응, 2순위 행동의 tint 전환(대체공휴일 추가, 차종 추가, 비밀번호 변경, 모바일 부문 생성).
 
 ## Colors
 
@@ -184,7 +185,8 @@ components:
 - **Title** (600, 18px): 모달 제목, 큰 숫자 요약.
 - **Section** (600, 14px, Pencil Gray): 패널 안 소제목. 아이콘 없이 무채색으로, 내용보다 한 발 물러선다.
 - **Body** (400, 14px): 기본 글자. 입력칸은 모바일에서 16px로 올려 iOS 확대를 막는다.
-- **Label** (500, 12px): 버튼(작은 크기), 배지, 탭, 보조 설명. 11px은 배지 숫자·작은 안내에만 쓴다.
+- **Label** (500, 12px): 버튼(작은 크기), 배지, 탭, 보조 설명.
+- **Caption** (400, 11px): 입력칸 아래 안내, 저장 상태 문구, 알림 숫자. 이보다 작은 글자는 쓰지 않는다.
 
 ### Named Rules
 **The 굵기 세 가지 Rule.** 굵기는 400(본문)·500(라벨·버튼)·600(제목) 세 가지만 쓴다. 700은 알림 숫자 배지에만.

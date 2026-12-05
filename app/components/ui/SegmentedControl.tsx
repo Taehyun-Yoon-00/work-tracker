@@ -44,9 +44,9 @@ export default function SegmentedControl<T extends string = string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`${fullWidth ? 'flex-1' : ''} px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition ${
+            className={`${fullWidth ? 'flex-1' : ''} px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
               active
-                ? 'bg-white dark:bg-zinc-600 shadow text-blue-700 dark:text-blue-200 font-semibold'
+                ? 'bg-white dark:bg-zinc-600 shadow-[0_1px_2px_rgba(0,0,0,0.08)] text-blue-700 dark:text-blue-200 font-semibold'
                 : 'text-gray-600 dark:text-zinc-300 hover:text-gray-800 dark:hover:text-white'
             }`}
           >

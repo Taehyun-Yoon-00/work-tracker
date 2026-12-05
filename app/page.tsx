@@ -1134,7 +1134,7 @@ export default function Home() {
                 onClick={() => requestVacation(type)}
                 disabled={vacationLoading || dayLoadError}
                 aria-pressed={vacation === type}
-                className={`min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
+                className={`min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition enabled:active:scale-95 flex items-center justify-center gap-0.5 ${
                   dayLoadError
                     ? 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-not-allowed'
                     : vacation === type
@@ -1150,7 +1150,7 @@ export default function Home() {
               onClick={handleRemote}
               disabled={remoteLoading || isAnnualVacation || dayLoadError}
               aria-pressed={isRemote}
-              className={`col-span-4 sm:col-span-1 min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
+              className={`col-span-4 sm:col-span-1 min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition enabled:active:scale-95 flex items-center justify-center gap-0.5 ${
                 isRemote && !dayLoadError
                   ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
                   : isAnnualVacation || dayLoadError
@@ -1319,7 +1319,7 @@ export default function Home() {
                       onClick={() => applyTimes({ nextDay: !isNextDay })}
                       // 보이는 크기는 레이블 줄(24px)에 맞추고, 누르는 영역만 위로 넓혀 44px로 만든다
                       // (아래로 넓히면 바로 밑 퇴근 select를 누를 때 익일이 눌린다)
-                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] text-xs font-medium px-2 h-6 rounded-md border transition ${
+                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] text-xs font-medium px-2 h-6 rounded-md border transition active:scale-95 ${
                         isNextDay
                           ? 'bg-blue-600 text-white border-blue-600'
                           : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-600 hover:bg-gray-50 dark:hover:bg-zinc-600'

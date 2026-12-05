@@ -2576,6 +2576,7 @@ export default function OrgPage() {
             {hasTopAccess && (
               <Button
                 size="sm"
+                variant="tint"
                 className="md:hidden whitespace-nowrap shrink-0"
                 onClick={() => openModal({ kind: 'createDivision' })}
               >

@@ -346,7 +346,7 @@ export default function MyPage() {
             {passwordMessage && (
               <p className="text-sm text-center text-blue-600 dark:text-blue-400 mb-3">{passwordMessage}</p>
             )}
-            <Button onClick={handlePasswordChange} disabled={passwordLoading} fullWidth>
+            <Button variant="tint" onClick={handlePasswordChange} disabled={passwordLoading} fullWidth>
               {passwordLoading ? '변경 중...' : '비밀번호 변경'}
             </Button>
           </div>

@@ -356,7 +356,7 @@ export default function AdminPage() {
                 aria-label="대체공휴일 명칭"
                 className="sm:flex-1 min-w-0 border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
               />
-              <Button onClick={handleAddHoliday}>추가</Button>
+              <Button variant="tint" onClick={handleAddHoliday}>추가</Button>
             </div>
 
             {/* 목록 */}

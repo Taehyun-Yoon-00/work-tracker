@@ -36,7 +36,7 @@ export function Chip({
       onClick={onClick}
       className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition active:scale-95 ${
         selected
-          ? 'bg-blue-500 text-white border-blue-500'
+          ? 'bg-blue-600 text-white border-blue-600'
           : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-500 hover:bg-gray-50 dark:hover:bg-zinc-600'
       }`}
     >
