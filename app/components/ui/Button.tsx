@@ -14,32 +14,36 @@ type ButtonSize = 'sm' | 'md'
 
 // py-1.5/py-2/py-2.5/py-3.5가 화면마다 맥락 없이 섞여 있던 걸 두 단계로 수렴한다.
 // sm: 필터 칩, 인라인 액션 같은 보조 버튼. md: 폼 제출처럼 화면의 주된 액션.
+// 높이는 최소값으로 고정해 버튼끼리 줄이 맞게 한다. md는 손가락으로 누르기 쉬운 44px.
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  sm: 'text-xs px-3 py-1.5',
-  md: 'text-sm px-4 py-2',
+  sm: 'min-h-8 text-xs px-3 py-1',
+  md: 'min-h-11 text-sm px-5 py-2',
 }
 
 // 색은 Badge.tsx와 같은 5+ 톤 체계를 그대로 따른다 — 버튼과 뱃지가 같은 상태를
 // 가리킬 때 다른 색을 쓰지 않도록. success/warning/pending은 결재 승인·반려·취소
 // 같은 상태 전환 액션에서만 쓴다(취소=warning, 대기 상태로 되돌리는 액션=pending).
-// 채움 버튼만 살짝 떠 있게(Pressable 그림자) 하고, 누르면 그림자가 사라지며 내려앉는다.
-// 정보 패널(Card)은 평평하게 두어 "누를 수 있는 것"과 구분한다 — DESIGN.md Elevation & Depth.
-const PRESSABLE = 'shadow-[0_1px_2px_rgba(0,0,0,0.08)] active:shadow-none disabled:shadow-none'
+// 채움 버튼은 위쪽 가는 하이라이트 + 아래 그림자로 손잡이처럼 떠 있게 하고, 누르면 안쪽 그림자로
+// 바뀌어 눌린 느낌을 준다. 정보 패널(Card)은 평평하게 두어 "누를 수 있는 것"과 구분한다
+// — DESIGN.md Elevation & Depth.
+const PRESSED = 'active:shadow-[inset_0_1px_2px_rgba(0,0,0,0.15)] disabled:shadow-none'
+const PRESSABLE = `shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12),0_2px_6px_-2px_rgba(0,0,0,0.2)] ${PRESSED}`
+const PRESSABLE_BLUE = `shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(37,99,235,0.25),0_2px_6px_-2px_rgba(37,99,235,0.35)] ${PRESSED}`
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: `bg-blue-600 text-white hover:bg-blue-700 ${PRESSABLE}`,
+  primary: `bg-blue-600 text-white hover:bg-blue-700 ${PRESSABLE_BLUE}`,
   secondary:
-    'border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700',
+    'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-600',
   danger: `bg-red-600 text-white hover:bg-red-700 ${PRESSABLE}`,
   success: `bg-green-700 text-white hover:bg-green-800 ${PRESSABLE}`,
   warning: `bg-orange-700 text-white hover:bg-orange-800 ${PRESSABLE}`,
   pending: `bg-yellow-700 text-white hover:bg-yellow-800 ${PRESSABLE}`,
   ghost: 'text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700',
   /** "+ 항목 생성"처럼 페이지 안에서 튀지 않되 여전히 액션임을 알려야 하는 2순위 CTA. */
-  tint: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/20',
+  tint: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-500/25',
   /** 삭제처럼 위험하지만 화면의 주된 액션은 아닌 보조 버튼. 실행 전에 확인창을 거치는 곳에 쓴다. */
   'danger-tint':
-    'bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70',
+    'bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25',
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -69,7 +73,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={`rounded-lg font-medium transition active:scale-95 disabled:opacity-50 disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
+      className={`inline-flex items-center justify-center rounded-xl font-semibold transition active:scale-[0.97] active:translate-y-px disabled:opacity-50 disabled:active:scale-100 disabled:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
         VARIANT_CLASS[variant]
       } ${SIZE_CLASS[size]} ${fullWidth ? 'w-full' : ''} ${className}`.trim()}
       {...rest}

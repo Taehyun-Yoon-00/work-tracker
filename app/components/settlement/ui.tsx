@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from 'react'
+import { FIELD_CLASS } from '../ui/field'
 
 // 출장 정산 입력 UI에서 공통으로 쓰는 작은 조각들.
 
-export const INPUT_CLS =
-  'w-full border rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 placeholder:text-gray-500 dark:placeholder:text-zinc-400'
+export const INPUT_CLS = `w-full ${FIELD_CLASS}`
 
 export const LABEL_CLS = 'block text-xs text-gray-500 dark:text-zinc-400 mb-1'
 

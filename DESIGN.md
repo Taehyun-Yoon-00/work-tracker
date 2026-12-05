@@ -71,34 +71,41 @@ components:
   button-primary:
     backgroundColor: "{colors.folder-blue}"
     textColor: "{colors.paper}"
-    rounded: "{rounded.md}"
-    padding: "8px 16px"
+    rounded: "{rounded.lg}"
+    padding: "8px 20px"
+    height: "44px"
   button-primary-hover:
     backgroundColor: "{colors.folder-blue-deep}"
   button-secondary:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.tab-gray}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "8px 16px"
+    rounded: "{rounded.lg}"
+    padding: "8px 20px"
+    height: "44px"
   button-tint:
     backgroundColor: "{colors.folder-blue-wash}"
     textColor: "{colors.folder-blue-deep}"
-    rounded: "{rounded.md}"
-    padding: "6px 12px"
+    rounded: "{rounded.lg}"
+    padding: "4px 12px"
+    height: "32px"
   button-danger:
     backgroundColor: "{colors.stamp-red}"
     textColor: "{colors.paper}"
-    rounded: "{rounded.md}"
-    padding: "8px 16px"
+    rounded: "{rounded.lg}"
+    padding: "8px 20px"
+    height: "44px"
   card:
     backgroundColor: "{colors.paper}"
     rounded: "{rounded.md}"
     padding: "16px"
   input:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.tab-gray}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "8px 12px"
+    rounded: "{rounded.lg}"
+    padding: "8px 14px"
+    height: "44px"
+  input-focus:
+    backgroundColor: "{colors.paper}"
   badge-info:
     backgroundColor: "{colors.folder-blue-wash}"
     textColor: "{colors.folder-blue-deep}"
@@ -206,7 +213,8 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 정보는 평평하고, 손이 닿는 것만 떠 있다. 패널은 그림자 없이 1px 테두리(Divider Gray)로 바탕과 구분한다. 입체감은 두 곳에만 쓴다. 누르는 요소(버튼·칩·세그먼트 선택 항목)와 화면 위에 뜬 창(모달·드롭다운·토스트)이다.
 
 ### Shadow Vocabulary
-- **Pressable** (`box-shadow: 0 1px 2px rgba(0,0,0,0.08)`): 채움 버튼과 세그먼트 토글의 선택 항목. 누르면 그림자가 사라지고 95%로 작아진다.
+- **Pressable** (`box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 2px rgba(0,0,0,0.12), 0 2px 6px -2px rgba(0,0,0,0.2)`): 채움 버튼. 위쪽 가는 하이라이트가 손잡이 느낌을 준다. 주 버튼은 같은 모양을 파랑 기운(rgba(37,99,235,…))으로 쓴다. 누르면 안쪽 그림자(`inset 0 1px 2px rgba(0,0,0,0.15)`)로 바뀐다.
+- **Selected** (`box-shadow: 0 1px 2px rgba(0,0,0,0.08)`): 세그먼트 토글의 선택 항목.
 - **Menu** (`box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)`): 드롭다운, 떠 있는 카드(`Card surface="elevated"`).
 - **Dialog** (`box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1)`): 모달, 확인창, 토스트. 뒤에 반투명 검정 막을 깐다.
 
@@ -215,22 +223,22 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 
 ## Shapes
 
-모서리는 모두 둥글게, 크기에 따라 세 단계로 나눈다. 패널·버튼·입력칸은 8px, 세그먼트 안 선택 항목은 6px, 모달·확인창 같은 떠 있는 창은 12px. 배지·알림 숫자·아이콘 버튼은 완전한 알약(9999px)이다. 테두리는 늘 1px이고, 굵은 선이나 한쪽만 색칠한 강조선(왼쪽 색 띠)은 쓰지 않는다. 달력의 근무·휴가 표시는 칸 전체를 칠하지 않고 칸 안쪽에 조금 작은 둥근 도형으로 그린다.
+모서리는 모두 둥글게, 크기에 따라 세 단계로 나눈다. 패널은 8px, 손이 닿는 버튼·입력칸과 모달·확인창 같은 떠 있는 창은 12px, 세그먼트 안 선택 항목은 6px. 배지·알림 숫자·아이콘 버튼은 완전한 알약(9999px)이다. 테두리는 늘 1px이고, 굵은 선이나 한쪽만 색칠한 강조선(왼쪽 색 띠)은 쓰지 않는다. 달력의 근무·휴가 표시는 칸 전체를 칠하지 않고 칸 안쪽에 조금 작은 둥근 도형으로 그린다.
 
 ## Components
 
 ### Buttons
 손잡이처럼 확실하게. 누를 수 있다는 것이 모양으로 드러나고, 누르면 반응한다.
-- **Shape:** 둥근 모서리(8px). 크기는 sm(12px 글자, 6px 12px 여백)과 md(14px 글자, 8px 16px 여백) 두 가지뿐이다.
+- **Shape:** 둥근 모서리(12px), 글자 굵기 600. 크기는 sm(최소 높이 32px, 12px 글자)과 md(최소 높이 44px, 14px 글자) 두 가지뿐이다.
 - **Primary:** Folder Blue 바탕 + 흰 글자, Pressable 그림자. 화면의 주된 행동 하나에만.
 - **Tint:** Folder Blue Wash 바탕 + Folder Blue Deep 글자. "+ 항목 생성"처럼 눈에 띄되 주인공은 아닌 행동. 친근한 강조의 기본값.
-- **Secondary:** 흰 바탕 + Field Edge 테두리 + 진한 회색 글자. 취소, 닫기.
+- **Secondary:** 테두리 없이 Tab Gray 채움 + 진한 회색 글자. 취소, 닫기.
 - **Ghost:** 바탕 없이 회색 글자, hover 때만 Tab Gray 바탕. 보조 아이콘 버튼.
 - **Danger / Danger-tint:** 삭제 확정은 Stamp Red 채움, 확인창 앞 단계의 삭제 버튼은 옅은 빨강 바탕(danger-tint).
 - **Success / Warning / Pending:** 결재 승인·취소·대기 전환 같은 상태 전환 행동에만. 배지와 같은 색 계열을 쓴다.
 - **Hover:** 채움은 한 단계 진하게, tint·ghost는 바탕을 한 단계 진하게.
 - **Focus:** 키보드 포커스는 2px Folder Blue Deep 외곽선(다크 #93c5fd). 마우스 클릭 때는 보이지 않는다.
-- **Pressed:** 95%로 살짝 작아지고 Pressable 그림자가 사라진다. 비활성은 투명도 50%, 눌림 반응 없음.
+- **Pressed:** 97%로 작아지며 1px 내려앉고, 그림자가 안쪽 그림자로 바뀐다. 비활성은 투명도 50%, 눌림 반응 없음.
 
 ### Chips / Badges
 - **Style:** 알약 모양, 12px 글자, 2px 8px 여백. 옅은 바탕(50단계) + 진한 글자(700단계), 다크는 950단계 40% 바탕 + 300단계 글자.
@@ -245,10 +253,10 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 - **Internal Padding:** 16px, 빽빽한 목록 12px. 카드 안에 다시 테두리 카드를 넣지 않는다.
 
 ### Inputs / Fields
-- **Style:** 흰 바탕, 1px Field Edge 테두리, 8px 모서리, 8px 12px 여백. 글자 모바일 16px·PC 14px. 공통 클래스 `FIELD_CLASS`를 쓴다.
-- **Label:** 위에 14px Label Gray 글자. 모든 입력칸은 레이블과 연결한다(보이지 않으면 `aria-label`).
-- **Focus:** 테두리 Folder Blue + 2px 옅은 파랑 링(20%).
-- **Error / Disabled:** 오류 문구는 입력칸 바로 아래 12px Stamp Red 글자로, 입력값은 지우지 않는다. 비활성은 Desk Gray 바탕 + Pencil Gray 글자.
+- **Style:** 테두리 없이 Tab Gray로 채운 부드러운 칸, 12px 모서리, 최소 높이 44px. 글자 모바일 16px·PC 14px. 안내 문구는 회색 바탕 대비를 위해 Label Gray. 공통 클래스 `FIELD_CLASS`(정산은 `INPUT_CLS`)를 쓴다.
+- **Label:** 위에 14px 500 굵기 진한 회색 글자. 모든 입력칸은 레이블과 연결한다(보이지 않으면 `aria-label`).
+- **Focus:** 바탕이 흰색으로 바뀌고 Folder Blue 테두리 + 3px 옅은 파랑 링(15%).
+- **Error / Disabled:** 오류는 `aria-invalid`로 표시하면 옅은 빨강 바탕 + Stamp Red 테두리가 된다. 오류 문구는 입력칸 바로 아래 12px Stamp Red 글자로, 입력값은 지우지 않는다. 비활성은 Desk Gray 바탕 + Pencil Gray 글자.
 - **Time:** 시간 입력은 15분 단위 select(TimeSelect)를 쓴다.
 
 ### Segmented Control
@@ -271,7 +279,7 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 ### Do:
 - **Do** 상태 표시는 Badge의 6톤 안에서 고른다(The 도장 Rule).
 - **Do** 2순위 행동은 tint 버튼으로 둔다. 진한 파랑 채움은 화면당 하나.
-- **Do** 버튼·칩·세그먼트 선택 항목에 눌림 반응(95%로 작아짐, 그림자 사라짐)을 준다.
+- **Do** 버튼·칩·세그먼트 선택 항목에 눌림 반응(작아지며 내려앉음)을 준다.
 - **Do** 문구는 해요체로, 오류는 무엇을 하면 되는지까지 말한다.
 - **Do** 글자색은 흰 바탕 4.5:1 이상(600~700단계), 다크는 300~400단계로 짝을 맞춘다.
 - **Do** 로딩·빈 데이터·오류·성공 상태를 구분해 보여 준다(SkeletonRows, LoadError, 토스트).

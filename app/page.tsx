@@ -1364,9 +1364,7 @@ export default function Home() {
                   disabled={workInputDisabled}
                   aria-invalid={breakError || undefined}
                   aria-describedby={breakError ? 'break-minutes-error' : undefined}
-                  className={`${FIELD_CLASS} mt-1.5 w-full lg:text-right tabular-nums ${
-                    breakError ? '!border-red-600 dark:!border-red-400' : ''
-                  }`}
+                  className={`${FIELD_CLASS} mt-1.5 w-full lg:text-right tabular-nums`}
                 />
                 {breakError && (
                   <span id="break-minutes-error" className={`block ${FIELD_ERROR_CLASS}`}>

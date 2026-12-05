@@ -20,7 +20,7 @@ export default function SkeletonRows({ rows = 3, label, className = '' }: Skelet
         {Array.from({ length: rows }, (_, i) => (
           <div
             key={i}
-            className="flex items-center justify-between border-b py-3 last:border-0 dark:border-zinc-700"
+            className="flex items-center justify-between border-b border-gray-100 py-3 last:border-0 dark:border-zinc-700"
           >
             <div
               className="h-3 rounded bg-gray-200 dark:bg-zinc-700"

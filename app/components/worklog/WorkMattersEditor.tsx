@@ -152,9 +152,7 @@ export default function WorkMattersEditor({
                 aria-label={`안건 ${idx + 1} 시간`}
                 aria-invalid={hoursError || sumError || undefined}
                 aria-describedby={describedBy || undefined}
-                className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums ${
-                  hoursError || sumError ? '!border-red-600 dark:!border-red-400' : ''
-                }`}
+                className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums`}
               />
               {entries.length > 1 && !disabled && (
                 <button

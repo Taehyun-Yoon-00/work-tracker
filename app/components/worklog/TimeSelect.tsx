@@ -30,9 +30,7 @@ export default function TimeSelect({
   describedBy,
 }: TimeSelectProps) {
   const [hour = '', minute = ''] = value ? value.split(':') : []
-  const selectClass = `${FIELD_CLASS} flex-1 min-w-0 px-2 tabular-nums ${
-    invalid ? '!border-red-600 dark:!border-red-400' : ''
-  }`
+  const selectClass = `${FIELD_CLASS} flex-1 min-w-0 px-2 tabular-nums`
   const errorProps = {
     'aria-invalid': invalid || undefined,
     'aria-describedby': invalid ? describedBy : undefined,
