@@ -661,6 +661,25 @@ export default function Home() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [isFormDirty])
 
+  // 모바일 저장 바는 입력 영역이 충분히 올라왔을 때만 화면 아래에 붙인다. 카드 윗부분만 보이는 첫 화면에서
+  // 붙여 두면 출퇴근 칸을 덮고, 빈 폼에 "저장"부터 보인다. 폼 시작점이 화면 위쪽 45% 안으로 들어오거나
+  // 그보다 위로 지나가면 붙인다. (PC는 저장 바가 원래 자리에 있어 영향 없음)
+  const formTopRef = useRef<HTMLDivElement>(null)
+  const [stickSaveBar, setStickSaveBar] = useState(false)
+  useEffect(() => {
+    const el = formTopRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const line = entry.rootBounds?.bottom ?? window.innerHeight * 0.45
+        setStickSaveBar(entry.boundingClientRect.top < line)
+      },
+      { rootMargin: '0px 0px -55% 0px', threshold: [0, 1] }
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [showSummary, workInputDisabled])
+
   // 칩 되돌리기·실패 뒤 지금 보고 있는 날짜·달을 다시 맞춘다. 작성 중인 입력이 있으면 칩 상태만,
   // 없으면 그날을 통째로(근무기록이 함께 지워졌을 수 있으므로) 다시 불러온다.
   useEffect(() => {
@@ -1360,6 +1379,7 @@ export default function Home() {
               if (!workInputDisabled && !loading) handleSave()
             }}
           >
+            <div ref={formTopRef} aria-hidden="true" className="h-0 mb-0!" />
             {/* 미리 채운 값이 저장된 기록처럼 보이면 저장하지 않고 넘어가기 쉽다. 출처와 저장 전임을 밝힌다. */}
             {prefilledFrom && !workInputDisabled && (
               <div className="flex items-center justify-between gap-3 rounded-lg bg-brand-50 dark:bg-brand-500/10 px-3 py-2.5 text-sm text-brand-800 dark:text-brand-200">
@@ -1508,7 +1528,7 @@ export default function Home() {
             {!workInputDisabled && (
               // 모바일에서는 저장이 화면 맨 아래로 밀리므로, 입력 카드가 보이는 동안 하단 탭 바로 위에 붙여 둔다.
               // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
-              <div className="sticky bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent">
+              <div className={`${stickSaveBar ? 'sticky' : 'relative'} bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent`}>
                 {saveError && (
                   <p role="alert" className="mb-2 text-sm break-keep text-red-600 dark:text-red-400">
                     {saveError}
