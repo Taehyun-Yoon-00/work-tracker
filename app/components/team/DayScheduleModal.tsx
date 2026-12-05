@@ -51,7 +51,7 @@ export default function DayScheduleModal({
       aria-label={`${dayjs(date).format('M월 D일')} 일정`}
     >
       <div
-        className="relative w-full max-w-md bg-white dark:bg-zinc-800 rounded-xl shadow-lg"
+        className="relative w-full max-w-md bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in"
         onClick={(e) => e.stopPropagation()}
       >
         <button onClick={onPrevDay} className={`${navButtonClass} left-1`} aria-label="전날">

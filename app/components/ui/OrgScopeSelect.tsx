@@ -96,7 +96,7 @@ export default function OrgScopeSelect({
       </button>
 
       {open && (
-        <div className="absolute z-20 mt-1 w-full min-w-[260px] bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg overflow-hidden">
+        <div className="absolute z-20 mt-1 w-full min-w-[260px] bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in overflow-hidden">
           <div className="relative border-b border-gray-100 dark:border-zinc-700">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400 pointer-events-none">
               <Search size={14} strokeWidth={1.75} />

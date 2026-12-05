@@ -17,12 +17,13 @@ export default function ThemeToggle() {
       title={isDark ? '다크 모드 끄기' : '다크 모드 켜기'}
       onClick={toggle}
       // 보이는 스위치는 작게 두고, 누르는 영역만 after로 위아래·좌우로 넓힌다 (약 60×44px)
-      className={`relative shrink-0 w-9 h-5 rounded-full border after:absolute after:-inset-x-3 after:-inset-y-3 after:content-[''] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-800 ${
-        isDark ? 'bg-blue-500 border-blue-400' : 'bg-gray-400 border-gray-300'
+      // 트랙 36×20, 손잡이 16px — Untitled UI 토글 sm 크기. 색은 100ms, 손잡이 이동은 150ms.
+      className={`relative shrink-0 w-9 h-5 p-0.5 rounded-full ring-[0.5px] ring-inset after:absolute after:-inset-x-3 after:-inset-y-3 after:content-[''] transition-colors duration-100 ease-linear focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
+        isDark ? 'bg-blue-600 ring-blue-700' : 'bg-gray-300 ring-gray-400/40 hover:bg-gray-400/70'
       }`}
     >
       <span
-        className={`absolute top-[1.3px] left-[1px] w-4 h-4 rounded-full bg-gray-50 shadow flex items-center justify-center transition-transform duration-200 ${
+        className={`flex size-4 items-center justify-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_-1px_rgba(0,0,0,0.1)] transition-transform duration-150 ease-in-out motion-reduce:transition-none ${
           isDark ? 'translate-x-4' : 'translate-x-0'
         }`}
       >

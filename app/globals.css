@@ -378,3 +378,180 @@ body {
     margin-left: -2px;
   }
 }
+
+/*
+ * 누를 수 있는 것은 손가락 커서, 잠긴 것은 금지 커서.
+ * Tailwind v4는 버튼의 cursor: pointer 기본값을 없앴으므로 여기서 한 번에 되돌린다.
+ */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled),
+  summary,
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  label:has(> input[type='checkbox']:not(:disabled)),
+  label:has(> input[type='radio']:not(:disabled)) {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #2563eb;
+  }
+}
+
+/* 메뉴·팝업이 열릴 때(살짝 내려오며 나타남)와 모달이 열릴 때(살짝 커지며 나타남). */
+@theme {
+  --animate-pop-in: pop-in 150ms ease-out;
+  --animate-dialog-in: dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+}
+
+/*
+ * 선택 상자(select) 목록. Chrome·Edge 135+의 customizable select(appearance: base-select)로
+ * 옵션 목록을 앱 모양에 맞춘다. 지원하지 않는 브라우저는 기존 기본 목록을 그대로 쓴다.
+ * 키보드 조작·스크린리더 동작은 브라우저 기본 select와 같다.
+ */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* 펼침 화살표: 열리면 위로 돈다 */
+  select::picker-icon {
+    content: '';
+    width: 16px;
+    height: 16px;
+    margin-inline-start: auto;
+    background-color: #6b7280;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate 150ms ease-out;
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  ::picker(select) {
+    min-width: anchor-size(width);
+    max-height: 16rem;
+    margin-block: 4px;
+    padding: 4px;
+    overflow-y: auto;
+    border: none;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #171717;
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.06),
+      0 12px 16px -4px rgba(0, 0, 0, 0.08),
+      0 4px 6px -2px rgba(0, 0, 0, 0.03);
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out,
+      display 150ms allow-discrete,
+      overlay 150ms allow-discrete;
+  }
+  select:not(:open)::picker(select) {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  @starting-style {
+    select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: background-color 100ms linear;
+  }
+  option:hover,
+  option:focus-visible {
+    background: #f3f4f6;
+    outline: none;
+  }
+  option:checked {
+    color: #1d4ed8;
+    font-weight: 600;
+  }
+  /* 선택된 항목 오른쪽에 체크 표시 */
+  option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    content: '';
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  option:disabled {
+    color: #9ca3af;
+  }
+
+  .dark select::picker-icon {
+    background-color: #a1a1aa;
+  }
+  .dark ::picker(select) {
+    background: #27272a;
+    color: #f4f4f5;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 12px 16px -4px rgba(0, 0, 0, 0.4);
+  }
+  .dark option:hover,
+  .dark option:focus-visible {
+    background: #3f3f46;
+  }
+  .dark option:checked {
+    color: #93c5fd;
+  }
+  .dark option:disabled {
+    color: #71717a;
+  }
+}
+
+/* 움직임 줄이기를 켠 사용자에게는 등장·회전 효과를 끈다 */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in,
+  .animate-dialog-in {
+    animation: none;
+  }
+  select::picker-icon,
+  ::picker(select) {
+    transition: none;
+  }
+}

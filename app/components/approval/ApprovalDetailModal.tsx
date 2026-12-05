@@ -75,7 +75,7 @@ export default function ApprovalDetailModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto outline-none"
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto outline-none"
       >
         <h3 id={titleId} className="font-semibold mb-3 dark:text-white">
           결재 처리
@@ -158,7 +158,7 @@ export default function ApprovalDetailModal({
                   </Button>
                 </div>
                 {showCcSuggestions && (
-                  <div className="absolute top-full left-0 right-0 bg-white dark:bg-zinc-700 border dark:border-zinc-600 rounded-lg shadow-lg z-10 mt-1">
+                  <div className="absolute top-full left-0 right-0 bg-white dark:bg-zinc-700 border dark:border-zinc-600 rounded-lg shadow-lg animate-pop-in z-10 mt-1">
                     {ccSuggestions.map((email) => (
                       <button
                         key={email}

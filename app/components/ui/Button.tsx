@@ -1,4 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
+import { Loader2 } from 'lucide-react'
 
 type ButtonVariant =
   | 'primary'
@@ -23,12 +24,12 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
 // 색은 Badge.tsx와 같은 5+ 톤 체계를 그대로 따른다 — 버튼과 뱃지가 같은 상태를
 // 가리킬 때 다른 색을 쓰지 않도록. success/warning/pending은 결재 승인·반려·취소
 // 같은 상태 전환 액션에서만 쓴다(취소=warning, 대기 상태로 되돌리는 액션=pending).
-// 채움 버튼은 위쪽 가는 하이라이트 + 아래 그림자로 손잡이처럼 떠 있게 하고, 누르면 안쪽 그림자로
-// 바뀌어 눌린 느낌을 준다. 정보 패널(Card)은 평평하게 두어 "누를 수 있는 것"과 구분한다
-// — DESIGN.md Elevation & Depth.
-const PRESSED = 'active:shadow-[inset_0_1px_2px_rgba(0,0,0,0.15)] disabled:shadow-none'
-const PRESSABLE = `shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12),0_2px_6px_-2px_rgba(0,0,0,0.2)] ${PRESSED}`
-const PRESSABLE_BLUE = `shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(37,99,235,0.25),0_2px_6px_-2px_rgba(37,99,235,0.35)] ${PRESSED}`
+// 채움 버튼은 손잡이처럼 보이게 한다: 위쪽 가는 하이라이트, 가장자리 안쪽 얇은 선, 아래쪽 안쪽 그림자
+// (Untitled UI의 skeuomorphic 그림자와 같은 구성). 누르면 위에서 눌린 안쪽 그림자로 바뀐다.
+// 정보 패널(Card)은 평평하게 두어 "누를 수 있는 것"과 구분한다 — DESIGN.md Elevation & Depth.
+const PRESSED = 'active:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15),inset_0_2px_3px_rgba(0,0,0,0.18)] disabled:shadow-none'
+const PRESSABLE = `shadow-[inset_0_1px_0_rgba(255,255,255,0.15),inset_0_0_0_1px_rgba(0,0,0,0.12),inset_0_-2px_0_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.08)] ${PRESSED}`
+const PRESSABLE_BLUE = `shadow-[inset_0_1px_0_rgba(255,255,255,0.15),inset_0_0_0_1px_rgba(0,0,0,0.12),inset_0_-2px_0_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.06),0_2px_6px_-2px_rgba(37,99,235,0.35)] ${PRESSED}`
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: `bg-blue-600 text-white hover:bg-blue-700 ${PRESSABLE_BLUE}`,
@@ -50,7 +51,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
   fullWidth?: boolean
-  /** true면 버튼을 잠그고 라벨을 "처리 중..."으로 바꾼다. children으로 커스텀 로딩 문구를 주면 그걸 우선한다. */
+  /** true면 버튼을 잠그고 도는 아이콘과 함께 라벨을 "처리 중..."으로 바꾼다. */
   loading?: boolean
 }
 
@@ -73,12 +74,20 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center rounded-xl font-semibold transition active:scale-[0.97] active:translate-y-px disabled:opacity-50 disabled:active:scale-100 disabled:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
+      aria-busy={loading || undefined}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition duration-100 ease-linear active:scale-[0.97] active:translate-y-px disabled:opacity-50 disabled:active:scale-100 disabled:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
         VARIANT_CLASS[variant]
       } ${SIZE_CLASS[size]} ${fullWidth ? 'w-full' : ''} ${className}`.trim()}
       {...rest}
     >
-      {loading ? '처리 중...' : children}
+      {loading ? (
+        <>
+          <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
+          처리 중...
+        </>
+      ) : (
+        children
+      )}
     </button>
   )
 })

@@ -213,9 +213,10 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 정보는 평평하고, 손이 닿는 것만 떠 있다. 패널은 그림자 없이 1px 테두리(Divider Gray)로 바탕과 구분한다. 입체감은 두 곳에만 쓴다. 누르는 요소(버튼·칩·세그먼트 선택 항목)와 화면 위에 뜬 창(모달·드롭다운·토스트)이다.
 
 ### Shadow Vocabulary
-- **Pressable** (`box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 2px rgba(0,0,0,0.12), 0 2px 6px -2px rgba(0,0,0,0.2)`): 채움 버튼. 위쪽 가는 하이라이트가 손잡이 느낌을 준다. 주 버튼은 같은 모양을 파랑 기운(rgba(37,99,235,…))으로 쓴다. 누르면 안쪽 그림자(`inset 0 1px 2px rgba(0,0,0,0.15)`)로 바뀐다.
+- **Pressable** (`box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), inset 0 0 0 1px rgba(0,0,0,0.12), inset 0 -2px 0 rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.08)`): 채움 버튼. 위쪽 하이라이트·안쪽 얇은 선·아래쪽 안쪽 그림자로 손잡이 질감을 낸다(Untitled UI의 skeuomorphic 구성). 주 버튼은 아래에 파랑 기운(`0 2px 6px -2px rgba(37,99,235,0.35)`)을 더한다. 누르면 위에서 눌린 안쪽 그림자(`inset 0 2px 3px rgba(0,0,0,0.18)`)로 바뀐다.
 - **Selected** (`box-shadow: 0 1px 2px rgba(0,0,0,0.08)`): 세그먼트 토글의 선택 항목.
 - **Menu** (`box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)`): 드롭다운, 떠 있는 카드(`Card surface="elevated"`).
+- **Picker** (`box-shadow: 0 0 0 1px rgba(0,0,0,0.06), 0 12px 16px -4px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.03)`): 선택 상자의 옵션 목록.
 - **Dialog** (`box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1)`): 모달, 확인창, 토스트. 뒤에 반투명 검정 막을 깐다.
 
 ### Named Rules
@@ -259,6 +260,14 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 - **Error / Disabled:** 오류는 `aria-invalid`로 표시하면 옅은 빨강 바탕 + Stamp Red 테두리가 된다. 오류 문구는 입력칸 바로 아래 12px Stamp Red 글자로, 입력값은 지우지 않는다. 비활성은 Desk Gray 바탕 + Pencil Gray 글자.
 - **Time:** 시간 입력은 15분 단위 select(TimeSelect)를 쓴다.
 
+### Select
+- **Trigger:** 입력칸과 같은 모양(`FIELD_CLASS`), 오른쪽에 회색 펼침 화살표. 열리면 화살표가 150ms에 걸쳐 위로 돈다.
+- **Option list:** 12px 모서리, 흰 바탕(다크 Night Paper), Picker 그림자, 4px 안쪽 여백, 최대 높이 256px에서 스크롤. 옵션은 최소 높이 36px, 8px 모서리, hover 시 Tab Gray 바탕(100ms). 선택된 옵션은 Folder Blue Deep 굵은 글자와 오른쪽 체크 표시.
+- **구현:** `globals.css`의 customizable select(`appearance: base-select`)로 모든 `<select>`에 한 번에 적용한다. 지원하지 않는 브라우저는 기본 목록을 쓴다. 따로 JS 드롭다운을 만들지 않는다.
+
+### Toggle
+- **Style:** 36×20px 알약 트랙(꺼짐 Field Edge 회색, 켜짐 Folder Blue), 16px 흰 손잡이에 작은 그림자. 색은 100ms, 손잡이 이동은 150ms ease-in-out.
+
 ### Segmented Control
 - **Style:** Tab Gray 트랙(8px 모서리, 2px 안쪽 여백) 안에서 선택된 항목만 흰 바탕 + Pressable 그림자 + Folder Blue Deep 굵은 글자. "둘 중 하나 고르기"는 모두 이 모양으로 쓴다.
 
@@ -274,6 +283,17 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 ### Work Calendar (근무기록 달력)
 이 앱의 대표 부품. 날짜 칸 안쪽에 둥근 도형으로 근무(옅은 파랑)·휴가(옅은 주황)·반차(반반)를 그리고, 오늘은 Today Yellow, 선택한 날은 Folder Blue 채움 + 흰 글자다. 토요일 파랑, 일요일·공휴일 빨강, 원격근무는 indigo 점. 색은 `globals.css`의 `--wt-*` 변수에만 둔다.
 
+### Motion
+
+움직임은 짧고 조용하게, 상태가 바뀌었다는 것만 알린다.
+
+- **Hover·색 변화:** 100ms linear (버튼, 입력칸, 옵션).
+- **Press:** 97%로 작아지며 1px 내려앉음.
+- **메뉴·팝업 등장:** `animate-pop-in`, 150ms ease-out, 4px 위에서 내려오며 나타남.
+- **모달 등장:** `animate-dialog-in`, 180ms, 96%에서 커지며 나타남.
+- **로딩:** 버튼 안에 도는 아이콘 + "처리 중...".
+- **움직임 줄이기:** `prefers-reduced-motion`이면 등장·회전·스피너를 끈다.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -283,6 +303,8 @@ PC(768px 이상)는 왼쪽에 256px 서랍 메뉴, 위에 44px 상단 바가 고
 - **Do** 문구는 해요체로, 오류는 무엇을 하면 되는지까지 말한다.
 - **Do** 글자색은 흰 바탕 4.5:1 이상(600~700단계), 다크는 300~400단계로 짝을 맞춘다.
 - **Do** 로딩·빈 데이터·오류·성공 상태를 구분해 보여 준다(SkeletonRows, LoadError, 토스트).
+- **Do** 누를 수 있는 것은 손가락 커서, 잠긴 것은 금지 커서(전역 규칙).
+- **Do** 새 메뉴·팝업에는 `animate-pop-in`, 새 모달 창에는 `animate-dialog-in`을 붙인다.
 
 ### Don't:
 - **Don't** 일반 정보 패널에 그림자를 넣지 않는다.

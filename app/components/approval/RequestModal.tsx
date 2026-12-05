@@ -108,7 +108,7 @@ export default function RequestModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg w-full max-w-md max-h-[90dvh] flex flex-col outline-none"
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in w-full max-w-md max-h-[90dvh] flex flex-col outline-none"
       >
         <div className="flex justify-between items-center p-4 sm:p-6 pb-3 border-b dark:border-zinc-700">
           <h3 id={titleId} className="font-semibold dark:text-white">
@@ -337,7 +337,7 @@ export default function RequestModal({
                     </button>
                   </div>
                   {showCcSuggestions && (
-                    <div className="absolute top-full left-0 right-0 bg-white dark:bg-zinc-700 border dark:border-zinc-600 rounded-lg shadow-lg z-10 mt-1">
+                    <div className="absolute top-full left-0 right-0 bg-white dark:bg-zinc-700 border dark:border-zinc-600 rounded-lg shadow-lg animate-pop-in z-10 mt-1">
                       {ccSuggestions.map((email) => (
                         <button
                           key={email}

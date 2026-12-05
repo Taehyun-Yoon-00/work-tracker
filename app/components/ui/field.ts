@@ -5,7 +5,7 @@
 // 회색 바탕(gray-100) 위 안내 문구는 전역 gray-500이 4.4:1이라 gray-600으로 올린다.
 export const FIELD_CLASS =
   'min-h-11 rounded-xl border border-transparent bg-gray-100 px-3.5 py-2 text-base sm:text-sm text-gray-900 ' +
-  'placeholder:text-gray-600 transition hover:bg-gray-200/70 ' +
+  'placeholder:text-gray-600 transition duration-100 ease-linear hover:bg-gray-200/70 ' +
   'focus:bg-white focus:border-blue-600 focus:outline-none focus:ring-[3px] focus:ring-blue-600/15 ' +
   'aria-invalid:bg-red-50 aria-invalid:border-red-500 aria-invalid:focus:ring-red-600/15 ' +
   'disabled:bg-gray-50 disabled:text-gray-500 disabled:hover:bg-gray-50 ' +

@@ -1410,7 +1410,7 @@ export default function OrgPage() {
                 {menuOpenId === `div-${division.id}` && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg py-1 w-36 z-10"
+                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-36 z-10"
                   >
                     {hasTopAccess && (
                       <button
@@ -1890,7 +1890,7 @@ export default function OrgPage() {
                 {menuOpenId === `dept-${department.id}` && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg py-1 w-36 z-10"
+                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-36 z-10"
                   >
                     {canManageThisDivision && (
                       <button
@@ -2419,7 +2419,7 @@ export default function OrgPage() {
                 {menuOpenId === `team-${team.id}` && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg py-1 w-36 z-10"
+                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-36 z-10"
                   >
                     <button
                       onClick={() => {
@@ -2629,7 +2629,7 @@ export default function OrgPage() {
                     {menuOpenId === 'org-tree' && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute right-0 top-7 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg py-1 w-28 z-10"
+                        className="absolute right-0 top-7 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-28 z-10"
                       >
                         <button
                           onClick={startReorderDivisions}
@@ -2932,7 +2932,7 @@ export default function OrgPage() {
             aria-modal="true"
             aria-labelledby={modalTitleId}
             tabIndex={-1}
-            className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-6 sm:p-7 w-full max-w-md outline-none"
+            className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in p-6 sm:p-7 w-full max-w-md outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id={modalTitleId} className="font-semibold text-base mb-5 dark:text-white">
@@ -3238,7 +3238,7 @@ function MemberActionMenu({
       {isOpen && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpenKey(null)} />
-          <div className="absolute right-0 top-full mt-1 z-20 min-w-[92px] bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg py-1 flex flex-col">
+          <div className="absolute right-0 top-full mt-1 z-20 min-w-[92px] bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 flex flex-col">
             {canMove && (
               <button
                 onClick={() => {
