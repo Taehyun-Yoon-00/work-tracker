@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { Download, FileSpreadsheet, Loader2, UploadCloud } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 import { supabase } from '../lib/supabase'
@@ -72,7 +73,7 @@ export default function ReportPage() {
     attendance: null,
   })
   const [uploadingTemplate, setUploadingTemplate] = useState<ExportKind | null>(null)
-  const [templateMessage, setTemplateMessage] = useState<{ kind: ExportKind; text: string } | null>(
+  const [templateMessage, setTemplateMessage] = useState<{ kind: ExportKind; text: string; ok: boolean } | null>(
     null
   )
 
@@ -118,9 +119,10 @@ export default function ReportPage() {
       setTemplateMessage({
         kind,
         text: data.error ? data.error : '업로드 실패: 알 수 없는 오류',
+        ok: false,
       })
     } else {
-      setTemplateMessage({ kind, text: `${EXPORT_CONFIG[kind].label} 양식이 업로드됐어요!` })
+      setTemplateMessage({ kind, text: `${EXPORT_CONFIG[kind].label} 양식이 업로드됐어요!`, ok: true })
       fetchTemplateInfo(kind)
     }
     setUploadingTemplate(null)
@@ -283,8 +285,19 @@ export default function ReportPage() {
 
           {/* 엑셀 출력 — 총괄 관리자가 올려둔 양식에 본인의 이 기간 기록을 채워 넣는다 */}
           <div className="grid grid-cols-2 gap-2 mt-3">
-            {EXPORT_KINDS.map((kind) => (
-              <Button key={kind} onClick={() => handleExport(kind)} disabled={exporting !== null}>
+            {/* 진한 버튼은 화면에 하나만: 서포트리스트가 주 버튼, 근무관리표는 보조 버튼 */}
+            {EXPORT_KINDS.map((kind, i) => (
+              <Button
+                key={kind}
+                variant={i === 0 ? 'primary' : 'secondary'}
+                onClick={() => handleExport(kind)}
+                disabled={exporting !== null}
+              >
+                {exporting === kind ? (
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+                ) : (
+                  <Download aria-hidden="true" className="size-4" />
+                )}
                 {exporting === kind ? '만드는 중...' : `${EXPORT_CONFIG[kind].label} 출력`}
               </Button>
             ))}
@@ -321,23 +334,21 @@ export default function ReportPage() {
                         아직 업로드된 양식이 없어요.
                       </p>
                     )}
-                    <input
-                      type="file"
-                      accept=".xlsx"
-                      aria-label={`${EXPORT_CONFIG[kind].label} 양식 파일 업로드`}
+                    <TemplateDropzone
+                      label={`${EXPORT_CONFIG[kind].label} 양식 파일 업로드`}
+                      uploading={uploadingTemplate === kind}
                       disabled={uploadingTemplate !== null}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (file) handleTemplateUpload(kind, file)
-                        e.target.value = ''
-                      }}
-                      className="text-sm text-gray-600 dark:text-zinc-300"
+                      onFile={(file) => handleTemplateUpload(kind, file)}
                     />
-                    {uploadingTemplate === kind && (
-                      <p className="text-xs text-gray-500 dark:text-zinc-400 mt-2">업로드 중...</p>
-                    )}
                     {templateMessage?.kind === kind && (
-                      <p className="text-xs text-brand-600 dark:text-brand-400 mt-2">{templateMessage.text}</p>
+                      <p
+                        role={templateMessage.ok ? 'status' : 'alert'}
+                        className={`text-xs mt-2 ${
+                          templateMessage.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+                        }`}
+                      >
+                        {templateMessage.text}
+                      </p>
                     )}
                   </div>
                 )
@@ -387,5 +398,83 @@ export default function ReportPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * 엑셀 양식 업로드 영역 (Untitled UI file upload). 눌러서 고르거나 파일을 끌어다 놓는다.
+ * 실제 input은 화면에서 숨기되 키보드로 갈 수 있게 남겨 두고, 포커스 표시는 바깥 영역에 그린다.
+ */
+function TemplateDropzone({
+  label,
+  uploading,
+  disabled,
+  onFile,
+}: {
+  label: string
+  uploading: boolean
+  disabled: boolean
+  onFile: (file: File) => void
+}) {
+  const [dragging, setDragging] = useState(false)
+
+  return (
+    <label
+      onDragOver={(e) => {
+        if (disabled) return
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDragging(false)
+        const file = e.dataTransfer.files?.[0]
+        if (!disabled && file) onFile(file)
+      }}
+      className={`flex flex-col items-center gap-3 rounded-xl px-6 py-4 text-center ring-1 ring-inset transition duration-100 ease-linear has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-500 ${
+        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+      } ${
+        dragging
+          ? 'bg-brand-25 ring-2 ring-brand-500 dark:bg-brand-500/10'
+          : 'bg-white ring-gray-200 hover:bg-gray-50 dark:bg-zinc-900 dark:ring-zinc-700 dark:hover:bg-zinc-800'
+      }`}
+    >
+      <span className="flex size-10 items-center justify-center rounded-lg bg-white shadow-xs-skeuomorphic ring-1 ring-inset ring-gray-200 dark:bg-zinc-800 dark:ring-zinc-700">
+        {uploading ? (
+          <Loader2 aria-hidden="true" className="size-5 animate-spin text-gray-600 motion-reduce:animate-none dark:text-zinc-300" />
+        ) : (
+          <UploadCloud aria-hidden="true" className="size-5 text-gray-600 dark:text-zinc-300" />
+        )}
+      </span>
+      <span className="flex flex-col gap-1">
+        <span className="text-sm text-gray-600 dark:text-zinc-400">
+          {uploading ? (
+            '업로드 중...'
+          ) : (
+            <>
+              <span className="font-semibold text-brand-700 dark:text-brand-300">눌러서 업로드</span>
+              하거나 파일을 끌어다 놓으세요
+            </>
+          )}
+        </span>
+        <span className="inline-flex items-center justify-center gap-1 text-xs text-gray-500 dark:text-zinc-400">
+          <FileSpreadsheet aria-hidden="true" className="size-3.5" />
+          엑셀 파일(.xlsx)만
+        </span>
+      </span>
+      <input
+        type="file"
+        accept=".xlsx"
+        aria-label={label}
+        disabled={disabled}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) onFile(file)
+          e.target.value = ''
+        }}
+        className="sr-only"
+      />
+    </label>
   )
 }

@@ -236,6 +236,14 @@ Untitled UI처럼 카드도 아주 옅은 그림자(shadow-xs)와 안쪽 1px 테
 - **Option list:** 8px 모서리, lg 그림자 + 1px 테두리, 4px 안쪽 여백, 최대 256px. 옵션은 6px 모서리, hover gray-50, 선택 항목은 Brand 700 굵은 글자 + 오른쪽 체크.
 - **구현:** `appearance: base-select`로 모든 `<select>`에 적용. 미지원 브라우저는 기본 목록.
 
+### Checkbox
+- **Style:** Untitled UI checkbox sm. 16px, 4px 모서리, gray-300 안쪽 테두리. 체크되면 Brand 600 채움 + 흰 체크(indeterminate면 가로줄). hover 때 테두리 gray-400, 포커스 2px Brand 500 외곽선, 비활성 50%.
+- **구현:** `globals.css` 전역 규칙으로 모든 `input[type=checkbox]`에 적용한다. 따로 클래스를 붙이지 않는다.
+
+### File Upload
+- **Style:** Untitled UI file upload. 12px 모서리, gray-200 안쪽 테두리의 흰 영역 안에 40px 아이콘 상자(xs-skeuomorphic), "눌러서 업로드"(Brand 700 굵게) + 안내 문구, 아래 허용 형식. hover gray-50, 끌어다 놓는 중에는 Brand 25 바탕 + 2px Brand 500 테두리.
+- **Behavior:** 실제 input은 `sr-only`로 숨기고 키보드 포커스는 바깥 영역에 외곽선으로 그린다. 업로드 중에는 아이콘이 도는 아이콘으로 바뀐다. 결과 문구는 성공 초록·실패 빨강.
+
 ### Badges
 - **Style:** Untitled UI pill-color. 알약, 12px·500, 2px 8px 여백, 옅은 바탕(50) + 진한 글자(700) + 같은 계열 안쪽 테두리(200).
 - **Tones:** neutral·info(brand)·pending·success·warning·danger. 원격근무(blue)만 예외 색.
