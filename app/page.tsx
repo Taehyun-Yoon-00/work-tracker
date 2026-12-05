@@ -28,7 +28,7 @@ import WorkMattersEditor, {
 import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
 import { VACATION_TYPE_LABEL } from './lib/labels'
-import type { VacationType } from './lib/types'
+import type { ApprovalStatus, VacationType } from './lib/types'
 import Button, { ICON_BUTTON_CLASS, MINI_BUTTON_CLASS, MINI_BUTTON_OFF, MINI_BUTTON_ON } from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_SKIN } from './components/ui/field'
 
@@ -65,7 +65,7 @@ import VacationStatusCard from './components/vacation/VacationStatusCard'
 import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
 import Badge from './components/ui/Badge'
-import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight, ChevronDown, Loader2, Info } from 'lucide-react'
+import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight, ChevronDown, Loader2, Info, CircleHelp } from 'lucide-react'
 import { PANEL_CLASS } from './components/ui/Card'
 
 /** 받침에 맞춰 "로/으로"를 붙인다 (ㄹ 받침은 "로"): 연차로, 특휴/대휴로 */
@@ -117,20 +117,23 @@ function leaveDestination(href: string | null) {
  * 저장 실패를 원인별로 알린다. 원인과 상관없이 "잠시 후 다시"라고 하면, 로그인이 만료된 경우 계속 눌러도 실패한다.
  * 입력은 그대로 남아 있다는 안내는 공통으로 붙인다.
  */
-function describeSaveError(error: unknown, lead: string) {
+function describeSaveError(error: unknown, lead: string, opts: { keepsInput?: boolean } = {}) {
+  // 근무 입력 저장은 폼이 남아 있음을 함께 알리고, 칩처럼 입력할 내용이 없는 곳은 그 문장을 뺀다
+  const keepsInput = opts.keepsInput ?? true
+  const keep = keepsInput ? ' 입력한 내용은 그대로 있어요.' : ''
+  const again = keepsInput ? '저장해 주세요.' : '눌러 주세요.'
   const e = (error ?? {}) as { message?: string; code?: string; status?: number }
   const msg = `${e.message ?? ''} ${e.code ?? ''}`
-  const keep = '입력한 내용은 그대로 있어요.'
   if (/JWT|PGRST30[0-9]|401|session|not authenticated/i.test(msg) || e.status === 401)
-    return `${lead} 로그인이 만료됐어요. 새 창에서 다시 로그인한 뒤 저장해 주세요. ${keep}`
+    return `${lead} 로그인이 만료됐어요. 새 창에서 다시 로그인한 뒤 ${again}${keep}`
   // 브라우저가 오프라인이라고 알려 주면 오류 문구와 상관없이 연결 문제로 안내한다
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false
   if (offline || /fetch|network|Failed to fetch|timeout/i.test(msg))
-    return `${lead} 인터넷 연결을 확인한 뒤 다시 저장해 주세요. ${keep}`
+    return `${lead} 인터넷 연결을 확인한 뒤 다시 ${again}${keep}`
   if (/permission|policy|42501|403/i.test(msg) || e.status === 403)
-    return `${lead} 이 기록을 저장할 권한이 없어요. 관리자에게 문의해 주세요. ${keep}`
+    return `${lead} 이 기록을 저장할 권한이 없어요. 관리자에게 문의해 주세요.${keep}`
   // 위 원인이 아니면 서버 쪽 일시 오류로 본다. 원인을 모른다고 뭉뚱그리지 않고 다시 시도하면 되는 상황임을 알린다.
-  return `${lead} 서버에서 일시적인 문제가 생겼어요. ${keep} 잠시 후 다시 저장해 주세요.`
+  return `${lead} 서버에서 일시적인 문제가 생겼어요.${keep} 잠시 후 다시 ${again}`
 }
 
 export default function Home() {
@@ -151,17 +154,14 @@ export default function Home() {
     text: string
     id: number
     action?: ToastAction
-    /** 모바일에서 화면 위쪽에 띄운다(아래쪽의 방금 바뀐 내용을 가리지 않게) */
-    top?: boolean
   } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const toastSeq = useRef(0)
-  const showToast = (type: 'success' | 'error', text: string, action?: ToastAction, opts?: { top?: boolean }) => {
+  const showToast = (type: 'success' | 'error', text: string, action?: ToastAction) => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
-    setToast({ type, text, id: ++toastSeq.current, action, top: opts?.top })
-    // 오류는 읽고 대처할 시간이 필요해서 더 오래 둔다
-    // 오류와 되돌리기가 있는 알림은 읽고 누를 시간이 필요해서 더 오래 둔다
-    toastTimer.current = setTimeout(() => setToast(null), type === 'error' || action ? 6000 : 2000)
+    setToast({ type, text, id: ++toastSeq.current, action })
+    // 되돌리기·다시 시도가 있는 알림은 읽고 누를 시간이 필요해서 10초, 오류는 6초, 단순 완료는 2초 둔다
+    toastTimer.current = setTimeout(() => setToast(null), action ? 10000 : type === 'error' ? 6000 : 2000)
   }
   const pauseToast = () => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
@@ -194,6 +194,8 @@ export default function Home() {
   const [viewedWeek, setViewedWeek] = useState<Date>(new Date())
   // 주간 목록에서 기록 없는 날이 많으면 한 줄로 묶는다. 펼치면 하나씩 보인다.
   const [showEmptyRows, setShowEmptyRows] = useState(false)
+  // 근태 표시 규칙 도움말(칩 표시와 결재·휴가 일수의 관계)을 펼쳤는지
+  const [chipHelpOpen, setChipHelpOpen] = useState(false)
   const [monthPickerOpen, setMonthPickerOpen] = useState(false)
   // 이 날짜에 저장된 근무기록이 있는가 (수정 취소, 연차 확인창에 쓴다)
   const [hasSavedLog, setHasSavedLog] = useState(false)
@@ -210,7 +212,9 @@ export default function Home() {
   // 기록 없는 날 폼을 직전 기록으로 채웠다면 그 기록의 날짜. 저장 전 초안임을 알리는 데 쓴다.
   const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null)
   // 마지막으로 불러오거나 저장한 폼 값. 지금 값과 다르면 저장하지 않은 변경이 있는 것이다.
-  const [cleanFormKey, setCleanFormKey] = useState('')
+  // 그날 기록을 처음 불러오기 전에는 null. 비교할 기준이 없으니 "저장 안 한 변경"으로 보지 않는다
+  // (빈 문자열로 시작하면 첫 로딩 동안 빈 폼이 변경으로 판정돼 배지·이동 확인창이 잘못 떴다).
+  const [cleanFormKey, setCleanFormKey] = useState<string | null>(null)
   // 칩 되돌리기·실패처럼 휴가·원격 상태가 서버와 어긋났을 수 있을 때, 지금 보고 있는 날짜·달을
   // 다시 맞추게 하는 신호. 그사이 다른 날짜로 옮겼을 수 있어 핸들러가 아니라 effect에서 처리한다.
   const [chipSyncTick, setChipSyncTick] = useState(0)
@@ -297,11 +301,16 @@ export default function Home() {
     setViewedWeek(selectedDate)
   }, [selectedDate])
 
+  // 주간 목록·달력 칠하기 조회가 실패하면 빈 값을 "기록 없음"으로 보여 주지 않고 실패를 알린다
+  const [weeklyError, setWeeklyError] = useState(false)
+  const [monthlyError, setMonthlyError] = useState({ logs: false, vacations: false, remote: false })
+  const calendarError = monthlyError.logs || monthlyError.vacations || monthlyError.remote
+
   const fetchWeeklyLogs = async () => {
     const startOfWeek = dayjs(viewedWeek).startOf('isoWeek').format('YYYY-MM-DD')
     const endOfWeek = dayjs(viewedWeek).endOf('isoWeek').format('YYYY-MM-DD')
 
-    const [{ data }, { data: vacs }] = await Promise.all([
+    const [{ data, error }, { data: vacs, error: vacsError }] = await Promise.all([
       supabase
         .from('work_logs')
         .select('*')
@@ -317,6 +326,7 @@ export default function Home() {
         .lte('date', endOfWeek),
     ])
 
+    setWeeklyError(!!(error || vacsError))
     if (data) setWeeklyLogs(data)
     if (vacs) setWeeklyVacations(vacs)
   }
@@ -324,38 +334,41 @@ export default function Home() {
     const startOfMonth = dayjs(viewedMonth).startOf('month').format('YYYY-MM-DD')
     const endOfMonth = dayjs(viewedMonth).endOf('month').format('YYYY-MM-DD')
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('work_logs')
       .select('date')
       .eq('user_id', user.id)
       .gte('date', startOfMonth)
       .lte('date', endOfMonth)
 
+    setMonthlyError((prev) => ({ ...prev, logs: !!error }))
     if (data) setMonthlyLogs(data)
   }
 
   const fetchMonthlyVacations = async () => {
     const startOfMonth = dayjs(viewedMonth).startOf('month').format('YYYY-MM-DD')
     const endOfMonth = dayjs(viewedMonth).endOf('month').format('YYYY-MM-DD')
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('vacations')
       .select('date, type')
       .eq('user_id', user.id)
       .gte('date', startOfMonth)
       .lte('date', endOfMonth)
+    setMonthlyError((prev) => ({ ...prev, vacations: !!error }))
     if (data) setMonthlyVacations(data)
   }
 
   const fetchMonthlyRemoteWorks = async () => {
     const startOfMonth = dayjs(viewedMonth).startOf('month').format('YYYY-MM-DD')
     const endOfMonth = dayjs(viewedMonth).endOf('month').format('YYYY-MM-DD')
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('remote_works')
       .select('date')
       .eq('user_id', user.id)
       .gte('date', startOfMonth)
       .lte('date', endOfMonth)
 
+    setMonthlyError((prev) => ({ ...prev, remote: !!error }))
     if (data) setMonthlyRemoteWorks(data)
   }
 
@@ -558,7 +571,9 @@ export default function Home() {
 
   // 쓰기에 실패하면 화면을 성공처럼 바꾸지 않고, 서버 상태로 다시 맞춘 뒤 알린다.
   // retry가 있으면 알림에 "다시 시도"를 붙인다.
-  const resyncAfterError = (message: string, retry?: () => void) => {
+  // 칩 실패도 근무 저장처럼 원인(로그인 만료·연결·권한·서버)을 나눠 알린다. 원인에 따라 "다시 시도"가 소용없을 수 있다.
+  const resyncAfterError = (lead: string, error: unknown, retry?: () => void) => {
+    const message = describeSaveError(error, lead, { keepsInput: false })
     showToast('error', message, retry ? { label: '다시 시도', onClick: retry } : undefined)
     setChipSyncTick((t) => t + 1)
   }
@@ -626,7 +641,7 @@ export default function Home() {
     setBusyChip(null)
     if (error) {
       console.error('원격근무 저장 실패', error)
-      resyncAfterError('원격근무를 저장하지 못했어요.', retryOnSameDate(dateStr, handleRemote))
+      resyncAfterError('원격근무를 저장하지 못했어요.', error, retryOnSameDate(dateStr, handleRemote))
       return
     }
     const prevRemote = isRemote
@@ -722,6 +737,7 @@ export default function Home() {
       console.error('휴가 저장 실패', error)
       resyncAfterError(
         `${label}를 저장하지 못했어요.`,
+        error,
         retryOnSameDate(dateStr, () => handleVacation(type))
       )
     } finally {
@@ -734,6 +750,7 @@ export default function Home() {
   // 저장된 기록은 폼 대신 읽기 전용 요약으로 보여준다 (수정을 누르면 폼으로)
   const showSummary = isLocked && hasSavedLog && !dayLoadError && !isAnnualVacation
   const isFormDirty =
+    cleanFormKey !== null &&
     !workInputDisabled &&
     workFormKey({ startTime, endTime, breakMinutes, memo, isNextDay, matters }) !== cleanFormKey
 
@@ -799,10 +816,11 @@ export default function Home() {
     const io = new IntersectionObserver(
       ([entry]) => {
         const bottom = entry.rootBounds?.bottom ?? window.innerHeight
-        setSumLineHidden(!entry.isIntersecting && entry.boundingClientRect.top > bottom)
+        // 반쯤 걸쳐 잘린 경우도 가려진 것으로 본다(예전엔 완전히 가려져야만 요약이 나와 잘린 줄만 남았다)
+        setSumLineHidden(entry.intersectionRatio < 1 && entry.boundingClientRect.bottom > bottom)
       },
       // 하단 탭바(88px) + 저장 바(약 72px) 위까지를 "보이는 영역"으로 본다
-      { rootMargin: '0px 0px -160px 0px' }
+      { rootMargin: '0px 0px -160px 0px', threshold: [0, 1] }
     )
     io.observe(el)
     return () => io.disconnect()
@@ -1011,7 +1029,8 @@ export default function Home() {
       // 주간 목록에 아직 기록이 빠진 날이 있으면, 저장 알림에서 바로 그날로 넘어갈 수 있게 한다
       const savedDate = dayjs(selectedDate).format('YYYY-MM-DD')
       // 저장한 날 뒤쪽의 빈 날을 먼저, 없으면 앞쪽의 빈 날을 고른다
-      const emptyRows = weekRows.filter((row) => !row.log && row.date !== savedDate)
+      // 주간 조회가 실패한 상태면 빈 날 판정을 믿을 수 없으니 제안하지 않는다
+      const emptyRows = weeklyError ? [] : weekRows.filter((row) => !row.log && row.date !== savedDate)
       const nextEmpty = emptyRows.find((row) => row.date > savedDate) ?? emptyRows[0]
       showToast(
         'success',
@@ -1024,9 +1043,7 @@ export default function Home() {
                 goToDateRef.current(dayjs(nextEmpty.date).toDate(), { reveal: true })
               },
             }
-          : undefined,
-        // 저장 직후에는 아래쪽 주간 합계가 바뀌므로, 모바일에서는 알림을 위쪽에 띄워 그 숫자를 가리지 않는다
-        { top: true }
+          : undefined
       )
       setHasSavedLog(true)
       setPrefilledFrom(null)
@@ -1210,6 +1227,32 @@ export default function Home() {
 
   const isHoliday = (date: Date) => isHolidayShared(date, substituteHolidays)
   const holidaySelected = isHoliday(selectedDate)
+  // 휴일이면 그날의 휴일근무 결재 요청을 찾아, 요청했는지를 사용자 기억 대신 화면이 알려 준다.
+  // undefined: 아직 모름(불러오는 중·실패), null: 요청 없음. 조회만 하고 쓰지 않는다.
+  const [holidayRequest, setHolidayRequest] = useState<{ date: string; status: ApprovalStatus | null } | null>(null)
+  const selectedDateKey = dayjs(selectedDate).format('YYYY-MM-DD')
+  useEffect(() => {
+    if (!user || !holidaySelected) return
+    let cancelled = false
+    supabase
+      .from('approval_requests')
+      .select('status')
+      .eq('requester_id', user.id)
+      .eq('type', 'holiday')
+      .contains('dates', [selectedDateKey])
+      .neq('status', 'cancelled')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .then(({ data, error }) => {
+        if (cancelled || error) return
+        setHolidayRequest({ date: selectedDateKey, status: (data?.[0]?.status as ApprovalStatus) ?? null })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user, holidaySelected, selectedDateKey])
+  const holidayRequestStatus: ApprovalStatus | null | undefined =
+    holidayRequest?.date === selectedDateKey ? holidayRequest.status : undefined
   // 달력 상단(‹ YYYY년 M월 ›)과 년/월 선택은 팀 달력(TeamMonthCalendar)과 같은 구성으로 직접 그린다.
   // 월을 옮기면 기존처럼 선택 날짜가 그 달 1일로 바뀌고, 달력은 선택 날짜의 달을 보여준다.
   // 월 화살표·연월 선택은 보는 달만 바꾼다. 날짜를 눌러야 입력 카드가 그 날로 바뀐다.
@@ -1282,7 +1325,8 @@ export default function Home() {
 
   const totalWeeklyHours = sumWorkHours(weeklyLogs)
 
-  // 주간 목록: 기록이 있는 날 + 기록이 빠진 지난 평일(공휴일·연차·특휴 제외)
+  // 주간 목록: 기록이 있는 날 + 기록이 빠진 지난 평일(공휴일·연차·특휴 제외).
+  // 오늘은 아직 끝나지 않은 날이라 빠진 날로 세지 않는다(빈 날 수와 "다음 빈 날" 제안이 부풀지 않게).
   const today = dayjs().format('YYYY-MM-DD')
   const weekRows = Array.from({ length: 7 }, (_, i) =>
     dayjs(viewedWeek).startOf('isoWeek').add(i, 'day')
@@ -1294,7 +1338,7 @@ export default function Home() {
       const vac = weeklyVacations.find((v) => v.date === date)?.type
       const missing =
         d.isoWeekday() <= 5 &&
-        date <= today &&
+        date < today &&
         !isHoliday(d.toDate()) &&
         vac !== 'annual' &&
         vac !== 'special'
@@ -1425,20 +1469,38 @@ export default function Home() {
               </div>
               <p className="sr-only">방향키로 날짜를 옮길 수 있어요.</p>
               {/* 칸 색이 무슨 뜻인지 바로 알 수 있게 범례를 둔다. 색 값은 달력과 같은 CSS 변수(--wt-*)를 쓴다. */}
+              {calendarError && (
+                <div role="alert" className="mt-3 flex items-center justify-between gap-2 text-sm text-red-700 dark:text-red-300">
+                  <span className="break-keep">달력 표시를 불러오지 못했어요. 칠해지지 않은 날도 기록이 있을 수 있어요.</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      fetchMonthlyLogs()
+                      fetchMonthlyVacations()
+                      fetchMonthlyRemoteWorks()
+                    }}
+                    className="shrink-0"
+                  >
+                    다시 시도
+                  </Button>
+                </div>
+              )}
               <ul className="wt-legend mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-zinc-400">
                 <li className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-work)', boxShadow: 'inset 0 0 0 1px var(--wt-work-edge)' }} aria-hidden="true" />
+                  <span className="size-3.5 rounded" style={{ background: 'var(--wt-work)', boxShadow: 'inset 0 0 0 1px var(--wt-work-edge)' }} aria-hidden="true" />
                   근무
                 </li>
                 <li className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-vac)', boxShadow: 'inset 0 0 0 1px var(--wt-vac-edge)' }} aria-hidden="true" />
+                  <span className="size-3.5 rounded" style={{ background: 'var(--wt-vac)', boxShadow: 'inset 0 0 0 1px var(--wt-vac-edge)' }} aria-hidden="true" />
                   휴가
                 </li>
                 <li className="flex items-center gap-1">
+                  {/* 반차 견본은 휴가와 헷갈리지 않게, 달력의 기본 반차 칸처럼 절반만 칠한다(나머지 절반은 비움) */}
                   <span
-                    className="w-3 h-3 rounded"
+                    className="size-3.5 rounded"
                     style={{
-                      background: 'linear-gradient(to bottom right, var(--wt-vac) 49.5%, var(--wt-work) 50.5%)',
+                      background: 'linear-gradient(to bottom right, var(--wt-vac) 49.5%, transparent 50.5%)',
                       boxShadow: 'inset 0 0 0 1px var(--wt-vac-edge)',
                     }}
                     aria-hidden="true"
@@ -1451,7 +1513,7 @@ export default function Home() {
                 </li>
                 <li className="flex items-center gap-1">
                   <span
-                    className="w-3 h-3 rounded"
+                    className="size-3.5 rounded"
                     style={{ background: 'var(--wt-today-bg)', boxShadow: 'inset 0 0 0 2px var(--wt-today-edge)' }}
                     aria-hidden="true"
                   />
@@ -1473,8 +1535,24 @@ export default function Home() {
         >
           {/* 칩은 결재 없이 달력에 바로 표시하는 "근태 표시"다. 휴가 신청(결재)과 헷갈리지 않게 이름과 길을 함께 둔다. */}
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">근태 표시</h2>
-            {/* 결재 화면에서 날짜·휴가 종류를 다시 고르지 않게 미리 채워서 연다 */}
+            <div className="flex items-center gap-0.5">
+              <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">근태 표시</h2>
+              {/* 흩어진 한 줄 안내 대신, 칩 표시가 결재·휴가 일수·근무기록에 어떻게 이어지는지 한곳에서 본다 */}
+              <button
+                type="button"
+                onClick={() => setChipHelpOpen((v) => !v)}
+                aria-expanded={chipHelpOpen}
+                aria-controls="chip-help"
+                aria-label="근태 표시 도움말"
+                // 보이는 크기는 제목 줄(28px)에 맞추고, 누르는 영역은 before:로 44px까지 넓힌다
+                className="relative inline-flex size-7 items-center justify-center rounded-md text-gray-500 transition duration-100 ease-linear hover:bg-gray-50 hover:text-gray-700 before:absolute before:-inset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-200"
+              >
+                <CircleHelp size={15} aria-hidden="true" />
+              </button>
+            </div>
+            {/* 결재 화면에서 날짜·휴가 종류를 다시 고르지 않게 미리 채워서 연다.
+                휴일에는 휴가를 표시하지 않으므로 휴가 결재 링크도 숨긴다(휴일근무 결재는 입력 카드의 안내에서 연다). */}
+            {!holidaySelected && (
             <Link
               href={`/approval?new=vacation&date=${dayjs(selectedDate).format('YYYY-MM-DD')}${
                 vacation && vacation in VACATION_TYPE_LABEL ? `&vacationType=${vacation}` : ''
@@ -1485,7 +1563,20 @@ export default function Home() {
             >
               휴가 결재 요청
             </Link>
+            )}
           </div>
+          {chipHelpOpen && (
+            <ul
+              id="chip-help"
+              className="mb-3 space-y-1 rounded-lg bg-gray-50 px-3 py-2.5 text-xs break-keep text-gray-700 list-disc pl-6 dark:bg-zinc-900 dark:text-zinc-300"
+            >
+              <li>칩은 결재 없이 이 날짜의 달력에 바로 표시돼요. 한 번 더 누르면 취소돼요.</li>
+              <li>연차는 1일, 반차는 0.5일로 올해 휴가 현황의 사용 일수에 바로 반영돼요. 특휴/대휴는 세지 않아요.</li>
+              <li>연차·특휴를 표시하면 그날 근무기록과 원격근무 표시는 지워져요.</li>
+              <li>결재가 필요한 휴가와 휴일근무는 결재 화면에서 따로 요청해요.</li>
+              <li>휴일에는 휴가를 표시할 수 없고, 원격근무만 표시할 수 있어요.</li>
+            </ul>
+          )}
           {/* PC(lg)의 왼쪽 열은 22rem이라 칩 5개를 한 줄에 두면 글자·체크가 잘린다. 모바일처럼 4개 + 다음 줄에 원격근무 (같은 크기) */}
           <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-4 gap-2">
             {(['annual', 'morning', 'afternoon', 'special'] as const).map((type) => (
@@ -1590,7 +1681,7 @@ export default function Home() {
           }`}
         >
           <div className="flex justify-between items-center gap-3 mb-4">
-            <h2 className="text-lg font-semibold dark:text-white">
+            <h2 className="min-w-0 text-lg font-semibold break-keep dark:text-white">
               {/* 좁은 화면에서 날짜 중간("4일 / (금)")이 끊기지 않게 날짜는 한 덩어리로 둔다 */}
               <span className="whitespace-nowrap">
                 {dayjs(selectedDate).format(
@@ -1633,37 +1724,54 @@ export default function Home() {
               </div>
             )}
           </div>
-          {/* 휴일근무는 평일 근무와 달리 결재가 필요하다. 평일과 같은 폼이라 모르고 저장하기 쉬워 미리 알린다. */}
-          {isHoliday(selectedDate) && !isAnnualVacation && !dayLoadError && (
-            <div
-              role="note"
-              // 저장 전에는 주의(주황), 저장한 뒤에는 할 일을 확인시키는 중립 톤 — 같은 경고가 계속 남지 않게
-              className={`mb-4 flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm ring-1 ring-inset ${
-                hasSavedLog
-                  ? 'bg-gray-50 text-gray-700 ring-gray-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
-                  : 'bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-500/10 dark:text-orange-200 dark:ring-orange-500/30'
-              }`}
-            >
-              <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <p className="break-keep">
-                {hasSavedLog
-                  ? '휴일근무로 저장했어요. 휴일근무 결재를 요청했는지 확인해 주세요.'
-                  : '휴일이에요. 휴일근무는 결재가 필요해요.'}{' '}
-                {/* 저장 전에는 이 날짜로 휴일근무 결재 요청 창을 바로 연다. 저장 뒤에는 요청했는지 확인하러 목록으로 간다 */}
-                <Link
-                  href={
-                    hasSavedLog
-                      ? '/approval'
-                      : `/approval?new=holiday&date=${dayjs(selectedDate).format('YYYY-MM-DD')}`
-                  }
-                  onClick={guardLeave}
-                  className="font-semibold underline underline-offset-2"
-                >
-                  {hasSavedLog ? '결재 화면으로' : '휴일근무 결재 요청하기'}
-                </Link>
-              </p>
-            </div>
-          )}
+          {/* 휴일근무는 평일 근무와 달리 결재가 필요하다. 평일과 같은 폼이라 모르고 저장하기 쉬워 미리 알린다.
+              그날의 휴일근무 결재 요청을 조회해서, 요청이 없거나 반려됐으면 주의(주황)를 유지하고 요청하기 링크를 준다.
+              대기·승인이면 상태만 중립 톤으로 알린다. 조회 전·실패면 예전처럼 확인을 권한다. */}
+          {holidaySelected && !isAnnualVacation && !dayLoadError && (() => {
+            const requestHref = `/approval?new=holiday&date=${selectedDateKey}`
+            const settled = holidayRequestStatus === 'pending' || holidayRequestStatus === 'approved'
+            const notice =
+              holidayRequestStatus === 'approved'
+                ? { text: '휴일근무 결재가 승인됐어요.', href: '/approval', link: '결재 보기' }
+                : holidayRequestStatus === 'pending'
+                  ? { text: '휴일근무 결재를 요청했어요. 승인을 기다리는 중이에요.', href: '/approval', link: '결재 보기' }
+                  : holidayRequestStatus === 'rejected'
+                    ? { text: '휴일근무 결재가 반려됐어요. 다시 요청해 주세요.', href: requestHref, link: '휴일근무 결재 요청하기' }
+                    : holidayRequestStatus === null
+                      ? {
+                          text: hasSavedLog
+                            ? '휴일근무로 저장했어요. 아직 휴일근무 결재 요청이 없어요.'
+                            : '휴일이에요. 휴일근무는 결재가 필요해요.',
+                          href: requestHref,
+                          link: '휴일근무 결재 요청하기',
+                        }
+                      : hasSavedLog
+                        ? { text: '휴일근무로 저장했어요. 휴일근무 결재를 요청했는지 확인해 주세요.', href: '/approval', link: '결재 화면으로' }
+                        : { text: '휴일이에요. 휴일근무는 결재가 필요해요.', href: requestHref, link: '휴일근무 결재 요청하기' }
+            return (
+              <div
+                role="note"
+                // 테두리 없이 바탕색만 둔다(카드 안의 또 다른 카드처럼 보이지 않게)
+                className={`mb-4 flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm ${
+                  settled
+                    ? 'bg-gray-50 text-gray-700 dark:bg-zinc-900 dark:text-zinc-300'
+                    : 'bg-orange-50 text-orange-800 dark:bg-orange-500/10 dark:text-orange-200'
+                }`}
+              >
+                {holidayRequestStatus === 'approved' ? (
+                  <Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-green-700 dark:text-green-400" />
+                ) : (
+                  <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                )}
+                <p className="break-keep">
+                  {notice.text}{' '}
+                  <Link href={notice.href} onClick={guardLeave} className="font-semibold underline underline-offset-2">
+                    {notice.link}
+                  </Link>
+                </p>
+              </div>
+            )
+          })()}
           {dayLoadError && (
             <div
               role="alert"
@@ -1879,10 +1987,11 @@ export default function Home() {
               // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
               <div className={`${stickSaveBar ? 'sticky' : 'relative'} bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent`}>
                 {/* 모바일에서 저장 바가 붙어 있으면 바로 위 공수 합계 줄이 바에 가려진다. 바 안에 요약을 한 줄 둔다. */}
-                {stickSaveBar && sumLineHidden && !breakInvalid && currentTotal > 0 && (
+                {/* 출퇴근을 넣기 전에는 총 근무가 없으니, 잘린 합계 줄 대신 짧게 무엇이 필요한지만 보인다 */}
+                {stickSaveBar && sumLineHidden && (
                   <p className="lg:hidden mb-1.5 text-xs tabular-nums text-gray-600 dark:text-zinc-400" aria-hidden="true">
-                    공수 합계 {formatHours(matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0))} / 총 근무{' '}
-                    {formatHours(currentTotal)}
+                    공수 합계 {formatHours(matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0))}
+                    {!breakInvalid && currentTotal > 0 ? ` / 총 근무 ${formatHours(currentTotal)}` : ' · 출퇴근을 넣으면 비교해요'}
                   </p>
                 )}
                 {saveError && (
@@ -1997,7 +2106,15 @@ export default function Home() {
               </p>
             </div>
           </div>
-          {weekRows.length === 0 ? (
+          {weeklyError ? (
+            // 조회 실패를 "기록 없음"으로 보이면 이미 입력한 날을 다시 입력하게 된다. 실패를 그대로 알린다.
+            <div role="alert" className="flex items-center justify-between gap-2 text-sm text-red-700 dark:text-red-300">
+              <span className="break-keep">이 주 기록을 불러오지 못했어요.</span>
+              <Button size="sm" variant="secondary" onClick={() => fetchWeeklyLogs()} className="shrink-0">
+                다시 시도
+              </Button>
+            </div>
+          ) : weekRows.length === 0 ? (
             <p className="text-sm text-gray-600 dark:text-zinc-400">이 주 기록이 없어요.</p>
           ) : (
             // 모든 줄을 눌러 그 날로 간다(예전에는 기록 없는 줄만 눌렸다). 지금 보고 있는 날짜 줄은 표시한다.
@@ -2083,16 +2200,22 @@ export default function Home() {
         </div>
         </div>
 
+        {/* 화면 낭독기 알림용 영역은 늘 그려 두고 글자만 바꾼다. 알림과 함께 새로 생긴 영역은
+            일부 화면 낭독기(NVDA + Chrome 등)가 읽지 않는다. 실패는 바로(assertive), 성공은 하던 일을 끊지 않게(polite). */}
+        <div className="sr-only" role="status" aria-live="polite">
+          {toast?.type === 'success' ? toast.text : ''}
+        </div>
+        <div className="sr-only" role="alert" aria-live="assertive">
+          {toast?.type === 'error' ? toast.text : ''}
+        </div>
         {toast && (
           <div
             key={toast.id}
-            // 실패는 바로 읽어 주고(alert), 성공은 하던 일을 끊지 않게 알린다(status)
-            role={toast.type === 'error' ? 'alert' : 'status'}
-            aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
-            // 모바일: 저장 실패 문구가 있거나 저장 직후(주간 합계가 바뀜)면 화면 위쪽에, 저장 바가 붙어 있으면 그 위,
+            data-toast={toast.type}
+            // 모바일: 저장 실패 문구가 있으면 그 문구를 덮지 않게 화면 위쪽에, 저장 바가 붙어 있으면 그 위,
             // 아니면 하단 탭 바로 위에 띄운다
             className={`fixed ${
-              saveError || toast.top ? 'top-14 md:top-auto' : stickSaveBar ? 'bottom-[9.5rem]' : 'bottom-24'
+              saveError ? 'top-14 md:top-auto' : stickSaveBar ? 'bottom-[9.5rem]' : 'bottom-24'
             } md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] ${
               toast.action ? 'pointer-events-auto' : 'pointer-events-none'
             } w-max flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2`}
@@ -2101,6 +2224,9 @@ export default function Home() {
             onMouseLeave={() => toast.action && resumeToast()}
             onFocus={() => toast.action && pauseToast()}
             onBlur={() => toast.action && resumeToast()}
+            // 터치 화면은 마우스 올리기가 없으므로, 알림을 누르고 있는 동안 멈추고 손을 떼면 다시 센다
+            onTouchStart={() => toast.action && pauseToast()}
+            onTouchEnd={() => toast.action && resumeToast()}
           >
             <span
               className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white ${

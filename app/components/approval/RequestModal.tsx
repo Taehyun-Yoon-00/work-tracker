@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import dayjs from 'dayjs'
 import DatePicker from 'react-multi-date-picker'
-import { X, Palmtree, Laptop, Building2 } from 'lucide-react'
+import { X, Check, Palmtree, Laptop, Building2 } from 'lucide-react'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import { useDialogA11y } from '../ui/useDialogA11y'
@@ -280,13 +280,15 @@ export default function RequestModal({
                             key={value}
                             onClick={() => onVacationTypeChange(index, value)}
                             aria-pressed={group.vacationType === value}
-                            className={`flex-1 min-h-8 rounded-lg text-xs font-medium ring-1 ring-inset transition duration-100 ease-linear ${
+                            // 근무기록의 근태 표시 칩과 같은 켜짐 모양(옅은 주황 바탕 + 주황 테두리 + 체크). 진한 채움은 쓰지 않는다.
+                            className={`flex-1 min-h-8 inline-flex items-center justify-center gap-1 rounded-lg text-xs font-medium ring-1 ring-inset transition duration-100 ease-linear ${
                               group.vacationType === value
-                                ? 'bg-orange-700 text-white ring-orange-700'
+                                ? 'bg-orange-50 text-orange-800 ring-orange-300 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/50'
                                 : 'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
                             }`}
                           >
                             {label}
+                            {group.vacationType === value && <Check size={12} strokeWidth={2.5} aria-hidden="true" />}
                           </button>
                         ))}
                       </div>

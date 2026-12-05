@@ -120,13 +120,43 @@ export default function WorkMattersEditor({
   }
 
   const removeEntry = (key: string) => {
+    setSplitKeys((prev) => {
+      const next = new Set(prev)
+      next.delete(key)
+      return next
+    })
     onChange(entries.filter((e) => e.key !== key))
   }
 
+  // 합계가 이미 맞는 상태에서 안건을 추가하면(시간을 나누려는 경우), 새 안건에 넣은 시간만큼 첫 안건에서 덜어 낸다.
+  // 사용자가 8시간을 직접 나눠 계산하지 않게 한다. 덜어 내는 대상이 된 안건 key를 기억한다.
+  const [splitKeys, setSplitKeys] = useState<Set<string>>(() => new Set())
   const addEntry = () => {
     const usedHours = entries.reduce((acc, e) => acc + (parseFloat(e.hours) || 0), 0)
     const remaining = Math.max(0, Math.round((totalHours - usedHours) * 100) / 100)
-    onChange([...entries, emptyMatterEntry('수주', remaining > 0 ? String(remaining) : '')])
+    const entry = emptyMatterEntry('수주', remaining > 0 ? String(remaining) : '')
+    onChange([...entries, entry])
+    if (remaining === 0 && totalHours > 0) {
+      setSplitKeys((prev) => new Set(prev).add(entry.key))
+      // 남은 시간이 없으니 바로 시간을 나눠 넣을 수 있게 새 안건의 시간 칸으로 옮긴다
+      const newIdx = entries.length
+      requestAnimationFrame(() => document.getElementById(matterHoursId(newIdx))?.focus())
+    }
+  }
+  const updateHours = (key: string, value: string) => {
+    const first = entries[0]
+    if (!splitKeys.has(key) || !first || first.key === key) {
+      updateEntry(key, { hours: value })
+      return
+    }
+    const target = entries.find((e) => e.key === key)
+    const delta = (parseFloat(value) || 0) - (parseFloat(target?.hours ?? '') || 0)
+    const firstHours = Math.max(0, Math.round(((parseFloat(first.hours) || 0) - delta) * 100) / 100)
+    onChange(
+      entries.map((e) =>
+        e.key === key ? { ...e, hours: value } : e.key === first.key ? { ...e, hours: String(firstHours) } : e
+      )
+    )
   }
 
   const sumHours = entries.reduce((acc, e) => acc + (parseFloat(e.hours) || 0), 0)
@@ -180,6 +210,8 @@ export default function WorkMattersEditor({
                   </option>
                 ))}
               </select>
+              {/* 바로 위 휴게시간은 분 단위라 헷갈리지 않게, 값을 넣은 뒤에도 단위가 남도록 칸 안에 "시간"을 붙인다 */}
+              <span className="relative shrink-0">
               <input
                 id={matterHoursId(idx)}
                 type="number"
@@ -187,13 +219,20 @@ export default function WorkMattersEditor({
                 min="0"
                 value={entry.hours}
                 disabled={disabled}
-                onChange={(e) => updateEntry(entry.key, { hours: e.target.value })}
-                placeholder="시간"
+                onChange={(e) => updateHours(entry.key, e.target.value)}
+                placeholder="0"
                 aria-label={`안건 ${idx + 1} 시간`}
                 aria-invalid={hoursError || sumError || undefined}
                 aria-describedby={describedBy || undefined}
-                className={`min-h-10 w-24 px-2 py-2 text-base sm:text-sm text-right tabular-nums ${FIELD_SKIN}`}
+                className={`min-h-10 w-24 pl-2 pr-9 py-2 text-base sm:text-sm text-right tabular-nums ${FIELD_SKIN}`}
               />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-zinc-400"
+              >
+                시간
+              </span>
+              </span>
               {entries.length > 1 && !disabled && (
                 <button
                   type="button"
@@ -205,6 +244,11 @@ export default function WorkMattersEditor({
                 </button>
               )}
             </div>
+            {splitKeys.has(entry.key) && idx > 0 && !disabled && (
+              <p className="mt-1 text-right text-xs text-gray-600 dark:text-zinc-400">
+                여기에 넣은 시간만큼 안건 1에서 덜어 내요.
+              </p>
+            )}
             {hoursError && (
               <p id={`${entry.key}-hours-error`} className="mt-1 text-right text-sm text-red-600 dark:text-red-400">
                 시간을 입력해 주세요.
@@ -222,15 +266,17 @@ export default function WorkMattersEditor({
                       {presets.map((p, i) => (
                         <span
                           key={i}
-                          className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full text-xs bg-white text-gray-700 ring-1 ring-gray-200 dark:bg-zinc-700 dark:text-zinc-200 dark:ring-zinc-600"
+                          className="inline-flex items-center gap-2 pl-2.5 pr-1 py-1 rounded-full text-xs bg-white text-gray-700 ring-1 ring-gray-200 dark:bg-zinc-700 dark:text-zinc-200 dark:ring-zinc-600"
                         >
                           <button
                             type="button"
                             disabled={disabled}
                             onClick={() => updateEntry(entry.key, { matter: p })}
-                            className="hover:underline disabled:opacity-50"
+                            // 같은 내용이라도 장소가 다르면 다른 안건이라, 장소·내용·코드를 있는 것만 이어 보인다
+                            title={[p.place, p.division, p.content, p.costCode].filter(Boolean).join(' · ')}
+                            className="max-w-[16rem] truncate hover:underline disabled:opacity-50"
                           >
-                            {p.content || p.place || '안건'} · {p.costCode || '코드없음'}
+                            {[p.place, p.content, p.costCode].filter(Boolean).join(' · ') || '안건'}
                           </button>
                           {!disabled && (
                             <button
@@ -285,7 +331,8 @@ export default function WorkMattersEditor({
                             <button
                               type="button"
                               onClick={() => setOptionalOpen((prev) => new Set(prev).add(entry.key))}
-                              className="text-xs font-medium text-gray-600 hover:text-gray-900 hover:underline underline-offset-2 dark:text-zinc-400 dark:hover:text-zinc-200"
+                              // 글자는 작아도 누르는 영역은 위아래로 넓혀 44px로 만든다
+                              className="relative py-1 text-xs font-medium text-gray-600 hover:text-gray-900 hover:underline underline-offset-2 before:absolute before:-inset-y-2.5 before:-inset-x-1 dark:text-zinc-400 dark:hover:text-zinc-200"
                             >
                               + 작업 구분·코스트코드 입력
                             </button>
@@ -402,7 +449,7 @@ function MatterField({
           {suggestions.map((s) => (
             <span
               key={s}
-              className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-xs bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+              className="inline-flex items-center gap-2 pl-2 pr-1 py-0.5 rounded-full text-xs bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
             >
               <button
                 type="button"
