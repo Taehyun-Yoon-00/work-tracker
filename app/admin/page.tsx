@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useRouter } from 'next/navigation'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
+import { FIELD_CLASS } from '../components/ui/field'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -252,7 +253,7 @@ export default function AdminPage() {
               onChange={(e) => setTestEmail(e.target.value)}
               placeholder="이메일 (예: test1@example.com)"
               aria-label="테스트 계정 이메일"
-              className="flex-1 min-w-[180px] border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
+              className={`flex-1 min-w-[180px] ${FIELD_CLASS}`}
             />
             <input
               type="text"
@@ -260,7 +261,7 @@ export default function AdminPage() {
               onChange={(e) => setTestName(e.target.value)}
               placeholder="이름 (선택)"
               aria-label="테스트 계정 이름 (선택)"
-              className="flex-1 min-w-[120px] border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
+              className={`flex-1 min-w-[120px] ${FIELD_CLASS}`}
             />
             <Button onClick={handleCreateTestUser} disabled={creatingTestUser}>
               {creatingTestUser ? '생성 중...' : '생성'}
@@ -346,7 +347,7 @@ export default function AdminPage() {
                 value={newHolidayDate}
                 onChange={(e) => setNewHolidayDate(e.target.value)}
                 aria-label="대체공휴일 날짜"
-                className="sm:flex-1 min-w-0 border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
+                className={`sm:flex-1 min-w-0 ${FIELD_CLASS}`}
               />
               <input
                 type="text"
@@ -354,7 +355,7 @@ export default function AdminPage() {
                 onChange={(e) => setNewHolidayName(e.target.value)}
                 placeholder="명칭 (예: 광복절 대체)"
                 aria-label="대체공휴일 명칭"
-                className="sm:flex-1 min-w-0 border dark:border-zinc-600 rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:text-zinc-200"
+                className={`sm:flex-1 min-w-0 ${FIELD_CLASS}`}
               />
               <Button variant="tint" onClick={handleAddHoliday}>추가</Button>
             </div>

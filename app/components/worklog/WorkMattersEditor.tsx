@@ -11,7 +11,7 @@ import {
 } from '../../lib/matterHistory'
 // 카테고리 정의는 DB CHECK 제약과 짝을 이루므로 lib/types.ts가 원본이다.
 import { ALL_CATEGORIES } from '../../lib/types'
-import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
+import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_SKIN } from '../ui/field'
 import Button from '../ui/Button'
 import { formatHours } from '../../lib/workTime'
 import type { WorkCategory } from '../../lib/types'
@@ -132,7 +132,7 @@ export default function WorkMattersEditor({
                   updateEntry(entry.key, { category: e.target.value as WorkCategory })
                 }
                 aria-label={`안건 ${idx + 1} 구분`}
-                className={`${FIELD_CLASS} flex-1 min-w-0 px-2`}
+                className={`min-h-10 flex-1 min-w-0 px-2 py-2 text-base sm:text-sm ${FIELD_SKIN}`}
               >
                 {ALL_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -152,7 +152,7 @@ export default function WorkMattersEditor({
                 aria-label={`안건 ${idx + 1} 시간`}
                 aria-invalid={hoursError || sumError || undefined}
                 aria-describedby={describedBy || undefined}
-                className={`${FIELD_CLASS} w-24 px-2 text-right tabular-nums`}
+                className={`min-h-10 w-24 px-2 py-2 text-base sm:text-sm text-right tabular-nums ${FIELD_SKIN}`}
               />
               {entries.length > 1 && !disabled && (
                 <button

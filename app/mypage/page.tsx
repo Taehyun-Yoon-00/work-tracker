@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import SectionHeader from '../components/ui/SectionHeader'
 import Button from '../components/ui/Button'
+import { FIELD_CLASS } from '../components/ui/field'
 
 // 직급 선택지. 'custom'을 고르면 직접 입력 칸이 나타나고, 입력한 값이 그대로 position에 저장된다.
 const POSITION_PRESETS = ['사원', '선임', '책임', '수석'] as const
@@ -241,7 +242,7 @@ export default function MyPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="홍길동"
-                    className="w-full min-w-0 border rounded-lg px-3 py-2 mt-0.5 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                    className={`w-full min-w-0 mt-0.5 ${FIELD_CLASS}`}
                   />
                 </label>
                 <label className="min-w-0 block">
@@ -251,7 +252,7 @@ export default function MyPage() {
                     value={nameHanja}
                     onChange={(e) => setNameHanja(e.target.value)}
                     placeholder="洪吉童"
-                    className="w-full min-w-0 border rounded-lg px-3 py-2 mt-0.5 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                    className={`w-full min-w-0 mt-0.5 ${FIELD_CLASS}`}
                   />
                 </label>
                 <label className="min-w-0 block">
@@ -261,7 +262,7 @@ export default function MyPage() {
                     value={nameInitial}
                     onChange={(e) => setNameInitial(e.target.value)}
                     placeholder="HGD"
-                    className="w-full min-w-0 border rounded-lg px-3 py-2 mt-0.5 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                    className={`w-full min-w-0 mt-0.5 ${FIELD_CLASS}`}
                   />
                 </label>
               </div>
@@ -278,7 +279,7 @@ export default function MyPage() {
                 id="mypage-position"
                 value={positionChoice}
                 onChange={(e) => setPositionChoice(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 mt-1 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                className={`w-full mt-1 ${FIELD_CLASS}`}
               >
                 <option value="">선택 안 함</option>
                 {POSITION_PRESETS.map((p) => (
@@ -295,7 +296,7 @@ export default function MyPage() {
                   onChange={(e) => setCustomPosition(e.target.value)}
                   placeholder="직급을 입력해주세요"
                   aria-label="직급 직접 입력"
-                  className="w-full border rounded-lg px-3 py-2 mt-2 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className={`w-full mt-2 ${FIELD_CLASS}`}
                 />
               )}
             </div>
@@ -312,7 +313,7 @@ export default function MyPage() {
                   onChange={(e) => setTotalVacation(parseFloat(e.target.value))}
                   step="0.5"
                   min="0"
-                  className="w-full border rounded-lg px-3 py-2 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className={`w-full ${FIELD_CLASS}`}
                 />
                 <span className="text-sm text-gray-500 dark:text-zinc-400 shrink-0">일</span>
               </div>
@@ -340,7 +341,7 @@ export default function MyPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="6자리 이상"
-                className="w-full border rounded-lg px-3 py-2 mt-1 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                className={`w-full mt-1 ${FIELD_CLASS}`}
               />
             </div>
             {passwordMessage && (
@@ -413,7 +414,7 @@ export default function MyPage() {
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 placeholder={user?.email}
                 aria-label="탈퇴 확인용 이메일 주소"
-                className="w-full border border-red-200 rounded-lg px-3 py-2 mb-3 dark:bg-zinc-700 dark:border-red-900 dark:text-zinc-200"
+                className={`w-full mb-3 ${FIELD_CLASS}`}
               />
               {deleteMessage && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{deleteMessage}</p>}
               <Button

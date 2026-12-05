@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useRouter } from 'next/navigation'
 import { MailCheck } from 'lucide-react'
 import Button from '../components/ui/Button'
+import { FIELD_CLASS } from '../components/ui/field'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -93,7 +94,7 @@ export default function LoginPage() {
           placeholder="이메일"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full border rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 dark:placeholder-gray-400"
+          className={`w-full mb-4 ${FIELD_CLASS}`}
         />
         <input
           type="password"
@@ -101,7 +102,7 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAuth()}
-          className="w-full border rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 dark:placeholder-gray-400"
+          className={`w-full mb-4 ${FIELD_CLASS}`}
         />
 
         {message && <p className="text-sm text-center text-red-600 dark:text-red-400 mb-4">{message}</p>}

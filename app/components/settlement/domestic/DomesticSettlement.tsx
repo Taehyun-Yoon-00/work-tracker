@@ -28,6 +28,7 @@ import { useDomesticMonth } from './useDomesticMonth'
 import { useDomesticPricing } from './useDomesticPricing'
 import { pickRankRate, resolveFuelUnitPrice } from '../../../lib/settlement/pricing'
 import { INPUT_CLS, LABEL_CLS, fmt, toNum } from '../ui'
+import { FIELD_SKIN } from '../../ui/field'
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -324,7 +325,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                     rank: e.target.value ? (Number(e.target.value) as RankLevel) : null,
                   }))
                 }
-                className="border rounded-lg px-2 py-1.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                className={`min-h-9 px-2.5 py-1.5 text-sm ${FIELD_SKIN}`}
               >
                 {!rank && <option value="">직급 선택</option>}
                 {RANK_LABELS.map((label, i) => (

@@ -3,6 +3,7 @@ import dayjs from 'dayjs'
 import { useDialogA11y } from '../ui/useDialogA11y'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
+import { FIELD_CLASS } from '../ui/field'
 
 // ApprovalCard와 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 그대로 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
@@ -151,7 +152,7 @@ export default function ApprovalDetailModal({
                       }
                     }}
                     placeholder="이메일 입력 후 Enter"
-                    className="flex-1 border rounded-lg px-2 py-1.5 text-xs dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                    className={`flex-1 min-w-0 ${FIELD_CLASS}`}
                   />
                   <Button size="sm" variant="secondary" onClick={() => onAddCcEmail(ccInput)}>
                     추가

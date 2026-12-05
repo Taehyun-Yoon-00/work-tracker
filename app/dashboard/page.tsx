@@ -24,6 +24,7 @@ import OrgScopeSelect, { OrgScopeOption } from '../components/ui/OrgScopeSelect'
 import SectionHeader from '../components/ui/SectionHeader'
 import SegmentedControl from '../components/ui/SegmentedControl'
 import UnitStatBarRow from '../components/ui/UnitStatBarRow'
+import { FIELD_SKIN } from '../components/ui/field'
 
 // 대시보드 조회 범위 (req 6).
 // - team: 팀장(team_members.role='admin') 기본 범위. 팀 하나.
@@ -550,7 +551,7 @@ export default function DashboardPage() {
                 aria-label="연도"
                 value={targetYear}
                 onChange={(e) => setTargetYear(Number(e.target.value))}
-                className="border rounded-lg px-2 py-1.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                className={`min-h-9 px-2.5 py-1.5 text-sm ${FIELD_SKIN}`}
               >
                 {yearOptions.map((y) => (
                   <option key={y} value={y}>
@@ -562,7 +563,7 @@ export default function DashboardPage() {
                 aria-label="월"
                 value={targetMonth}
                 onChange={(e) => setTargetMonth(Number(e.target.value))}
-                className="border rounded-lg px-2 py-1.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                className={`min-h-9 px-2.5 py-1.5 text-sm ${FIELD_SKIN}`}
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>

@@ -29,7 +29,7 @@ import ConfirmDialog from './components/ui/ConfirmDialog'
 import { VACATION_TYPE_LABEL } from './lib/labels'
 import type { VacationType } from './lib/types'
 import Button from './components/ui/Button'
-import { FIELD_CLASS, FIELD_LABEL_CLASS } from './components/ui/field'
+import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_SKIN } from './components/ui/field'
 
 const FIELD_ERROR_CLASS = 'mt-1 text-sm break-keep text-red-600 dark:text-red-400'
 
@@ -1026,7 +1026,7 @@ export default function Home() {
                             moveCalendarMonth(viewMonth.year(Number(e.target.value)))
                             setMonthPickerOpen(false)
                           }}
-                          className="border rounded-lg px-2 py-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                          className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
                           aria-label="연도 선택"
                         >
                           {calendarYearOptions.map((y) => (
@@ -1041,7 +1041,7 @@ export default function Home() {
                             moveCalendarMonth(viewMonth.month(Number(e.target.value) - 1))
                             setMonthPickerOpen(false)
                           }}
-                          className="border rounded-lg px-2 py-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                          className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
                           aria-label="월 선택"
                         >
                           {calendarMonthOptions.map((m) => (

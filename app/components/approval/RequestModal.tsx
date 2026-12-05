@@ -7,6 +7,7 @@ import Button from '../ui/Button'
 import { useDialogA11y } from '../ui/useDialogA11y'
 import { weekendClassName } from '@/app/lib/dates'
 import { koCalendarProps } from '@/app/lib/koDatePicker'
+import { FIELD_CLASS } from '../ui/field'
 
 // ApprovalCard/ApprovalDetailModal과 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
@@ -182,7 +183,7 @@ export default function RequestModal({
                     <select
                       value={selectedSourceKey}
                       onChange={(e) => onSourceChange(e.target.value)}
-                      className="w-full border rounded-lg px-3 py-2 mt-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                      className={`w-full mt-1 ${FIELD_CLASS}`}
                     >
                       <option value="">내 소속 선택</option>
                       {mySources.map((s) => (
@@ -201,7 +202,7 @@ export default function RequestModal({
                 <select
                   value={selectedApprover}
                   onChange={(e) => onApproverChange(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2 mt-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className={`w-full mt-1 ${FIELD_CLASS}`}
                 >
                   <option value="">결재권자 선택</option>
                   {approvers.map((a) => (
@@ -303,7 +304,7 @@ export default function RequestModal({
                     value={memo}
                     onChange={(e) => onMemoChange(e.target.value)}
                     placeholder={requestType === 'holiday' ? '휴일 출근 사유를 입력해주세요' : ''}
-                    className="w-full border rounded-lg px-3 py-2 mt-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                    className={`w-full mt-1 ${FIELD_CLASS}`}
                   />
                 </div>
               )}
@@ -327,7 +328,7 @@ export default function RequestModal({
                         }
                       }}
                       placeholder="이메일 입력 후 Enter"
-                      className="flex-1 border rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                      className={`flex-1 min-w-0 ${FIELD_CLASS}`}
                     />
                     <button
                       onClick={() => onAddCcEmail(ccInput)}

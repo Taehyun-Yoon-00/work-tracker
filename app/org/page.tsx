@@ -19,6 +19,7 @@ import {
   hasTopOrgAccess,
 } from '../lib/orgPermissions'
 import { pinHeadFirst } from '../lib/orgOrder'
+import { FIELD_CLASS, FIELD_SKIN } from '../components/ui/field'
 
 interface TeamRow {
   id: string
@@ -1337,7 +1338,7 @@ export default function OrgPage() {
                     <select
                       value={assignTargetTeam}
                       onChange={(e) => setAssignTargetTeam(e.target.value)}
-                      className="border rounded-lg px-1.5 py-0.5 text-[11px] dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 max-w-[40vw] sm:max-w-[160px]"
+                      className={`px-1.5 py-0.5 text-[11px] max-w-[40vw] sm:max-w-[160px] ${FIELD_SKIN}`}
                     >
                       {leadTeams.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -2596,7 +2597,7 @@ export default function OrgPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="부문, 부서, 팀 검색"
                 aria-label="부문, 부서, 팀 검색"
-                className="pl-8 pr-3 py-2 text-sm border border-gray-200 dark:border-zinc-700 rounded-lg w-full dark:bg-zinc-800 dark:text-zinc-200"
+                className={`w-full min-h-10 pl-8 pr-3 py-2 text-base sm:text-sm ${FIELD_SKIN}`}
               />
             </div>
           </div>
@@ -2867,7 +2868,7 @@ export default function OrgPage() {
                   if (e.target.value === '__unassigned__') setSelected({ type: 'unassigned' })
                   else selectDivision(e.target.value)
                 }}
-                className="w-full mb-3 border border-gray-200 dark:border-zinc-700 rounded-lg px-3 py-2.5 text-sm font-medium dark:bg-zinc-800 dark:text-zinc-200"
+                className={`w-full mb-3 font-medium ${FIELD_CLASS}`}
               >
                 {divisions.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -2963,7 +2964,7 @@ export default function OrgPage() {
                     if (e.key === 'Enter' && !e.nativeEvent.isComposing) submitModal()
                   }}
                   placeholder="이름 입력"
-                  className="w-full border rounded-lg px-3.5 py-2.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className={`w-full ${FIELD_CLASS}`}
                 />
               )}
 
@@ -2973,7 +2974,7 @@ export default function OrgPage() {
                 <select
                   value={modalUserId}
                   onChange={(e) => setModalUserId(e.target.value)}
-                  className="w-full border rounded-lg px-3.5 py-2.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className={`w-full ${FIELD_CLASS}`}
                 >
                   <option value="">공석으로</option>
                   {(modal.kind === 'assignDivisionHead'
@@ -3024,7 +3025,7 @@ export default function OrgPage() {
                             }
                       )
                     }}
-                    className="w-full border rounded-lg px-3.5 py-2.5 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                    className={`w-full ${FIELD_CLASS}`}
                   >
                     <option value="">위임할 사람 선택</option>
                     {allProfiles.map((p) => (
@@ -3296,7 +3297,7 @@ function MoveForm({
           setMoveTargetDept(e.target.value)
           setMoveTargetTeam('')
         }}
-        className="border rounded-lg px-1.5 py-0.5 text-[11px] dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 max-w-[40vw] sm:max-w-[160px]"
+        className={`px-1.5 py-0.5 text-[11px] max-w-[40vw] sm:max-w-[160px] ${FIELD_SKIN}`}
       >
         {departmentsForActor.map((d) => (
           <option key={d.id} value={d.id}>
@@ -3307,7 +3308,7 @@ function MoveForm({
       <select
         value={moveTargetTeam}
         onChange={(e) => setMoveTargetTeam(e.target.value)}
-        className="border rounded-lg px-1.5 py-0.5 text-[11px] dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 max-w-[40vw] sm:max-w-[160px]"
+        className={`px-1.5 py-0.5 text-[11px] max-w-[40vw] sm:max-w-[160px] ${FIELD_SKIN}`}
       >
         <option value="">부서 직속</option>
         {availableTeams.map((t) => (

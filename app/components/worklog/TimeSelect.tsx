@@ -1,4 +1,4 @@
-import { FIELD_CLASS } from '../ui/field'
+import { FIELD_SKIN } from '../ui/field'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
 // 근무시간은 15분 단위로 기록한다
@@ -30,7 +30,7 @@ export default function TimeSelect({
   describedBy,
 }: TimeSelectProps) {
   const [hour = '', minute = ''] = value ? value.split(':') : []
-  const selectClass = `${FIELD_CLASS} flex-1 min-w-0 px-2 tabular-nums`
+  const selectClass = `min-h-10 flex-1 min-w-0 px-2 py-2 text-base sm:text-sm tabular-nums ${FIELD_SKIN}`
   const errorProps = {
     'aria-invalid': invalid || undefined,
     'aria-describedby': invalid ? describedBy : undefined,

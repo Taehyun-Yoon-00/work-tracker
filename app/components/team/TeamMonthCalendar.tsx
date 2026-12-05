@@ -5,6 +5,7 @@ import dayjs from 'dayjs'
 import { getMonthGrid } from '../../lib/dates'
 import { isPublicHoliday } from '../../lib/holidays'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { FIELD_SKIN } from '../ui/field'
 
 export interface CalendarEntry {
   id: string
@@ -99,7 +100,7 @@ export default function TeamMonthCalendar({
                     handleYearChange(Number(e.target.value))
                     setPickerOpen(false)
                   }}
-                  className="border rounded-lg px-2 py-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
                   aria-label="연도 선택"
                 >
                   {yearOptions.map((y) => (
@@ -114,7 +115,7 @@ export default function TeamMonthCalendar({
                     handleMonthSelect(Number(e.target.value))
                     setPickerOpen(false)
                   }}
-                  className="border rounded-lg px-2 py-1 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
                   aria-label="월 선택"
                 >
                   {monthOptions.map((m) => (
