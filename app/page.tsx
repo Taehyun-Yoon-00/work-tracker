@@ -1421,8 +1421,19 @@ export default function Home() {
                 모바일은 출근/퇴근 2열 + 휴게 한 줄, PC는 세 칸을 한 줄에. */}
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
               <div className="min-w-0">
-                <div className="h-6 flex items-center">
+                <div className="h-6 flex items-center justify-between gap-2">
                   <span className={FIELD_LABEL_CLASS}>출근</span>
+                  {/* 미리 채우기가 없는 날(휴일·첫 사용·비운 뒤)에 select 4번 대신 한 번에 채운다. 시간 입력은 select 유지 결정. */}
+                  {!workInputDisabled && (
+                    <button
+                      type="button"
+                      onClick={() => applyTimes({ start: '09:00', end: '18:00', nextDay: false })}
+                      aria-label="출퇴근을 09:00부터 18:00으로 채우기"
+                      className="relative before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] text-xs font-semibold text-brand-700 hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 rounded dark:text-brand-300"
+                    >
+                      9–18시
+                    </button>
+                  )}
                 </div>
                 <TimeSelect
                   id="start-time"
@@ -1644,37 +1655,45 @@ export default function Home() {
           {weekRows.length === 0 ? (
             <p className="text-sm text-gray-600 dark:text-zinc-400">이 주 기록이 없어요.</p>
           ) : (
-            weekRows.map((row) =>
-              row.log ? (
-                <div
-                  key={row.date}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 dark:text-zinc-300"
-                >
-                  <span className="tabular-nums">{dayjs(row.date).format('MM/DD (ddd)')}</span>
-                  {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
-                  <span className="w-[8.5rem] text-center tabular-nums">
-                    {row.log.start_time?.slice(0, 5)} ~ {row.log.end_time?.slice(0, 5)}
-                  </span>
-                  <span className="font-semibold text-right tabular-nums">
-                    {formatHours(calcWorkHours(row.log))}
-                  </span>
-                </div>
-              ) : (
-                // 지난 평일인데 기록이 없는 날: 눌러서 바로 그 날 입력으로 간다
+            // 모든 줄을 눌러 그 날로 간다(예전에는 기록 없는 줄만 눌렸다). 지금 보고 있는 날짜 줄은 표시한다.
+            weekRows.map((row) => {
+              const isSelectedRow = row.date === dayjs(selectedDate).format('YYYY-MM-DD')
+              return (
                 <button
                   key={row.date}
                   type="button"
                   onClick={() => goToDate(dayjs(row.date).toDate(), { reveal: true })}
-                  className="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 text-left hover:bg-gray-50 dark:hover:bg-zinc-700/50"
+                  aria-current={isSelectedRow ? 'date' : undefined}
+                  className={`grid w-[calc(100%+1rem)] grid-cols-[1fr_auto_1fr] items-center gap-2 -mx-2 px-2 text-sm py-2 border-b border-gray-100 last:border-b-0 dark:border-zinc-700 text-left rounded-md transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
+                    isSelectedRow
+                      ? 'bg-brand-50 dark:bg-brand-500/10'
+                      : 'hover:bg-gray-50 dark:hover:bg-zinc-700/50'
+                  }`}
                 >
-                  <span className="tabular-nums text-gray-600 dark:text-zinc-400">
-                    {dayjs(row.date).format('MM/DD (ddd)')}
-                  </span>
-                  <span className="w-[8.5rem] text-center text-gray-600 dark:text-zinc-400">기록 없음</span>
-                  <span className="text-right font-medium text-brand-700 dark:text-brand-400">입력하기</span>
+                  {row.log ? (
+                    <>
+                      <span className="tabular-nums dark:text-zinc-300">{dayjs(row.date).format('MM/DD (ddd)')}</span>
+                      {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
+                      <span className="w-[8.5rem] text-center tabular-nums dark:text-zinc-300">
+                        {row.log.start_time?.slice(0, 5)} ~ {row.log.end_time?.slice(0, 5)}
+                      </span>
+                      <span className="font-semibold text-right tabular-nums dark:text-zinc-200">
+                        {formatHours(calcWorkHours(row.log))}
+                      </span>
+                    </>
+                  ) : (
+                    // 지난 평일인데 기록이 없는 날
+                    <>
+                      <span className="tabular-nums text-gray-600 dark:text-zinc-400">
+                        {dayjs(row.date).format('MM/DD (ddd)')}
+                      </span>
+                      <span className="w-[8.5rem] text-center text-gray-600 dark:text-zinc-400">기록 없음</span>
+                      <span className="text-right font-medium text-brand-700 dark:text-brand-400">입력하기</span>
+                    </>
+                  )}
                 </button>
               )
-            )
+            })
           )}
         </div>
 
