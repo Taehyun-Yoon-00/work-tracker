@@ -27,7 +27,7 @@ export default function ThemeToggle() {
         }`}
       >
         {isDark ? (
-          <Moon size={10} strokeWidth={2} className="text-blue-500" />
+          <Moon size={10} strokeWidth={2} className="text-blue-600 dark:text-blue-400" />
         ) : (
           <Sun size={10} strokeWidth={2} className="text-amber-500" />
         )}

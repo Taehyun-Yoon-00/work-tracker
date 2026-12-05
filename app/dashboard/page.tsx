@@ -542,7 +542,7 @@ export default function DashboardPage() {
               <button
                 onClick={() => moveMonth(-1)}
                 aria-label="이전 달"
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-gray-400 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
+                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
               >
                 ‹
               </button>
@@ -573,7 +573,7 @@ export default function DashboardPage() {
               <button
                 onClick={() => moveMonth(1)}
                 aria-label="다음 달"
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-gray-400 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
+                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
               >
                 ›
               </button>

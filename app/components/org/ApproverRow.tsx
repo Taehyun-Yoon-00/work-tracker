@@ -25,7 +25,7 @@ export default function ApproverRow({ name, meta, scopes, onRemove }: ApproverRo
       {onRemove && (
         <button
           onClick={onRemove}
-          className="text-gray-300 hover:text-red-500 dark:text-zinc-600 shrink-0 inline-flex items-center"
+          className="text-gray-500 hover:text-red-500 dark:text-zinc-400 shrink-0 inline-flex items-center"
         >
           <X size={13} strokeWidth={2} />
         </button>

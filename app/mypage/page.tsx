@@ -205,7 +205,7 @@ export default function MyPage() {
           {isMaster && (
             <button
               onClick={() => router.push('/admin')}
-              className="text-sm text-red-500 hover:underline"
+              className="text-sm text-red-600 dark:text-red-400 hover:underline"
             >
               회원 관리
             </button>
@@ -234,7 +234,7 @@ export default function MyPage() {
               <div className="grid grid-cols-3 gap-2 mt-1">
                 <label className="min-w-0 block">
                   <span className="text-xs text-gray-500 dark:text-zinc-400">
-                    한글 <span className="text-red-500">*</span>
+                    한글 <span className="text-red-600 dark:text-red-400">*</span>
                   </span>
                   <input
                     type="text"
@@ -321,7 +321,7 @@ export default function MyPage() {
               </p>
             </div>
 
-            {message && <p className="text-sm text-center text-blue-500 mb-3">{message}</p>}
+            {message && <p className="text-sm text-center text-blue-600 dark:text-blue-400 mb-3">{message}</p>}
 
             <Button onClick={handleSave} disabled={loading} fullWidth>
               {loading ? '저장 중...' : '저장'}
@@ -344,7 +344,7 @@ export default function MyPage() {
               />
             </div>
             {passwordMessage && (
-              <p className="text-sm text-center text-blue-500 mb-3">{passwordMessage}</p>
+              <p className="text-sm text-center text-blue-600 dark:text-blue-400 mb-3">{passwordMessage}</p>
             )}
             <Button onClick={handlePasswordChange} disabled={passwordLoading} fullWidth>
               {passwordLoading ? '변경 중...' : '비밀번호 변경'}
@@ -362,11 +362,11 @@ export default function MyPage() {
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">사용</p>
-              <p className="text-lg font-semibold text-orange-500">{usedVacation}일</p>
+              <p className="text-lg font-semibold text-orange-700 dark:text-orange-400">{usedVacation}일</p>
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">잔여</p>
-              <p className="text-lg font-semibold text-blue-500">{remaining}일</p>
+              <p className="text-lg font-semibold text-blue-600 dark:text-blue-400">{remaining}일</p>
             </div>
           </div>
           <div className="w-full bg-gray-100 dark:bg-zinc-700 rounded-full h-2">
@@ -391,7 +391,7 @@ export default function MyPage() {
             action={
               <button
                 onClick={() => setShowDeleteSection(!showDeleteSection)}
-                className="text-sm text-red-500 hover:underline"
+                className="text-sm text-red-600 dark:text-red-400 hover:underline"
               >
                 {showDeleteSection ? '닫기' : '회원 탈퇴'}
               </button>
@@ -415,7 +415,7 @@ export default function MyPage() {
                 aria-label="탈퇴 확인용 이메일 주소"
                 className="w-full border border-red-200 rounded-lg px-3 py-2 mb-3 dark:bg-zinc-700 dark:border-red-900 dark:text-zinc-200"
               />
-              {deleteMessage && <p className="text-sm text-red-500 mb-3">{deleteMessage}</p>}
+              {deleteMessage && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{deleteMessage}</p>}
               <Button
                 variant="danger"
                 fullWidth

@@ -285,7 +285,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
                   </div>
                   <div className="border-t border-gray-100 dark:border-zinc-800" />
                   {directMembers.length === 0 ? (
-                    <p className="text-xs text-gray-300 dark:text-zinc-600 py-2">없음</p>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400 py-2">없음</p>
                   ) : (
                     <div className="divide-y divide-gray-50 dark:divide-zinc-900/60">
                       {directMembers.map((m) => (
@@ -297,7 +297,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
                             </span>
                           )}
                           {m.isHead && (
-                            <span className="text-[11px] text-blue-500 shrink-0">부장</span>
+                            <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">부장</span>
                           )}
                         </div>
                       ))}
@@ -328,7 +328,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
                               </span>
                             )}
                             {m.isTeamLead && (
-                              <span className="text-[11px] text-blue-500 shrink-0">팀장</span>
+                              <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">팀장</span>
                             )}
                           </div>
                         ))}
@@ -350,7 +350,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
                   {m.position && (
                     <span className="text-xs text-gray-500 dark:text-zinc-400">{m.position}</span>
                   )}
-                  {m.isHead && <span className="text-[11px] text-blue-500 shrink-0">부장</span>}
+                  {m.isHead && <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">부장</span>}
                 </div>
               ))}
             </div>

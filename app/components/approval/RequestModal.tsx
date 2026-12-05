@@ -10,9 +10,9 @@ import { koCalendarProps } from '@/app/lib/koDatePicker'
 
 // ApprovalCard/ApprovalDetailModal과 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
-  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-500' }
+  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:text-orange-400' }
   if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-indigo-50 text-indigo-500' }
-  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-500' }
+  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-600 dark:text-red-400' }
   return { text: type, colorClassName: 'bg-gray-100 text-gray-500' }
 }
 
@@ -216,7 +216,7 @@ export default function RequestModal({
               <div className="mb-4">
                 <div className="flex justify-between items-center mb-2">
                   <label className="text-sm text-gray-500 dark:text-zinc-400">날짜 선택</label>
-                  <button onClick={onAddDateGroup} className="text-xs text-blue-500">
+                  <button onClick={onAddDateGroup} className="text-xs text-blue-600 dark:text-blue-400">
                     + 날짜 추가
                   </button>
                 </div>
@@ -233,7 +233,7 @@ export default function RequestModal({
                       </span>
                       <button
                         onClick={() => onRemoveDateGroup(index)}
-                        className="text-xs text-red-400"
+                        className="text-xs text-red-600 dark:text-red-400"
                       >
                         삭제
                       </button>
@@ -357,7 +357,8 @@ export default function RequestModal({
                         {email}
                         <button
                           onClick={() => onRemoveCc(email)}
-                          className="text-blue-400 hover:text-blue-600"
+                          aria-label={`${email} 참조 삭제`}
+                          className="text-blue-700 dark:text-blue-300 hover:text-blue-900"
                         >
                           ×
                         </button>
@@ -367,7 +368,7 @@ export default function RequestModal({
                 )}
               </div>
 
-              {message && <p className="text-xs text-red-500 mb-3">{message}</p>}
+              {message && <p className="text-xs text-red-600 dark:text-red-400 mb-3">{message}</p>}
             </div>
           )}
         </div>

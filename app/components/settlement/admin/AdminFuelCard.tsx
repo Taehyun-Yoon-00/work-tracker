@@ -257,7 +257,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
         )}
       </div>
       {isNew && (
-        <p className="text-[11px] text-gray-400 dark:text-zinc-500 -mt-1">
+        <p className="text-[11px] text-gray-500 dark:text-zinc-400 -mt-1">
           정산월 기준이에요. 예) 2027년 1월 = 2026.12.16~2027.1.15 정산분부터 적용. 값은 그 시점에
           적용되던 단가를 복사해서 시작해요.
         </p>
@@ -286,7 +286,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
                     }}
                     className={`${INPUT_CLS} pr-9`}
                   />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 pointer-events-none">
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-500 pointer-events-none">
                     원/km
                   </span>
                 </div>
@@ -296,7 +296,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
                   title="차종 삭제"
                   disabled={busy}
                   onClick={() => removeType(v.id, v.label)}
-                  className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 dark:text-zinc-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50"
+                  className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50"
                 >
                   <X size={16} />
                 </button>
@@ -315,15 +315,15 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
             type="button"
             disabled={busy}
             onClick={removeVersion}
-            className="text-xs px-3 py-1.5 rounded-lg text-red-500 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/60 disabled:opacity-50"
+            className="text-xs px-3 py-1.5 rounded-lg text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/60 disabled:opacity-50"
           >
             이 단가표 삭제
           </button>
         )}
-        {dirty && <span className="text-[11px] text-orange-500">저장하지 않은 변경이 있어요</span>}
+        {dirty && <span className="text-[11px] text-orange-700 dark:text-orange-400">저장하지 않은 변경이 있어요</span>}
       </div>
       {!isNew && (
-        <p className="text-[11px] text-gray-400 dark:text-zinc-500">
+        <p className="text-[11px] text-gray-500 dark:text-zinc-400">
           기존 단가표를 고쳐 저장하면 그 단가표가 적용되는 모든 달의 금액이 바뀌어요. 지난 달은
           그대로 두려면 &lsquo;새 단가표 추가&rsquo;를 쓰세요.
         </p>
@@ -347,7 +347,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
       </div>
 
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-blue-500' : 'text-red-500'}`}>{message.text}</p>
+        <p className={`text-xs ${message.ok ? 'text-blue-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
     </section>
   )

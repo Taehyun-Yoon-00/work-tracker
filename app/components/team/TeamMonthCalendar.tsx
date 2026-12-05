@@ -63,11 +63,11 @@ export default function TeamMonthCalendar({
   }
 
   const dateColorClass = (d: dayjs.Dayjs, inMonth: boolean) => {
-    if (!inMonth) return 'text-gray-300 dark:text-zinc-600'
+    if (!inMonth) return 'text-gray-500 dark:text-zinc-400'
     const dateStr = d.format('YYYY-MM-DD')
     const isSubstitute = substituteHolidays.includes(dateStr)
-    if (d.day() === 0 || isPublicHoliday(d.toDate()) || isSubstitute) return 'text-red-500'
-    if (d.day() === 6) return 'text-blue-500'
+    if (d.day() === 0 || isPublicHoliday(d.toDate()) || isSubstitute) return 'text-red-600 dark:text-red-400'
+    if (d.day() === 6) return 'text-blue-600 dark:text-blue-400'
     return 'text-gray-700 dark:text-zinc-300'
   }
 
@@ -143,10 +143,10 @@ export default function TeamMonthCalendar({
             key={label}
             className={`text-center text-[11px] font-medium ${
               i === 6
-                ? 'text-red-500'
+                ? 'text-red-600 dark:text-red-400'
                 : i === 5
-                  ? 'text-blue-500'
-                  : 'text-gray-400 dark:text-zinc-500'
+                  ? 'text-blue-600 dark:text-blue-400'
+                  : 'text-gray-500 dark:text-zinc-400'
             }`}
           >
             {label}
@@ -193,7 +193,7 @@ export default function TeamMonthCalendar({
                   </span>
                 ))}
                 {hiddenCount > 0 && (
-                  <span className="text-[11px] leading-[15px] text-gray-400 dark:text-zinc-500 px-1">
+                  <span className="text-[11px] leading-[15px] text-gray-500 dark:text-zinc-400 px-1">
                     +{hiddenCount}건
                   </span>
                 )}

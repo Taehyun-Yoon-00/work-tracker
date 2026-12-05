@@ -150,7 +150,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
           <button
             onClick={onClose}
             aria-label="메뉴 닫기"
-            className="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
+            className="w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
           >
             <X size={16} strokeWidth={1.75} />
           </button>

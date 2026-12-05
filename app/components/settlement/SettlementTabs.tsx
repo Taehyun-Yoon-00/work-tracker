@@ -30,9 +30,9 @@ export default function SettlementTabs({ value, onChange, isAdmin }: Props) {
             onClick={() => t.enabled && onChange(t.key)}
             className={`flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-medium border-b-2 -mb-px transition ${
               !t.enabled
-                ? 'border-transparent text-gray-300 dark:text-zinc-600 cursor-not-allowed'
+                ? 'border-transparent text-gray-500 dark:text-zinc-400 cursor-not-allowed'
                 : active
-                  ? 'border-blue-500 text-blue-500 font-semibold'
+                  ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-semibold'
                   : 'border-transparent text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-200'
             }`}
           >

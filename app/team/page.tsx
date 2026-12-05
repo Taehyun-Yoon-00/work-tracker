@@ -160,7 +160,7 @@ export default function MyOrgEntryPage() {
                     {d.divisionName}
                   </p>
                 </div>
-                <span className="text-gray-300 dark:text-zinc-600 shrink-0 ml-2">›</span>
+                <span className="text-gray-500 dark:text-zinc-400 shrink-0 ml-2">›</span>
               </button>
             ))}
           </div>

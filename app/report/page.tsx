@@ -237,7 +237,7 @@ export default function ReportPage() {
             <button
               onClick={() => moveMonth(-1)}
               aria-label="이전 달"
-              className="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
+              className="w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
             >
               ‹
             </button>
@@ -271,7 +271,7 @@ export default function ReportPage() {
             <button
               onClick={() => moveMonth(1)}
               aria-label="다음 달"
-              className="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
+              className="w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
             >
               ›
             </button>
@@ -289,7 +289,7 @@ export default function ReportPage() {
             ))}
           </div>
           {exportMessage && (
-            <p className="text-xs text-red-500 text-center mt-2">{exportMessage}</p>
+            <p className="text-xs text-red-600 dark:text-red-400 text-center mt-2">{exportMessage}</p>
           )}
         </div>
 
@@ -336,7 +336,7 @@ export default function ReportPage() {
                       <p className="text-xs text-gray-500 dark:text-zinc-400 mt-2">업로드 중...</p>
                     )}
                     {templateMessage?.kind === kind && (
-                      <p className="text-xs text-blue-500 mt-2">{templateMessage.text}</p>
+                      <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">{templateMessage.text}</p>
                     )}
                   </div>
                 )

@@ -46,7 +46,7 @@ function DateField({
           className="sm:hidden flex items-center justify-between gap-1 h-[38px] px-3 border rounded-lg text-sm bg-white dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
         >
           <span className="truncate">{valid ? dayjs(value).format('YYYY-MM-DD') : '날짜 선택'}</span>
-          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-gray-400 dark:text-zinc-400" />
+          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-gray-500 dark:text-zinc-400" />
         </div>
         <input
           type="date"
@@ -235,7 +235,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
       </div>
       {places.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-gray-400 dark:text-zinc-500">
+          <span className="text-[11px] text-gray-500 dark:text-zinc-400">
             {target === 'stay' ? '출발지로' : '도착지로'}
           </span>
           {places.map((p) => (

@@ -178,7 +178,8 @@ export default function ApprovalDetailModal({
                       {email}
                       <button
                         onClick={() => onRemoveCc(email)}
-                        className="text-blue-400 hover:text-blue-600"
+                        aria-label={`${email} 참조 삭제`}
+                        className="text-blue-700 dark:text-blue-300 hover:text-blue-900"
                       >
                         ×
                       </button>
@@ -195,7 +196,7 @@ export default function ApprovalDetailModal({
                         {email}
                         <button
                           onClick={() => onRemoveExistingCc(email)}
-                          className="text-gray-400 hover:text-red-400 ml-0.5"
+                          className="text-gray-500 hover:text-red-400 ml-0.5"
                         >
                           ×
                         </button>

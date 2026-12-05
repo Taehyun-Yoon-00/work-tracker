@@ -40,7 +40,7 @@ export default function DayScheduleModal({
   // 화살표 버튼은 모달 카드 안쪽 양 끝에, 카드 높이의 가운데에 둔다. 버튼 모양이 따로 보이지 않도록
   // 배경을 모달 배경색과 같게 하고, 폭이 좁은 직사각형으로 만들어 < > 모양만 보이게 한다.
   const navButtonClass =
-    'absolute top-1/2 -translate-y-1/2 w-6 h-12 rounded-none bg-white dark:bg-zinc-800 text-gray-400 dark:text-zinc-500 flex items-center justify-center hover:text-gray-700 dark:hover:text-zinc-200'
+    'absolute top-1/2 -translate-y-1/2 w-6 h-12 rounded-none bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 flex items-center justify-center hover:text-gray-700 dark:hover:text-zinc-200'
 
   return (
     <div
@@ -82,14 +82,14 @@ export default function DayScheduleModal({
             // 목록 폰트(text-base) 두 글자 폭(2rem)만큼 안쪽으로 들여 쓴다.
             <div className="flex gap-4 pl-8">
               <div className="flex-1 min-w-0">
-                <p className="text-base font-semibold text-orange-500 mb-1">휴가</p>
+                <p className="text-base font-semibold text-orange-700 dark:text-orange-400 mb-1">휴가</p>
                 {vacations.length === 0 ? (
                   <p className="text-xs text-gray-500 dark:text-zinc-400">없음</p>
                 ) : (
                   vacations.map((v) => (
                     <div key={v.id} className="flex items-center gap-1 mb-1">
                       <p className="text-base font-medium dark:text-zinc-200">{v.name}</p>
-                      <p className="text-[13px] text-orange-400">{v.label}</p>
+                      <p className="text-[13px] text-orange-700 dark:text-orange-400">{v.label}</p>
                     </div>
                   ))
                 )}

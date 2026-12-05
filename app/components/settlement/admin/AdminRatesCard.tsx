@@ -177,7 +177,7 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
         )}
       </div>
       {isNew && (
-        <p className="text-[11px] text-gray-400 dark:text-zinc-500 -mt-1">
+        <p className="text-[11px] text-gray-500 dark:text-zinc-400 -mt-1">
           정산월 기준이에요. 예) 2027년 1월 = 2026.12.16~2027.1.15 정산분부터 적용. 값은 가장 최근
           단가표를 복사해서 시작해요.
         </p>
@@ -199,7 +199,7 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
               return (
                 <tr key={label}>
                   <td className="pr-2 py-1 whitespace-nowrap dark:text-zinc-200">
-                    {label} <span className="text-[10px] text-gray-400">({rank})</span>
+                    {label} <span className="text-[10px] text-gray-500">({rank})</span>
                   </td>
                   {(['a', 'b', 'allowance'] as const).map((field) => (
                     <td key={field} className="px-1 py-1">
@@ -219,7 +219,7 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-gray-400 dark:text-zinc-500">
+      <p className="text-[11px] text-gray-500 dark:text-zinc-400">
         일당은 숙박(A/B)이 있는 날에만 붙어요. 금액 단위는 원이에요.
       </p>
 
@@ -232,20 +232,20 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
             type="button"
             disabled={busy}
             onClick={remove}
-            className="text-xs px-3 py-1.5 rounded-lg text-red-500 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/60 disabled:opacity-50"
+            className="text-xs px-3 py-1.5 rounded-lg text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/60 disabled:opacity-50"
           >
             이 단가표 삭제
           </button>
         )}
       </div>
       {!isNew && (
-        <p className="text-[11px] text-gray-400 dark:text-zinc-500">
+        <p className="text-[11px] text-gray-500 dark:text-zinc-400">
           기존 단가표를 고쳐 저장하면 그 단가표가 적용되는 모든 달의 금액이 바뀌어요. 지난 달은 그대로
           두려면 &lsquo;새 단가표 추가&rsquo;를 쓰세요.
         </p>
       )}
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-blue-500' : 'text-red-500'}`}>{message.text}</p>
+        <p className={`text-xs ${message.ok ? 'text-blue-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
     </section>
   )

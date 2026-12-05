@@ -22,7 +22,7 @@ export default function SettlementAdmin() {
       )}
       {status === 'error' && (
         <div className="text-center py-6 space-y-3">
-          <p className="text-sm text-red-500">
+          <p className="text-sm text-red-600 dark:text-red-400">
             단가표를 불러오지 못했어요.
             <span className="block text-xs mt-1">{error}</span>
           </p>
@@ -34,7 +34,7 @@ export default function SettlementAdmin() {
       {status === 'ready' && (
         <>
           {refreshError && (
-            <p className="text-xs text-red-500">
+            <p className="text-xs text-red-600 dark:text-red-400">
               저장은 됐지만 최신 값을 다시 불러오지 못했어요. 화면의 값이 오래됐을 수 있어요. ({refreshError}){' '}
               <button type="button" onClick={reload} className="underline">
                 다시 불러오기

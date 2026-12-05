@@ -1136,7 +1136,7 @@ export default function Home() {
                 aria-pressed={vacation === type}
                 className={`min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center justify-center gap-0.5 ${
                   dayLoadError
-                    ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
+                    ? 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-not-allowed'
                     : vacation === type
                     ? 'bg-orange-700 text-white dark:bg-orange-700 dark:text-orange-50'
                     : 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/25'
@@ -1154,7 +1154,7 @@ export default function Home() {
                 isRemote && !dayLoadError
                   ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
                   : isAnnualVacation || dayLoadError
-                    ? 'bg-gray-100 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500 cursor-not-allowed'
+                    ? 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-not-allowed'
                     : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25'
               }`}
             >

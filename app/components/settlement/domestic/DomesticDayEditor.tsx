@@ -120,7 +120,7 @@ export default function DomesticDayEditor({
         </datalist>
         {places.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 mt-2">
-            <span className="text-[11px] text-gray-400 dark:text-zinc-500">
+            <span className="text-[11px] text-gray-500 dark:text-zinc-400">
               {target === 'from' ? '출발지로' : '도착지로'}
             </span>
             {places.map((p) => (
@@ -231,7 +231,7 @@ export default function DomesticDayEditor({
             }
           />
         </div>
-        <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
+        <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1">
           비워 두면 앞선 기록에서 이어서 계산해요. 운전주보에 적지 않은 주행 때문에 계기판이
           달라졌다면 그 다음 운행일에 새 값을 입력하세요. 그 날부터 다시 계산해요.
         </p>
@@ -261,12 +261,12 @@ export default function DomesticDayEditor({
               />
               {s.label}
               {entry.showRoute[s.key] === undefined && (
-                <span className="text-[10px] text-gray-400 dark:text-zinc-500">자동</span>
+                <span className="text-[10px] text-gray-500 dark:text-zinc-400">자동</span>
               )}
             </label>
           ))}
         </div>
-        <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-1.5">
+        <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1.5">
           숙박이 있으면 출장여비, 교통비가 있으면 교통비, 주행거리가 있으면 운전주보에 자동으로 적혀요.
           {!hasRoute && ' (출발지/도착지가 비어 있으면 어느 시트에도 적히지 않아요)'}
         </p>
@@ -284,7 +284,7 @@ export default function DomesticDayEditor({
         <button
           type="button"
           onClick={onClear}
-          className="text-xs px-3 py-1.5 rounded-lg text-red-500 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/60"
+          className="text-xs px-3 py-1.5 rounded-lg text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/60"
         >
           이 날 비우기
         </button>

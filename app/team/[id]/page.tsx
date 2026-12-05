@@ -227,7 +227,7 @@ export default function TeamDetailPage() {
             </p>
             <button
               onClick={() => router.push('/team')}
-              className="text-sm text-blue-500 hover:underline mt-3"
+              className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-3"
             >
               내 소속으로 돌아가기
             </button>
@@ -329,7 +329,7 @@ export default function TeamDetailPage() {
                   </div>
                   <div className="border-t border-gray-100 dark:border-zinc-800" />
                   {deptScope!.directMembers.length === 0 ? (
-                    <p className="text-xs text-gray-300 dark:text-zinc-600 py-2">없음</p>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400 py-2">없음</p>
                   ) : (
                     <div className="divide-y divide-gray-50 dark:divide-zinc-900/60">
                       {deptScope!.directMembers.map((m) => (
@@ -341,7 +341,7 @@ export default function TeamDetailPage() {
                             </span>
                           )}
                           {m.isHead && (
-                            <span className="text-[11px] text-blue-500 shrink-0">부장</span>
+                            <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">부장</span>
                           )}
                         </div>
                       ))}
@@ -372,7 +372,7 @@ export default function TeamDetailPage() {
                               </span>
                             )}
                             {m.isHead && (
-                              <span className="text-[11px] text-blue-500 shrink-0">팀장</span>
+                              <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">팀장</span>
                             )}
                           </div>
                         ))}
@@ -394,7 +394,7 @@ export default function TeamDetailPage() {
                   {m.position && (
                     <span className="text-xs text-gray-500 dark:text-zinc-400">{m.position}</span>
                   )}
-                  {m.isHead && <span className="text-[11px] text-blue-500 shrink-0">팀장</span>}
+                  {m.isHead && <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">팀장</span>}
                 </div>
               ))}
             </div>

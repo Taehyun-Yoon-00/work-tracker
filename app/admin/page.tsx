@@ -234,7 +234,7 @@ export default function AdminPage() {
         </div>
 
         {message && (
-          <div className="bg-blue-50 dark:bg-blue-950 text-blue-500 text-sm rounded-lg p-3 mb-4 text-center">
+          <div className="bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 text-sm rounded-lg p-3 mb-4 text-center">
             {message}
           </div>
         )}
@@ -287,7 +287,7 @@ export default function AdminPage() {
                     </span>
                   )}
                   {generalAdminIds.has(profile.id) && (
-                    <span className="text-[11px] bg-blue-50 dark:bg-blue-950 text-blue-500 px-2 py-0.5 rounded-full">
+                    <span className="text-[11px] bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full">
                       총괄 관리자
                     </span>
                   )}
@@ -300,7 +300,7 @@ export default function AdminPage() {
                   className={`text-xs px-2 py-1 rounded-lg ${
                     profile.is_master
                       ? 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200'
-                      : 'bg-red-50 dark:bg-red-950 text-red-500 hover:bg-red-100'
+                      : 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400 hover:bg-red-100'
                   }`}
                 >
                   {profile.is_master ? '마스터 해제' : '마스터 지정'}
@@ -310,7 +310,7 @@ export default function AdminPage() {
                   className={`text-xs px-2 py-1 rounded-lg ${
                     generalAdminIds.has(profile.id)
                       ? 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200'
-                      : 'bg-blue-50 dark:bg-blue-950 text-blue-500 hover:bg-blue-100'
+                      : 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 hover:bg-blue-100'
                   }`}
                 >
                   {generalAdminIds.has(profile.id) ? '총괄 관리자 해제' : '총괄 관리자 지정'}
@@ -319,7 +319,7 @@ export default function AdminPage() {
                   <>
                     <button
                       onClick={() => confirmResetPassword(profile)}
-                      className="text-xs px-2 py-1 rounded-lg bg-yellow-50 dark:bg-yellow-950 text-yellow-600 dark:text-yellow-400 hover:bg-yellow-100"
+                      className="text-xs px-2 py-1 rounded-lg bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-400 hover:bg-yellow-100"
                     >
                       비밀번호 초기화
                     </button>
@@ -376,7 +376,7 @@ export default function AdminPage() {
                   </div>
                   <button
                     onClick={() => handleDeleteHoliday(h.id)}
-                    className="text-xs text-red-500 hover:underline"
+                    className="text-xs text-red-600 dark:text-red-400 hover:underline"
                   >
                     삭제
                   </button>

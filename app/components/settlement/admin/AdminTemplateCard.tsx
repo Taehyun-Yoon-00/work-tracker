@@ -62,7 +62,7 @@ export default function AdminTemplateCard() {
 
       <div className="rounded-lg bg-gray-50 dark:bg-zinc-900/40 border border-gray-200 dark:border-zinc-700 p-3 text-sm">
         {info === undefined ? (
-          <span className="text-gray-400">불러오는 중...</span>
+          <span className="text-gray-500">불러오는 중...</span>
         ) : info ? (
           <>
             <p className="font-medium dark:text-zinc-200 break-all">{info.filename}</p>
@@ -71,7 +71,7 @@ export default function AdminTemplateCard() {
             </p>
           </>
         ) : (
-          <span className="text-orange-500">아직 업로드된 양식이 없어요. 업로드 전에는 엑셀 출력을 할 수 없어요.</span>
+          <span className="text-orange-700 dark:text-orange-400">아직 업로드된 양식이 없어요. 업로드 전에는 엑셀 출력을 할 수 없어요.</span>
         )}
       </div>
 
@@ -89,10 +89,10 @@ export default function AdminTemplateCard() {
         {uploading ? '업로드 중...' : '새 양식 업로드 (.xlsx)'}
       </Button>
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-blue-500' : 'text-red-500'}`}>{message.text}</p>
+        <p className={`text-xs ${message.ok ? 'text-blue-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
 
-      <ul className="text-[11px] text-gray-400 dark:text-zinc-500 space-y-0.5 list-disc pl-4">
+      <ul className="text-[11px] text-gray-500 dark:text-zinc-400 space-y-0.5 list-disc pl-4">
         <li>
           .xls 양식은 Excel에서 &lsquo;다른 이름으로 저장 → Excel 통합 문서(.xlsx)&rsquo;로 저장한 뒤 올려
           주세요.

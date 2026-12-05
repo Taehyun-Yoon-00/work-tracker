@@ -83,7 +83,7 @@ export default function ApprovalCard({
             </p>
           )}
           {req.status === 'rejected' && req.rejected_at && (
-            <p className="text-xs text-red-400 mt-0.5">
+            <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">
               반려일: {dayjs(req.rejected_at).format('YYYY-MM-DD HH:mm')}
             </p>
           )}

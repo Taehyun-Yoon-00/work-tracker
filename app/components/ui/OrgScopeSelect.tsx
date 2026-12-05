@@ -67,7 +67,7 @@ export default function OrgScopeSelect({
     // 선택지가 하나뿐이면 굳이 드롭다운을 열 필요가 없다 — 조작 없이 바로 보여준다.
     return (
       <div className="flex items-center gap-2 pl-8 pr-3 py-1.5 text-sm rounded-lg border border-transparent text-gray-700 dark:text-zinc-200 relative min-w-[160px]">
-        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300 dark:text-zinc-600">
+        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400">
           <Search size={14} strokeWidth={1.75} />
         </span>
         {value?.label || placeholder}
@@ -82,7 +82,7 @@ export default function OrgScopeSelect({
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center gap-2 pl-8 pr-3 py-1.5 text-sm border border-gray-200 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-700 dark:text-zinc-200 relative hover:border-gray-300 dark:hover:border-zinc-500 transition"
       >
-        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300 dark:text-zinc-600 pointer-events-none">
+        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400 pointer-events-none">
           <Search size={14} strokeWidth={1.75} />
         </span>
         <span className="flex-1 text-left truncate">{value?.label || placeholder}</span>
@@ -98,7 +98,7 @@ export default function OrgScopeSelect({
       {open && (
         <div className="absolute z-20 mt-1 w-full min-w-[260px] bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg overflow-hidden">
           <div className="relative border-b border-gray-100 dark:border-zinc-700">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300 dark:text-zinc-600 pointer-events-none">
+            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400 pointer-events-none">
               <Search size={14} strokeWidth={1.75} />
             </span>
             <input
@@ -128,7 +128,7 @@ export default function OrgScopeSelect({
                       }}
                       className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-gray-50 dark:hover:bg-zinc-700 ${
                         isSelected
-                          ? 'text-blue-500 font-medium'
+                          ? 'text-blue-600 dark:text-blue-400 font-medium'
                           : 'text-gray-700 dark:text-zinc-200'
                       }`}
                     >
