@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
@@ -153,6 +153,9 @@ export default function OrgPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('structure')
   const [search, setSearch] = useState('')
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
+  // 메뉴 항목은 메뉴가 닫히며 사라지므로, 메뉴에서 연 모달은 닫힐 때 이 ⋮ 버튼으로 포커스를 돌려준다
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const focusMenuTrigger = () => menuTriggerRef.current?.focus()
 
   const [modal, setModal] = useState<ModalState>(null)
   const [modalInput, setModalInput] = useState('')
@@ -616,6 +619,7 @@ export default function OrgPage() {
 
   // ---------- 모달 열기/닫기 ----------
   const openModal = (m: ModalState) => {
+    if (menuOpenId) focusMenuTrigger()
     setModal(m)
     setModalInput('')
     setModalUserId('')
@@ -1058,6 +1062,7 @@ export default function OrgPage() {
   }
 
   const confirmDeleteDivision = (division: DivisionRow) => {
+    focusMenuTrigger()
     const deptCount = departmentsOfDivision(division.id).length
     const memberCount = headcountOfDivision(division.id)
     const warning =
@@ -1095,6 +1100,7 @@ export default function OrgPage() {
   }
 
   const confirmDeleteTeam = (team: TeamRow) => {
+    focusMenuTrigger()
     const memberCount = membersOfTeam(team.id).length
     const warning =
       memberCount > 0 ? (
@@ -1130,6 +1136,7 @@ export default function OrgPage() {
   }
 
   const confirmDeleteDepartment = (department: DepartmentRow) => {
+    focusMenuTrigger()
     const teamCount = teamsInDept(department.id).length
     const memberCount = headcountOfDept(department.id)
     const warning =
@@ -1391,8 +1398,11 @@ export default function OrgPage() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
+                    menuTriggerRef.current = e.currentTarget
                     setMenuOpenId(menuOpenId === `div-${division.id}` ? null : `div-${division.id}`)
                   }}
+                  aria-label={`${division.name} 부문 메뉴`}
+                  aria-expanded={menuOpenId === `div-${division.id}`}
                   className="text-gray-500 dark:text-zinc-400 px-1.5 py-1.5"
                 >
                   ⋮
@@ -1866,10 +1876,13 @@ export default function OrgPage() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
+                    menuTriggerRef.current = e.currentTarget
                     setMenuOpenId(
                       menuOpenId === `dept-${department.id}` ? null : `dept-${department.id}`
                     )
                   }}
+                  aria-label={`${department.name} 부서 메뉴`}
+                  aria-expanded={menuOpenId === `dept-${department.id}`}
                   className="text-gray-500 dark:text-zinc-400 px-1.5 py-1.5"
                 >
                   ⋮
@@ -2394,8 +2407,11 @@ export default function OrgPage() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
+                    menuTriggerRef.current = e.currentTarget
                     setMenuOpenId(menuOpenId === `team-${team.id}` ? null : `team-${team.id}`)
                   }}
+                  aria-label={`${team.name} 팀 메뉴`}
+                  aria-expanded={menuOpenId === `team-${team.id}`}
                   className="text-gray-500 dark:text-zinc-400 px-1.5 py-1.5"
                 >
                   ⋮

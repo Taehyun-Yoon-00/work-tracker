@@ -18,10 +18,27 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(open: bool
     onCloseRef.current = onClose
   })
 
+  // 창 안 입력칸의 autoFocus가 이 훅보다 먼저 포커스를 가져가므로, 열릴 때의 activeElement는
+  // 창을 연 요소가 아닐 수 있다. 최근 포커스 기록에서 이 창 밖의 요소를 찾아 연 요소로 삼는다.
+  const recentFocusRef = useRef<HTMLElement[]>([])
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      recentFocusRef.current = [e.target as HTMLElement, ...recentFocusRef.current].slice(0, 3)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    return () => document.removeEventListener('focusin', onFocusIn)
+  }, [])
+
   useEffect(() => {
     if (!open) return
-    const opener = document.activeElement as HTMLElement | null
-    ref.current?.focus()
+    const dialog = ref.current
+    const active = document.activeElement as HTMLElement | null
+    const opener =
+      active && active !== document.body && !dialog?.contains(active)
+        ? active
+        : (recentFocusRef.current.find((el) => !dialog?.contains(el)) ?? null)
+    // autoFocus로 이미 창 안에 포커스가 있으면 그대로 두고, 아니면 창으로 옮긴다
+    if (!dialog?.contains(active)) dialog?.focus()
 
     const onKeyDown = (e: KeyboardEvent) => {
       const dialog = ref.current
