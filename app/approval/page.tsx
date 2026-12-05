@@ -122,7 +122,28 @@ function ApprovalPageContent() {
       setUser(user)
       const scope = await initViewerScope(user.id)
       fetchRequests(user.id, dateRangeStart, dateRangeEnd, scope)
-      fetchMySources(user.id)
+      fetchMySources(user.id).then((sources) => {
+        // 근무기록 화면의 결재 요청 링크(?new=holiday&date=2026-12-05)로 들어오면, 유형·날짜를 채운 요청 창을 연다.
+        // 결재자 조회에 소속이 필요해서 소속을 불러온 뒤에 연다(소속이 없으면 창 안에서 안내된다). 새로고침해도 다시 열리지 않게 주소에서 지운다.
+        const type = searchParams.get('new')
+        if (type !== 'vacation' && type !== 'remote' && type !== 'holiday') return
+        const date = searchParams.get('date')
+        const vacationType = searchParams.get('vacationType')
+        setEditingRequestId(null)
+        setRequestType(type)
+        setDateGroups([
+          {
+            dates: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [date] : [],
+            vacationType:
+              vacationType && ['annual', 'morning', 'afternoon', 'special'].includes(vacationType)
+                ? vacationType
+                : 'annual',
+          },
+        ])
+        setStep(2)
+        setShowRequestModal(true)
+        router.replace('/approval')
+      })
       supabase
         .from('departments')
         .select('id, name')

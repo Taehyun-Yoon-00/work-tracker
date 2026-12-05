@@ -99,3 +99,8 @@ export function reportInsideName(
 ): string {
   return profile?.name_hanja?.trim() || displayName(profile, fallback)
 }
+
+/** 근무 구분 표시 문구. DB 값은 '청구안건'(붙여 씀)이고 화면에서는 띄어 쓴다. 화면은 모두 이 함수를 거친다. */
+export function categoryLabel(category: string) {
+  return category === '청구안건' ? '청구 안건' : category
+}

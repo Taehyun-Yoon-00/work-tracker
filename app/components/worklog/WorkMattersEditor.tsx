@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { X, Check, AlertCircle } from 'lucide-react'
 import {
   MatterFields,
@@ -8,9 +8,13 @@ import {
   getFieldSuggestions,
   removeMatterPreset,
   removeFieldSuggestion,
+  snapshotMatterHistory,
+  restoreMatterHistory,
+  type MatterHistorySnapshot,
 } from '../../lib/matterHistory'
 // 카테고리 정의는 DB CHECK 제약과 짝을 이루므로 lib/types.ts가 원본이다.
 import { ALL_CATEGORIES } from '../../lib/types'
+import { categoryLabel } from '../../lib/labels'
 import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_SKIN } from '../ui/field'
 import Button from '../ui/Button'
 import { formatHours } from '../../lib/workTime'
@@ -36,8 +40,8 @@ export function emptyMatterEntry(defaultCategory: WorkCategory = '수주', hours
 
 // 업무 장소·작업 내용은 둘 중 하나가 필수라 늘 보이고, 작업 구분·코스트코드는 선택이라 처음엔 접어 둔다.
 const REQUIRED_FIELDS: { key: keyof MatterFields; label: string; placeholder: string }[] = [
-  { key: 'place', label: '업무 장소', placeholder: '예: 사내, 고객사' },
-  { key: 'content', label: '작업 내용 / 기종명', placeholder: '예: 관련장치 없음' },
+  { key: 'place', label: '업무 장소 (둘 중 하나)', placeholder: '예: 사내, 고객사' },
+  { key: 'content', label: '작업 내용 / 기종명 (둘 중 하나)', placeholder: '예: 관련장치 없음' },
 ]
 const OPTIONAL_FIELDS: { key: keyof MatterFields; label: string; placeholder: string }[] = [
   { key: 'division', label: '작업 구분 (선택)', placeholder: '예: CS, 설치' },
@@ -80,14 +84,35 @@ export default function WorkMattersEditor({
   const [optionalOpen, setOptionalOpen] = useState<Set<string>>(() => new Set())
   const [suggestionTick, setSuggestionTick] = useState(0)
 
+  // 최근 사용 안건·입력 이력은 X 한 번에 지워진다. 잘못 누른 경우를 위해 잠깐 되돌리기를 보여 준다.
+  const [lastRemoved, setLastRemoved] = useState<{ label: string; snapshot: MatterHistorySnapshot } | null>(null)
+  const removedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const rememberRemoval = (label: string) => {
+    const snapshot = snapshotMatterHistory()
+    if (removedTimer.current) clearTimeout(removedTimer.current)
+    removedTimer.current = setTimeout(() => setLastRemoved(null), 8000)
+    return () => setLastRemoved({ label, snapshot })
+  }
+  const undoRemoval = () => {
+    if (!lastRemoved) return
+    restoreMatterHistory(lastRemoved.snapshot)
+    setPresets(getMatterPresets())
+    setSuggestionTick((t) => t + 1)
+    setLastRemoved(null)
+  }
+
   const handleDeletePreset = (p: MatterFields) => {
+    const done = rememberRemoval(p.content || p.place || '안건')
     removeMatterPreset(p)
     setPresets(getMatterPresets())
+    done()
   }
 
   const handleDeleteFieldSuggestion = (field: keyof MatterFields, value: string) => {
+    const done = rememberRemoval(value)
     removeFieldSuggestion(field, value)
     setSuggestionTick((t) => t + 1)
+    done()
   }
 
   const updateEntry = (key: string, patch: Partial<MatterEntry>) => {
@@ -151,7 +176,7 @@ export default function WorkMattersEditor({
               >
                 {ALL_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c === '청구안건' ? '청구 안건' : c}
+                    {categoryLabel(c)}
                   </option>
                 ))}
               </select>
@@ -174,7 +199,7 @@ export default function WorkMattersEditor({
                   type="button"
                   onClick={() => removeEntry(entry.key)}
                   className="shrink-0 -mr-2 w-10 h-10 flex items-center justify-center rounded-lg text-gray-500 dark:text-zinc-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-zinc-700"
-                  aria-label="안건 삭제"
+                  aria-label={`안건 ${idx + 1}(${categoryLabel(entry.category)}) 삭제`}
                 >
                   <X size={14} strokeWidth={1.75} />
                 </button>
@@ -211,10 +236,10 @@ export default function WorkMattersEditor({
                             <button
                               type="button"
                               onClick={() => handleDeletePreset(p)}
-                              aria-label="최근 사용 안건 삭제"
+                              aria-label={`최근 사용 안건 "${p.content || p.place || '안건'}" 삭제`}
                               className="w-6 h-6 -my-1 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:text-red-600 hover:bg-gray-200 dark:hover:bg-zinc-600"
                             >
-                              <X size={9} strokeWidth={2} />
+                              <X size={12} strokeWidth={2} aria-hidden="true" />
                             </button>
                           )}
                         </span>
@@ -223,8 +248,12 @@ export default function WorkMattersEditor({
                   </div>
                 )}
                 {/* 필수 규칙은 한 줄로 늘 보여 주고, 막혔을 때 오류 문구를 따로 덧붙인다(무엇이 선택인지 사라지지 않게) */}
-                <p className="mb-2.5 text-xs break-keep text-gray-600 dark:text-zinc-400">
-                  장소나 작업 내용 중 하나는 필수예요 · 리포트 화면에서 내려받는 청구 안건 엑셀(서포트리스트)에 그대로 들어가요
+                {/* 규칙(무엇을 꼭 넣어야 하는지)과 용도(어디에 쓰이는지)를 나눠 쓴다. 용어 "서포트리스트"는 리포트 화면의 버튼 이름이다. */}
+                <p className="text-xs font-medium break-keep text-gray-700 dark:text-zinc-300">
+                  업무 장소와 작업 내용 중 하나는 꼭 입력해 주세요.
+                </p>
+                <p className="mt-0.5 mb-2.5 text-xs break-keep text-gray-600 dark:text-zinc-400">
+                  입력한 내용은 리포트 화면의 청구 안건 엑셀(서포트리스트)에 그대로 들어가요.
                 </p>
                 {billingError && (
                   <p role="alert" className="mb-2.5 text-sm text-red-600 dark:text-red-400">
@@ -271,8 +300,22 @@ export default function WorkMattersEditor({
         })}
       </div>
 
+      {lastRemoved && (
+        <p role="status" className="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-zinc-300">
+          <span className="min-w-0 break-keep">&ldquo;{lastRemoved.label}&rdquo; 항목을 지웠어요.</span>
+          <button
+            type="button"
+            onClick={undoRemoval}
+            className="shrink-0 inline-flex min-h-6 items-center font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-300"
+          >
+            되돌리기
+          </button>
+        </p>
+      )}
+
+      {/* 안건은 보통 1개라, 추가 버튼은 출퇴근 입력보다 눈에 띄지 않게 왼쪽 정렬 텍스트 버튼으로 둔다 */}
       {!disabled && (
-        <Button type="button" variant="tint" fullWidth onClick={addEntry} className="mt-2">
+        <Button type="button" variant="ghost" size="sm" onClick={addEntry} className="mt-2 -ml-3">
           + 안건 추가
         </Button>
       )}
@@ -373,10 +416,10 @@ function MatterField({
                 <button
                   type="button"
                   onClick={() => onDeleteSuggestion(s)}
-                  aria-label="이력 삭제"
+                  aria-label={`${label} 입력 이력 "${s}" 삭제`}
                   className="w-6 h-6 -my-1 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:text-red-600 hover:bg-gray-200 dark:hover:bg-zinc-600"
                 >
-                  <X size={10} strokeWidth={2} />
+                  <X size={12} strokeWidth={2} aria-hidden="true" />
                 </button>
               )}
             </span>

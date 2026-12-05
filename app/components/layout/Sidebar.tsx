@@ -82,7 +82,7 @@ export default function Sidebar() {
                     key={a.key}
                     onClick={() => nav.push(a.path)}
                     aria-current={active ? 'page' : undefined}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] truncate transition ${
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-sm truncate transition ${
                       active
                         ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'
                         : 'text-gray-500 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-700/50'
@@ -136,7 +136,7 @@ export default function Sidebar() {
           return (
             <div key={idx}>
               {group.title && (
-                <p className="px-3 mb-1.5 text-[11px] font-semibold text-gray-500 dark:text-zinc-400 tracking-wide">
+                <p className="px-3 mb-1.5 text-xs font-semibold text-gray-500 dark:text-zinc-400 tracking-wide">
                   {group.title}
                 </p>
               )}

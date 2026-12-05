@@ -79,7 +79,7 @@ export default function VacationStatusCard({ userId, refreshKey, onLinkClick }: 
           <Link
             href="/mypage"
             onClick={onLinkClick}
-            className="font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+            className="inline-flex min-h-6 items-center font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
           >
             마이페이지에서 입력하기
           </Link>

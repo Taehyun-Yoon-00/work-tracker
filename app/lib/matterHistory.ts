@@ -103,3 +103,20 @@ export function recordMatterUsage(matter: MatterFields) {
   saveMatterPreset(matter)
   saveFieldValues(matter)
 }
+
+// ── 삭제 되돌리기 ──────────────────────────────────────────────
+// 최근 사용 안건·입력 이력은 X 한 번에 지워지므로, 지우기 직전 상태를 받아 두었다가 그대로 되돌린다.
+export type MatterHistorySnapshot = { presets: string | null; fields: string | null }
+
+export function snapshotMatterHistory(): MatterHistorySnapshot {
+  if (typeof window === 'undefined') return { presets: null, fields: null }
+  return { presets: localStorage.getItem(PRESETS_KEY), fields: localStorage.getItem(FIELD_HISTORY_KEY) }
+}
+
+export function restoreMatterHistory(snapshot: MatterHistorySnapshot) {
+  if (typeof window === 'undefined') return
+  const write = (key: string, value: string | null) =>
+    value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value)
+  write(PRESETS_KEY, snapshot.presets)
+  write(FIELD_HISTORY_KEY, snapshot.fields)
+}

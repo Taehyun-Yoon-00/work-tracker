@@ -1,4 +1,5 @@
 import { formatHours } from '../../lib/workTime'
+import { categoryLabel } from '../../lib/labels'
 import type { MatterEntry } from './WorkMattersEditor'
 
 interface DaySummaryProps {
@@ -66,7 +67,7 @@ export default function DaySummary({
               <li key={m.key} className="flex items-baseline justify-between gap-3 py-2 text-sm">
                 <span className="min-w-0">
                   <span className="dark:text-zinc-200">
-                    {m.category === '청구안건' ? '청구 안건' : m.category}
+                    {categoryLabel(m.category)}
                   </span>
                   {detail && (
                     <span className="block line-clamp-2 break-words text-xs text-gray-600 dark:text-zinc-400">

@@ -272,6 +272,7 @@ Untitled UI처럼 카드도 아주 옅은 그림자(shadow-xs)와 안쪽 1px 테
 ### Dialogs
 - **Style:** 12px 모서리, 흰 바탕, xl 그림자, 뒤에 `gray-950/70` 막 + 6px 흐림. 열릴 때 `animate-dialog-in`.
 - **Behavior:** `useDialogA11y`로 포커스 이동·Esc 닫기·Tab 가두기·닫힌 뒤 연 버튼으로 복귀. 왼쪽 취소(secondary) · 오른쪽 확인(primary 또는 danger).
+- **세 갈래 확인창 (예외):** 저장 안 한 입력이 있을 때 이동·로그아웃처럼 선택지가 셋이면(`alternative` prop) PC·모바일 모두 버튼을 세로로 쌓는다. 위에서부터 권하는 순서: 확인(저장하고 이동, primary) → 대안(저장하지 않고 이동, danger-tint) → 취소(계속 입력, secondary, 기본 포커스). 가로 세 개는 버튼 이름이 길어 잘리고, 어느 쪽이 안전한지 순서로 읽히지 않아서다.
 
 ### Toast
 - **Style:** 진한 회색 알약(gray-700, 다크 zinc-600) + 흰 글자, 왼쪽 24px 상태 원(성공 green-700 체크·실패 red-600 X), lg 그림자. 성공은 `status`(polite), 실패는 `alert`(assertive)로 읽힌다.
