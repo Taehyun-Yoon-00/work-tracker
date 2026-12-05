@@ -220,7 +220,6 @@ export default function WorkMattersEditor({
                 value={entry.hours}
                 disabled={disabled}
                 onChange={(e) => updateHours(entry.key, e.target.value)}
-                placeholder="0"
                 aria-label={`안건 ${idx + 1} 시간`}
                 aria-invalid={hoursError || sumError || undefined}
                 aria-describedby={describedBy || undefined}
@@ -293,12 +292,9 @@ export default function WorkMattersEditor({
                     </div>
                   </div>
                 )}
-                {/* 필수 규칙은 한 줄로 늘 보여 주고, 막혔을 때 오류 문구를 따로 덧붙인다(무엇이 선택인지 사라지지 않게) */}
-                {/* 규칙(무엇을 꼭 넣어야 하는지)과 용도(어디에 쓰이는지)를 나눠 쓴다. 용어 "서포트리스트"는 리포트 화면의 버튼 이름이다. */}
-                <p className="text-xs font-medium break-keep text-gray-700 dark:text-zinc-300">
-                  업무 장소와 작업 내용 중 하나는 꼭 입력해 주세요.
-                </p>
-                <p className="mt-0.5 mb-2.5 text-xs break-keep text-gray-600 dark:text-zinc-400">
+                {/* 필수 규칙은 두 칸 레이블의 "(둘 중 하나)" 한 곳에서만 말하고, 여기는 용도만 적는다.
+                    저장이 막힌 뒤에만 오류 문구를 덧붙인다(같은 규칙을 세 번 말하지 않게). 용어 "서포트리스트"는 리포트 화면의 버튼 이름이다. */}
+                <p className="mb-2.5 text-xs break-keep text-gray-600 dark:text-zinc-400">
                   입력한 내용은 리포트 화면의 청구 안건 엑셀(서포트리스트)에 그대로 들어가요.
                 </p>
                 {billingError && (
@@ -369,9 +365,18 @@ export default function WorkMattersEditor({
 
       {/* 공수 합계가 총 근무시간과 맞아야 저장할 수 있다. 저장 전에 가장 많이 막히는 지점이라
           색만이 아니라 아이콘과 문구로 맞음·부족·초과를 알려 준다. */}
+      {/* 화면 낭독기에는 맞음·부족·초과가 바뀔 때만 알린다. 합계 줄 자체를 live로 두면 한 글자 칠 때마다 읽혀 시끄럽다. */}
+      <p className="sr-only" aria-live="polite">
+        {totalHours <= 0
+          ? ''
+          : matches
+            ? '공수 합계가 총 근무와 맞아요.'
+            : diff > 0
+              ? '공수 합계가 총 근무보다 부족해요.'
+              : '공수 합계가 총 근무보다 많아요.'}
+      </p>
       <p
         id={SUM_ID}
-        aria-live="polite"
         className={`mt-2 flex items-center justify-end gap-1.5 text-sm break-keep tabular-nums ${
           totalHours <= 0
             ? 'text-gray-600 dark:text-zinc-400'
@@ -430,8 +435,16 @@ function MatterField({
   onChange: (v: string) => void
   onDeleteSuggestion: (v: string) => void
 }) {
+  // 입력 이력 칩은 이 칸에 들어와 있을 때만 보인다(칸마다 늘 펼쳐 두면 칩이 수십 개 쌓인다)
+  const [focused, setFocused] = useState(false)
   return (
-    <div className="mb-2.5">
+    <div
+      className="mb-2.5"
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
+      }}
+    >
       <label className="block">
         <span className="text-xs text-gray-600 dark:text-zinc-400">{label}</span>
         <input
@@ -444,16 +457,18 @@ function MatterField({
           className={`${FIELD_CLASS} mt-1 w-full`}
         />
       </label>
-      {suggestions.length > 0 && (
+      {focused && !disabled && suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-1.5">
           {suggestions.map((s) => (
             <span
               key={s}
-              className="inline-flex items-center gap-2 pl-2 pr-1 py-0.5 rounded-full text-xs bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+              className="inline-flex items-center gap-2.5 pl-2.5 pr-1 py-1 rounded-full text-xs bg-white text-gray-600 ring-1 ring-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
             >
               <button
                 type="button"
                 disabled={disabled}
+                // 누르는 동안 입력칸 포커스를 잃지 않게 한다(잃으면 칩 목록이 먼저 닫혀 클릭이 빗나간다)
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onChange(s)}
                 className="hover:underline disabled:opacity-50"
               >
@@ -462,6 +477,7 @@ function MatterField({
               {!disabled && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onDeleteSuggestion(s)}
                   aria-label={`${label} 입력 이력 "${s}" 삭제`}
                   className="w-6 h-6 -my-1 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:text-red-600 hover:bg-gray-200 dark:hover:bg-zinc-600"

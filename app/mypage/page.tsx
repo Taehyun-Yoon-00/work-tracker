@@ -405,7 +405,7 @@ export default function MyPage() {
           {showDeleteSection && (
             <div className="mt-4 pt-4 border-t border-red-100 dark:border-red-900/40">
               <p className="text-sm text-gray-500 dark:text-zinc-400 mb-3">
-                탈퇴하면 모든 근무 기록, 휴가, 팀 정보가 삭제되며 복구할 수 없어요.
+                탈퇴하면 모든 근무기록, 휴가, 팀 정보가 삭제되며 복구할 수 없어요.
                 <br />
                 확인을 위해 이메일 주소를 입력해주세요.
               </p>
@@ -436,7 +436,7 @@ export default function MyPage() {
           tone="danger"
           busy={deleteLoading}
           title="정말로 탈퇴하시겠어요?"
-          description="모든 근무 기록, 휴가, 팀 정보가 삭제되며 복구할 수 없어요."
+          description="모든 근무기록, 휴가, 팀 정보가 삭제되며 복구할 수 없어요."
           confirmLabel="탈퇴"
           onCancel={() => setConfirmingDelete(false)}
           onConfirm={() => {

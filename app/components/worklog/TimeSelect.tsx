@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FIELD_SKIN } from '../ui/field'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
@@ -30,6 +31,9 @@ export default function TimeSelect({
   describedBy,
 }: TimeSelectProps) {
   const [hour = '', minute = ''] = value ? value.split(':') : []
+  // 시를 고르기 전에 분부터 고르면, 시를 "00"으로 채워 확정하지 않고 분만 기억해 둔다.
+  // (예전에는 00:30으로 확정돼 "퇴근이 출근보다 빨라요" 경고가 바로 떴다)
+  const [pendingMinute, setPendingMinute] = useState('')
   const selectClass = `min-h-10 flex-1 min-w-0 px-2 py-2 text-base sm:text-sm tabular-nums ${FIELD_SKIN}`
   const errorProps = {
     'aria-invalid': invalid || undefined,
@@ -43,7 +47,15 @@ export default function TimeSelect({
         aria-label={`${label} 시`}
         {...errorProps}
         value={hour}
-        onChange={(e) => onChange(`${e.target.value}:${minute || '00'}`)}
+        onChange={(e) => {
+          const h = e.target.value
+          if (!h) {
+            onChange('')
+            return
+          }
+          onChange(`${h}:${minute || pendingMinute || '00'}`)
+          setPendingMinute('')
+        }}
         disabled={disabled}
         className={selectClass}
       >
@@ -60,8 +72,11 @@ export default function TimeSelect({
       <select
         aria-label={`${label} 분`}
         {...errorProps}
-        value={minute}
-        onChange={(e) => onChange(`${hour || '00'}:${e.target.value}`)}
+        value={hour ? minute : pendingMinute}
+        onChange={(e) => {
+          if (hour) onChange(`${hour}:${e.target.value}`)
+          else setPendingMinute(e.target.value)
+        }}
         disabled={disabled}
         className={selectClass}
       >

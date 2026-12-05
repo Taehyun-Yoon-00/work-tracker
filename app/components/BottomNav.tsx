@@ -64,7 +64,10 @@ export default function BottomNav() {
                 <tab.Icon size={22} strokeWidth={1.75} />
                 {tab.path === '/approval' && pendingCount > 0 && (
                   // 숫자만 읽히면 "2 결재"가 되므로 화면 낭독기에는 뜻을 함께 읽어 준다
-                  <span className="absolute -top-1 -right-2 bg-red-600 text-white text-[11px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
+                  <span
+                    title={`결재 대기 ${pendingCount}건`}
+                    className="absolute -top-1 -right-2 bg-red-600 text-white text-[11px] rounded-full w-4 h-4 flex items-center justify-center font-bold"
+                  >
                     <span aria-hidden="true">{pendingCount > 9 ? '9+' : pendingCount}</span>
                     <span className="sr-only">대기 {pendingCount}건,</span>
                   </span>

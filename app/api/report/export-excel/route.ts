@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
     .lte('work_logs.date', periodEnd)
 
   if (matterError) {
-    return NextResponse.json({ error: '근무 기록 조회 실패: ' + matterError.message }, { status: 500 })
+    return NextResponse.json({ error: '근무기록 조회 실패: ' + matterError.message }, { status: 500 })
   }
 
   // 4-1) 기간 내 연차/특휴대휴 기록 — 47행 休 표시에 쓴다. 결재 승인 여부는 보지 않고

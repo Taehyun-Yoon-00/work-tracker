@@ -159,8 +159,12 @@ export default function RequestModal({
           {step === 2 && (
             <div>
               {!isEditing && (
-                <button onClick={onBack} className="text-xs text-gray-500 dark:text-zinc-400 mb-3">
-                  ← 뒤로
+                // 닫기(X)와 헷갈리지 않게 무엇을 하는지 이름에 적는다. 근무기록에서 유형을 채워 들어온 경우에도 뜻이 같다.
+                <button
+                  onClick={onBack}
+                  className="mb-3 inline-flex min-h-6 items-center text-xs text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                >
+                  ← 요청 유형 바꾸기
                 </button>
               )}
 
@@ -228,17 +232,18 @@ export default function RequestModal({
                 )}
                 {dateGroups.map((group, index) => (
                   <div key={index} className="mb-4 p-3 bg-gray-50 dark:bg-zinc-700 rounded-lg">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="text-xs text-gray-500 dark:text-zinc-400">
-                        {index + 1}번째 그룹
-                      </span>
-                      <button
-                        onClick={() => onRemoveDateGroup(index)}
-                        className="text-xs text-red-600 dark:text-red-400"
-                      >
-                        삭제
-                      </button>
-                    </div>
+                    {/* 날짜 묶음이 하나뿐이면 제목과 삭제를 숨긴다(지울 수 없는 유일한 묶음에 위험 행동을 보이지 않게) */}
+                    {dateGroups.length > 1 && (
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-xs text-gray-600 dark:text-zinc-400">기간 {index + 1}</span>
+                        <button
+                          onClick={() => onRemoveDateGroup(index)}
+                          className="inline-flex min-h-6 items-center text-xs text-red-600 dark:text-red-400"
+                        >
+                          기간 {index + 1} 삭제
+                        </button>
+                      </div>
+                    )}
                     <DatePicker
                       {...koCalendarProps}
                       multiple

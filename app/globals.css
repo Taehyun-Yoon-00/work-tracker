@@ -6,6 +6,8 @@
  * Tailwind v4의 dark: 변형이 기본으로는 미디어쿼리 기준이라, 클래스 기준으로 바꿔 둔다.
  */
 @custom-variant dark (&:where(.dark, .dark *));
+/* PC이면서 화면이 충분히 높을 때. 근무기록 왼쪽 열을 고정할지 정하는 데 쓴다(낮은 노트북에서는 이중 스크롤이 생겨 고정하지 않는다). */
+@custom-variant lg-tall (@media (min-width: 1024px) and (min-height: 900px));
 
 /*
  * Untitled UI 기반 색 체계.
@@ -68,6 +70,8 @@
 /* 페이지 배경(dark:bg-zinc-900)과 같은 색 — 스크롤 끝에서 당겼을 때 흰 바탕이 비치지 않게 한다. */
 :root.dark {
   --background: #171717;
+  /* 스크롤바·기본 폼 컨트롤도 어두운 모양으로 그린다(왼쪽 고정 열의 스크롤바가 흰색으로 보이던 문제) */
+  color-scheme: dark;
 }
 
 body {

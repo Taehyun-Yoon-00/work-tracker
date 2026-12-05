@@ -5,7 +5,7 @@ import { THEME_INIT_SCRIPT } from './lib/theme'
 
 export const metadata: Metadata = {
   title: '근무관리 시스템',
-  description: '근무 기록 관리 시스템',
+  description: '근무기록 관리 시스템',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,

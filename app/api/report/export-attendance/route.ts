@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
   ])
   const failed = logsRes.error || vacationsRes.error || holidaysRes.error
   if (failed) {
-    return NextResponse.json({ error: '근무 기록 조회 실패: ' + failed.message }, { status: 500 })
+    return NextResponse.json({ error: '근무기록 조회 실패: ' + failed.message }, { status: 500 })
   }
 
   // 5) 양식 채우기

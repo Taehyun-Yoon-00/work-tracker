@@ -271,11 +271,17 @@ export default function Home() {
     if (user) fetchWeeklyLogs()
   }, [user, weekKey])
 
+  // 월 선택 팝오버를 닫으면 포커스를 "YYYY년 M월" 버튼으로 돌려 준다(안의 select가 사라지면 포커스가 body로 떨어진다)
+  const monthPickerTriggerRef = useRef<HTMLButtonElement>(null)
+  const closeMonthPicker = () => {
+    setMonthPickerOpen(false)
+    requestAnimationFrame(() => monthPickerTriggerRef.current?.focus())
+  }
   // 월 선택 팝오버는 Esc로 닫는다
   useEffect(() => {
     if (!monthPickerOpen) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMonthPickerOpen(false)
+      if (e.key === 'Escape') closeMonthPicker()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -793,37 +799,38 @@ export default function Home() {
     () => null
   )
   const [stickSaveBar, setStickSaveBar] = useState(false)
-  useEffect(() => {
-    const el = formTopRef.current
-    if (!el) return
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        const line = entry.rootBounds?.bottom ?? window.innerHeight * 0.45
-        setStickSaveBar(entry.boundingClientRect.top < line)
-      },
-      { rootMargin: '0px 0px -55% 0px', threshold: [0, 1] }
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [showSummary, workInputDisabled])
-
   // 본문의 공수 합계 줄이 저장 바·하단 탭에 가려져 있는지. 가려졌을 때만 바 안에 합계를 한 줄 보여 준다.
   // (합계 줄이 보이는데 바 안에도 나오면 같은 내용이 두 번 보인다)
   const [sumLineHidden, setSumLineHidden] = useState(false)
+  // 두 판정 모두 스크롤·크기 변경 때 위치를 직접 잰다. IntersectionObserver는 경계를 넘을 때만 알려 줘서,
+  // 맨 아래에서 맨 위로 한 번에 옮기면 알림이 없어 저장 바가 폼 위쪽에 붙은 채 남았다.
   useEffect(() => {
-    const el = document.getElementById('matters-sum')
-    if (!el) return
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        const bottom = entry.rootBounds?.bottom ?? window.innerHeight
-        // 반쯤 걸쳐 잘린 경우도 가려진 것으로 본다(예전엔 완전히 가려져야만 요약이 나와 잘린 줄만 남았다)
-        setSumLineHidden(entry.intersectionRatio < 1 && entry.boundingClientRect.bottom > bottom)
-      },
-      // 하단 탭바(88px) + 저장 바(약 72px) 위까지를 "보이는 영역"으로 본다
-      { rootMargin: '0px 0px -160px 0px', threshold: [0, 1] }
-    )
-    io.observe(el)
-    return () => io.disconnect()
+    const formTop = formTopRef.current
+    if (!formTop) return
+    let frame = 0
+    const update = () => {
+      frame = 0
+      // 폼 시작점이 화면 위쪽 45% 안으로 들어오거나 그보다 위로 지나가면 저장 바를 붙인다
+      setStickSaveBar(formTop.getBoundingClientRect().top < window.innerHeight * 0.45)
+      // 하단 탭바(88px) + 저장 바(약 72px)보다 아래에 걸치면 가려진 것으로 본다(반쯤 걸친 경우 포함)
+      const sum = document.getElementById('matters-sum')
+      setSumLineHidden(!!sum && sum.getBoundingClientRect().bottom > window.innerHeight - 160)
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    schedule()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    // 안건 추가·청구 세부 펼침처럼 스크롤 없이 폼 높이가 바뀌는 경우도 다시 잰다
+    const ro = new ResizeObserver(schedule)
+    ro.observe(document.body)
+    return () => {
+      ro.disconnect()
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
   }, [showSummary, workInputDisabled])
 
   // 칩 되돌리기·실패 뒤 지금 보고 있는 날짜·달을 다시 맞춘다. 작성 중인 입력이 있으면 칩 상태만,
@@ -1310,7 +1317,7 @@ export default function Home() {
     // 색으로만 보이는 상태를 스크린리더에도 읽어 준다 ("12월 3일, 근무 기록, 원격근무")
     const vacationOnDate = monthlyVacations.find((v) => v.date === dateStr)
     const status = [
-      monthlyLogs.some((log) => log.date === dateStr) ? '근무 기록' : null,
+      monthlyLogs.some((log) => log.date === dateStr) ? '근무기록' : null,
       vacationOnDate ? VACATION_TYPE_LABEL[vacationOnDate.type as VacationType] : null,
       isRemoteOnDate ? '원격근무' : null,
     ].filter(Boolean)
@@ -1375,8 +1382,9 @@ export default function Home() {
         {/* 모바일: 위에서 아래로 한 줄 / PC(lg 이상): 왼쪽 달력·휴가칩(스크롤해도 고정) + 오른쪽 입력 영역
             (출장 정산 페이지와 같은 22rem + 나머지 구성) */}
         <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-4 lg:items-start">
-        {/* 왼쪽: 스크롤과 무관하게 화면에 고정 (TopNav 높이 2.75rem + 여백). 화면이 낮으면 이 안에서만 스크롤 */}
-        <div className="lg:sticky lg:top-[3.75rem] lg:max-h-[calc(100dvh-4.5rem)] lg:overflow-y-auto">
+        {/* 왼쪽: 스크롤과 무관하게 화면에 고정 (TopNav 높이 2.75rem + 여백). 고정한 뒤에도 넘치면 이 안에서만 스크롤 */}
+        {/* 화면이 낮으면(900px 미만) 고정하지 않고 페이지와 함께 스크롤한다. 고정하면 열 안에 스크롤이 하나 더 생겨 휴가 현황이 숨는다 */}
+        <div className="lg-tall:sticky lg-tall:top-[3.75rem] lg-tall:max-h-[calc(100dvh-4.5rem)] lg-tall:overflow-y-auto">
         {/* 달력 */}
         <div className={`${PANEL_CLASS} p-3 mb-4`}>
           <div className="w-full">
@@ -1394,7 +1402,10 @@ export default function Home() {
                 <div className="relative">
                   <button
                     type="button"
+                    ref={monthPickerTriggerRef}
                     onClick={() => setMonthPickerOpen((open) => !open)}
+                    aria-expanded={monthPickerOpen}
+                    aria-haspopup="true"
                     className="px-2 py-1.5 rounded-lg text-sm font-semibold text-gray-900 transition duration-100 ease-linear hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-white dark:hover:bg-zinc-800"
                   >
                     {viewMonth.format('YYYY년 M월')}
@@ -1408,7 +1419,7 @@ export default function Home() {
                           value={viewMonth.year()}
                           onChange={(e) => {
                             moveCalendarMonth(viewMonth.year(Number(e.target.value)))
-                            setMonthPickerOpen(false)
+                            closeMonthPicker()
                           }}
                           className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
                           aria-label="연도 선택"
@@ -1423,7 +1434,7 @@ export default function Home() {
                           value={viewMonth.month() + 1}
                           onChange={(e) => {
                             moveCalendarMonth(viewMonth.month(Number(e.target.value) - 1))
-                            setMonthPickerOpen(false)
+                            closeMonthPicker()
                           }}
                           className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
                           aria-label="월 선택"
@@ -1568,17 +1579,22 @@ export default function Home() {
           {chipHelpOpen && (
             <ul
               id="chip-help"
-              className="mb-3 space-y-1 rounded-lg bg-gray-50 px-3 py-2.5 text-xs break-keep text-gray-700 list-disc pl-6 dark:bg-zinc-900 dark:text-zinc-300"
+              className="mb-3 space-y-1 rounded-lg bg-gray-50 pl-6 pr-3 py-2.5 text-xs break-keep text-gray-700 list-disc dark:bg-zinc-900 dark:text-zinc-300"
             >
               <li>칩은 결재 없이 이 날짜의 달력에 바로 표시돼요. 한 번 더 누르면 취소돼요.</li>
               <li>연차는 1일, 반차는 0.5일로 올해 휴가 현황의 사용 일수에 바로 반영돼요. 특휴/대휴는 세지 않아요.</li>
               <li>연차·특휴를 표시하면 그날 근무기록과 원격근무 표시는 지워져요.</li>
               <li>결재가 필요한 휴가와 휴일근무는 결재 화면에서 따로 요청해요.</li>
+              <li>원격근무는 반차와 함께 표시할 수 있어요. 연차·특휴인 날에는 표시할 수 없어요.</li>
               <li>휴일에는 휴가를 표시할 수 없고, 원격근무만 표시할 수 있어요.</li>
             </ul>
           )}
-          {/* PC(lg)의 왼쪽 열은 22rem이라 칩 5개를 한 줄에 두면 글자·체크가 잘린다. 모바일처럼 4개 + 다음 줄에 원격근무 (같은 크기) */}
-          <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-4 gap-2">
+          {/* 휴가(그날의 종류, 하나만)와 원격근무(근무 형태, 휴가와 함께 켤 수 있음)는 축이 달라 줄과 소제목을 나눈다.
+              같은 격자에 두면 다섯 개 중 하나만 고르는 묶음처럼 보였다. */}
+          <p id="chip-vacation-label" className="mb-1 text-xs text-gray-600 dark:text-zinc-400">
+            휴가
+          </p>
+          <div role="group" aria-labelledby="chip-vacation-label" className="grid grid-cols-4 gap-2">
             {(['annual', 'morning', 'afternoon', 'special'] as const).map((type) => (
               <button
                 key={type}
@@ -1611,6 +1627,11 @@ export default function Home() {
                 )}
               </button>
             ))}
+          </div>
+          <p id="chip-work-label" className="mt-2.5 mb-1 text-xs text-gray-600 dark:text-zinc-400">
+            근무 형태
+          </p>
+          <div role="group" aria-labelledby="chip-work-label" className="grid grid-cols-4 gap-2">
             <button
               onClick={handleRemote}
               disabled={remoteLoading || isAnnualVacation || dayLoadError}
@@ -1688,7 +1709,7 @@ export default function Home() {
                   dayjs(selectedDate).isSame(dayjs(), 'year') ? 'M월 D일 (ddd)' : 'YYYY년 M월 D일 (ddd)'
                 )}
               </span>{' '}
-              {isAnnualVacation ? '휴가' : showSummary ? '근무 기록' : '근무 입력'}
+              {isAnnualVacation ? '휴가' : showSummary ? '근무기록' : '근무 입력'}
               {showSummary && (
                 <Badge tone="success" className="ml-2 align-middle">
                   저장됨
@@ -2076,7 +2097,11 @@ export default function Home() {
               <ChevronRight size={18} />
             </button>
           </div>
-          {/* 파스텔 타일 세 개 대신, 같은 화면의 휴가 현황과 같은 3칸 구분선 요약을 쓴다 */}
+          {/* 파스텔 타일 세 개 대신, 같은 화면의 휴가 현황과 같은 3칸 구분선 요약을 쓴다.
+              이 주에 근무가 하나도 없으면 "0시간" 세 개 대신 한 줄로 줄인다(아래 빈 날 줄이 실제로 필요한 정보다). */}
+          {totalWeeklyHours === 0 && !weeklyError ? (
+            <p className="mb-3 text-sm text-gray-600 dark:text-zinc-400">이 주 근무시간은 아직 0시간이에요.</p>
+          ) : (
           <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-3 py-1">
             <div className="text-center">
               <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">전체</p>
@@ -2106,6 +2131,7 @@ export default function Home() {
               </p>
             </div>
           </div>
+          )}
           {weeklyError ? (
             // 조회 실패를 "기록 없음"으로 보이면 이미 입력한 날을 다시 입력하게 된다. 실패를 그대로 알린다.
             <div role="alert" className="flex items-center justify-between gap-2 text-sm text-red-700 dark:text-red-300">

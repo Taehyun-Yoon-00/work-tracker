@@ -54,7 +54,9 @@ export default function TopNav() {
             if (!open) refetch()
             setOpen((v) => !v)
           }}
-          aria-label="알림"
+          // 하단 결재 탭 배지(결재 대기 수)와 숫자가 다를 수 있어, 이 배지가 무엇을 세는지 이름과 툴팁으로 밝힌다
+          aria-label={unreadCount > 0 ? `알림, 읽지 않은 알림 ${unreadCount}건` : '알림'}
+          title={unreadCount > 0 ? `읽지 않은 알림 ${unreadCount}건` : '알림'}
           className="absolute right-4 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 hover:text-gray-700 dark:hover:text-white transition"
         >
           <Bell size={20} strokeWidth={1.75} />
