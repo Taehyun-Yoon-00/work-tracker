@@ -64,7 +64,7 @@ import VacationStatusCard from './components/vacation/VacationStatusCard'
 import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
 import Badge from './components/ui/Badge'
-import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { PANEL_CLASS } from './components/ui/Card'
 
 /** 받침에 맞춰 "로/으로"를 붙인다 (ㄹ 받침은 "로"): 연차로, 특휴/대휴로 */
@@ -141,8 +141,11 @@ export default function Home() {
   const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null)
   // 마지막으로 불러오거나 저장한 폼 값. 지금 값과 다르면 저장하지 않은 변경이 있는 것이다.
   const [cleanFormKey, setCleanFormKey] = useState('')
-  // 되돌리기처럼 화면 밖에서 데이터를 바꾼 뒤, 지금 보고 있는 날짜·달을 다시 불러오게 하는 신호
-  const [reloadTick, setReloadTick] = useState(0)
+  // 칩 되돌리기·실패처럼 휴가·원격 상태가 서버와 어긋났을 수 있을 때, 지금 보고 있는 날짜·달을
+  // 다시 맞추게 하는 신호. 그사이 다른 날짜로 옮겼을 수 있어 핸들러가 아니라 effect에서 처리한다.
+  const [chipSyncTick, setChipSyncTick] = useState(0)
+  // 처리 중인 칩(휴가 종류 또는 'remote'). 누른 칩에만 도는 아이콘을 보여 준다.
+  const [busyChip, setBusyChip] = useState<string | null>(null)
   // 저장하지 않은 변경이 있을 때 다른 날짜로 가려 하면, 확인을 받을 때까지 이동을 보류한다.
   // 저장하지 않은 변경이 있을 때 이 화면의 링크(출장 정산)로 나가려 하면 확인을 받는다
   const [pendingLeave, setPendingLeave] = useState<string | null>(null)
@@ -182,11 +185,11 @@ export default function Home() {
       fetchMonthlyVacations()
       fetchMonthlyRemoteWorks()
     }
-  }, [user, monthKey, reloadTick])
+  }, [user, monthKey])
 
   useEffect(() => {
     if (user) loadDay(selectedDate)
-  }, [user, selectedDate, reloadTick])
+  }, [user, selectedDate])
 
   useEffect(() => {
     if (user) fetchWeeklyLogs()
@@ -444,14 +447,28 @@ export default function Home() {
 
   const isAnnualVacation = vacation === 'annual' || vacation === 'special'
 
+  /**
+   * 휴가·원격 칩 상태만 서버 값으로 다시 맞춘다. 작성 중인 근무 입력은 건드리지 않는다.
+   * (예전에는 loadDay로 그날을 통째로 다시 불러와, 칩이 실패하면 작성 중이던 입력이 사라졌다)
+   */
+  const refreshChipState = async (date: Date) => {
+    const req = dayRequest.current
+    const dateStr = dayjs(date).format('YYYY-MM-DD')
+    const [vacRes, remoteRes] = await Promise.all([
+      supabase.from('vacations').select('type').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
+      supabase.from('remote_works').select('id').eq('user_id', user.id).eq('date', dateStr).maybeSingle(),
+    ])
+    // 그사이 다른 날짜로 옮겼으면 그 날짜의 상태를 덮지 않는다
+    if (req !== dayRequest.current || vacRes.error || remoteRes.error) return
+    setVacation(vacRes.data?.type || null)
+    setIsRemote(!!remoteRes.data)
+  }
+
   // 쓰기에 실패하면 화면을 성공처럼 바꾸지 않고, 서버 상태로 다시 맞춘 뒤 알린다.
-  const resyncAfterError = (message: string) => {
-    showToast('error', message)
-    loadDay(selectedDate)
-    fetchMonthlyLogs()
-    fetchMonthlyVacations()
-    fetchMonthlyRemoteWorks()
-    fetchWeeklyLogs()
+  // retry가 있으면 알림에 "다시 시도"를 붙인다.
+  const resyncAfterError = (message: string, retry?: () => void) => {
+    showToast('error', message, retry ? { label: '다시 시도', onClick: retry } : undefined)
+    setChipSyncTick((t) => t + 1)
   }
 
   /**
@@ -487,13 +504,26 @@ export default function Home() {
     if (failed) console.error('되돌리기 실패', failed.error)
     showToast(failed ? 'error' : 'success', failed ? '되돌리지 못했어요. 잠시 후 다시 시도해 주세요.' : '되돌렸어요.')
     // 그사이 다른 날짜로 옮겼을 수 있으니, 지금 보고 있는 날짜·달을 기준으로 다시 맞춘다
-    setReloadTick((t) => t + 1)
-    fetchWeeklyLogs()
+    setChipSyncTick((t) => t + 1)
+  }
+
+  // "다시 시도"는 실패한 날짜를 보고 있을 때만 실행한다. 다른 날짜로 옮겼다면 그 날짜에 잘못 기록하지 않게 알린다.
+  const selectedDateRef = useRef(selectedDate)
+  useEffect(() => {
+    selectedDateRef.current = selectedDate
+  }, [selectedDate])
+  const retryOnSameDate = (dateStr: string, run: () => void) => () => {
+    if (dayjs(selectedDateRef.current).format('YYYY-MM-DD') !== dateStr) {
+      showToast('error', `${dayjs(dateStr).format('M월 D일')}로 돌아가서 다시 눌러 주세요.`)
+      return
+    }
+    run()
   }
 
   const handleRemote = async () => {
     if (isAnnualVacation || dayLoadError || dayLoading) return
     setRemoteLoading(true)
+    setBusyChip('remote')
     const dateStr = dayjs(selectedDate).format('YYYY-MM-DD')
     const { error } = isRemote
       ? await supabase.from('remote_works').delete().eq('user_id', user.id).eq('date', dateStr)
@@ -501,9 +531,10 @@ export default function Home() {
           .from('remote_works')
           .upsert({ user_id: user.id, date: dateStr }, { onConflict: 'user_id,date' })
     setRemoteLoading(false)
+    setBusyChip(null)
     if (error) {
       console.error('원격근무 저장 실패', error)
-      resyncAfterError('원격근무를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      resyncAfterError('원격근무를 저장하지 못했어요.', retryOnSameDate(dateStr, handleRemote))
       return
     }
     const prevRemote = isRemote
@@ -534,6 +565,7 @@ export default function Home() {
     const prev = { vacation, isRemote: removesRemote ? true : undefined }
     const undo = { label: '되돌리기', onClick: () => undoChip(dateStr, prev) }
     setVacationLoading(true)
+    setBusyChip(type)
     try {
       if (vacation === type) {
         // 같은 버튼 누르면 취소
@@ -594,9 +626,13 @@ export default function Home() {
       fetchWeeklyLogs()
     } catch (error) {
       console.error('휴가 저장 실패', error)
-      resyncAfterError(`${label}를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.`)
+      resyncAfterError(
+        `${label}를 저장하지 못했어요.`,
+        retryOnSameDate(dateStr, () => handleVacation(type))
+      )
     } finally {
       setVacationLoading(false)
+      setBusyChip(null)
     }
   }
 
@@ -617,6 +653,18 @@ export default function Home() {
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [isFormDirty])
+
+  // 칩 되돌리기·실패 뒤 지금 보고 있는 날짜·달을 다시 맞춘다. 작성 중인 입력이 있으면 칩 상태만,
+  // 없으면 그날을 통째로(근무기록이 함께 지워졌을 수 있으므로) 다시 불러온다.
+  useEffect(() => {
+    if (!chipSyncTick || !user) return
+    if (isFormDirty) refreshChipState(selectedDate)
+    else loadDay(selectedDate)
+    fetchMonthlyLogs()
+    fetchMonthlyVacations()
+    fetchMonthlyRemoteWorks()
+    fetchWeeklyLogs()
+  }, [chipSyncTick])
 
   const calcCurrentTotalHours = () => {
     if (!startTime || !endTime) return 0
@@ -643,13 +691,16 @@ export default function Home() {
     if (next.breakMin !== undefined) setBreakMinutes(next.breakMin)
     if (next.nextDay !== undefined) setIsNextDay(next.nextDay)
     if (matters.length !== 1) return
+    // 휴게시간이 비었거나 범위를 벗어나면 0분으로 계산해 채우지 않는다(합계가 맞다고 보이는데 저장은 막히는 모순)
+    const brkNum = Number(brk)
+    if (brk === '' || !Number.isFinite(brkNum) || brkNum < 0 || brkNum > 720) return
     const [sh, sm] = start.split(':')
     const [eh, em] = end.split(':')
     if (!sh || !sm || !eh || !em) return
     const total = calcWorkHours({
       start_time: start,
       end_time: end,
-      break_minutes: parseInt(brk) || 0,
+      break_minutes: brkNum,
       is_next_day: nextDay,
     })
     if (total > 0) setMatters([{ ...matters[0], hours: String(total) }])
@@ -699,28 +750,29 @@ export default function Home() {
           : timeRangeError
             ? 'end-time'
             : null
-    if (firstTimeError) {
-      setShowTimeErrors(true)
-      focusField(firstTimeError)
-      return
-    }
     if (matters.length === 0) {
       showToast('error', '안건을 1개 이상 추가해 주세요.')
       return
     }
+    // 시간·안건 오류를 한 번에 보여 주고, 포커스만 첫 오류로 옮긴다(예전에는 한 단계씩 나와 저장을 여러 번 눌러야 했다).
+    // 합계 불일치는 시간이 올바를 때만 따진다. 시간이 틀리면 총 근무시간 자체가 의미 없다.
     const hoursMissing = matters.findIndex(matterHoursMissing)
     const billingMissing = matters.findIndex(billingDetailMissing)
-    if (hoursMissing >= 0 || billingMissing >= 0) {
-      setShowMatterErrors(true)
-      focusField(hoursMissing >= 0 ? matterHoursId(hoursMissing) : matterPlaceId(billingMissing))
-      return
-    }
     const sumHours = matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0)
-    if (Math.abs(currentTotal - sumHours) > 0.01) {
-      // 공수 합계 줄이 이미 부족/초과를 보여 준다. 시간 칸이 그 줄을 설명으로 읽도록 표시만 켠다.
-      setShowMatterErrors(true)
-      // 보통 마지막에 추가·수정한 안건이 합계를 어긋나게 한다
-      focusField(matterHoursId(matters.length - 1))
+    const sumMismatch = !firstTimeError && Math.abs(currentTotal - sumHours) > 0.01
+    const matterError = hoursMissing >= 0 || billingMissing >= 0 || sumMismatch
+    if (firstTimeError || matterError) {
+      if (firstTimeError) setShowTimeErrors(true)
+      if (matterError) setShowMatterErrors(true)
+      focusField(
+        firstTimeError ??
+          (hoursMissing >= 0
+            ? matterHoursId(hoursMissing)
+            : billingMissing >= 0
+              ? matterPlaceId(billingMissing)
+              : // 보통 마지막에 추가·수정한 안건이 합계를 어긋나게 한다
+                matterHoursId(matters.length - 1))
+      )
       return
     }
 
@@ -1135,6 +1187,7 @@ export default function Home() {
                 onClick={() => requestVacation(type)}
                 disabled={vacationLoading || dayLoadError}
                 aria-pressed={vacation === type}
+                aria-busy={busyChip === type || undefined}
                 className={`min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition enabled:active:scale-95 flex items-center justify-center gap-0.5 ${
                   dayLoadError
                     ? 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-not-allowed'
@@ -1144,13 +1197,18 @@ export default function Home() {
                 }`}
               >
                 {VACATION_TYPE_LABEL[type]}
-                {vacation === type && <X size={12} strokeWidth={3} />}
+                {busyChip === type ? (
+                  <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                ) : (
+                  vacation === type && <X size={12} strokeWidth={3} />
+                )}
               </button>
             ))}
             <button
               onClick={handleRemote}
               disabled={remoteLoading || isAnnualVacation || dayLoadError}
               aria-pressed={isRemote}
+              aria-busy={busyChip === 'remote' || undefined}
               className={`col-span-4 sm:col-span-1 min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition enabled:active:scale-95 flex items-center justify-center gap-0.5 ${
                 isRemote && !dayLoadError
                   ? 'bg-blue-600 text-white dark:bg-blue-700 dark:text-blue-50'
@@ -1160,7 +1218,11 @@ export default function Home() {
               }`}
             >
               원격근무
-              {isRemote && <X size={12} strokeWidth={3} />}
+              {busyChip === 'remote' ? (
+                <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+              ) : (
+                isRemote && <X size={12} strokeWidth={3} />
+              )}
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-600 dark:text-zinc-400">
@@ -1393,7 +1455,8 @@ export default function Home() {
             <WorkMattersEditor
               entries={matters}
               onChange={setMatters}
-              totalHours={calcCurrentTotalHours()}
+              // 휴게시간이 올바르지 않으면 합계를 판정하지 않는다(맞음·부족 표시가 저장 결과와 어긋나지 않게)
+              totalHours={breakInvalid ? 0 : calcCurrentTotalHours()}
               disabled={workInputDisabled}
               showErrors={showMatterErrors}
             />

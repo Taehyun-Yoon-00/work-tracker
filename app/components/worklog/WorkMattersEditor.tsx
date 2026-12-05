@@ -260,7 +260,10 @@ export default function WorkMattersEditor({
             <AlertCircle size={14} strokeWidth={2.5} aria-hidden="true" />
           ))}
         <span>
-          공수 합계 {formatHours(sumHours)} / 총 근무 {formatHours(totalHours)}
+          {/* 출퇴근·휴게시간이 비었거나 올바르지 않으면 총 근무를 계산할 수 없어 비교하지 않는다 */}
+          {totalHours <= 0
+            ? `공수 합계 ${formatHours(sumHours)} · 출퇴근·휴게시간을 입력하면 총 근무와 비교해요`
+            : `공수 합계 ${formatHours(sumHours)} / 총 근무 ${formatHours(totalHours)}`}
           {totalHours > 0 &&
             !matches &&
             (diff > 0 ? ` · ${formatHours(diff)} 부족` : ` · ${formatHours(Math.abs(diff))} 초과`)}
