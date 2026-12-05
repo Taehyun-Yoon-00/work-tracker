@@ -46,6 +46,7 @@ export default function BottomNav() {
           return (
             <button
               key={tab.path}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() =>
                 // 소속이 정확히 1개면 /team을 거치지 않고 그 소속으로 바로 간다.
                 // (여러 개면 /team이 기존 우선순위대로 보내주므로 그대로 /team으로 간다.)
@@ -62,8 +63,10 @@ export default function BottomNav() {
               <span className="relative">
                 <tab.Icon size={22} strokeWidth={1.75} />
                 {tab.path === '/approval' && pendingCount > 0 && (
+                  // 숫자만 읽히면 "2 결재"가 되므로 화면 낭독기에는 뜻을 함께 읽어 준다
                   <span className="absolute -top-1 -right-2 bg-red-600 text-white text-[11px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
-                    {pendingCount > 9 ? '9+' : pendingCount}
+                    <span aria-hidden="true">{pendingCount > 9 ? '9+' : pendingCount}</span>
+                    <span className="sr-only">대기 {pendingCount}건,</span>
                   </span>
                 )}
               </span>

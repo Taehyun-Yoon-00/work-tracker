@@ -273,6 +273,11 @@ Untitled UI처럼 카드도 아주 옅은 그림자(shadow-xs)와 안쪽 1px 테
 - **Style:** 12px 모서리, 흰 바탕, xl 그림자, 뒤에 `gray-950/70` 막 + 6px 흐림. 열릴 때 `animate-dialog-in`.
 - **Behavior:** `useDialogA11y`로 포커스 이동·Esc 닫기·Tab 가두기·닫힌 뒤 연 버튼으로 복귀. 왼쪽 취소(secondary) · 오른쪽 확인(primary 또는 danger).
 
+### Toast
+- **Style:** 진한 회색 알약(gray-700, 다크 zinc-600) + 흰 글자, 왼쪽 24px 상태 원(성공 green-700 체크·실패 red-600 X), lg 그림자. 성공은 `status`(polite), 실패는 `alert`(assertive)로 읽힌다.
+- **Timing:** 성공 2초, 실패·행동 있는 알림 6초. "되돌리기"·"다시 시도" 같은 행동이 있으면 마우스를 올리거나 키보드로 들어온 동안 멈추고, 닫기 버튼을 둔다.
+- **Position:** PC는 본문 아래쪽 가운데. 모바일은 하단 탭 바로 위, 저장 바가 붙어 있으면 그 위, 저장 실패 문구가 있으면 그 문구를 덮지 않게 화면 위쪽.
+
 ### Navigation
 - **PC:** 왼쪽 256px 서랍 메뉴, 활성 항목은 Brand 50 바탕 + Brand 700 글자.
 - **Mobile:** 하단 80px 탭바, 활성 탭 Brand 700.

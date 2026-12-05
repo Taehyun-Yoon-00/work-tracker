@@ -14,7 +14,7 @@ import {
 } from '../lib/sidebarConfig'
 import { X, LogOut, ChevronDown } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
-import { useGuardedRouter } from '../lib/navGuard'
+import { runGuarded, useGuardedRouter } from '../lib/navGuard'
 
 interface MenuDrawerProps {
   open: boolean
@@ -28,7 +28,7 @@ function isActivePath(pathname: string, itemPath: string) {
 
 export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const router = useRouter()
-  // 메뉴 이동은 저장하지 않은 입력이 있는 화면의 가드를 거친다 (로그아웃은 명시적인 동작이라 제외)
+  // 메뉴 이동·로그아웃은 저장하지 않은 입력이 있는 화면의 가드를 거친다
   const nav = useGuardedRouter()
   const pathname = usePathname()
   const { name, email, isMaster, isTeamLeaderOrAbove, isOrgManager, isDashboardDelegate } =
@@ -49,10 +49,13 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
       isDashboardDelegate,
     })
 
-  const handleLogout = async () => {
+  // 저장하지 않은 입력이 있는 화면이면 확인창을 먼저 거친다
+  const handleLogout = () => {
     onClose()
-    await supabase.auth.signOut({ scope: 'local' })
-    router.push('/login')
+    runGuarded('/login', async () => {
+      await supabase.auth.signOut({ scope: 'local' })
+      router.push('/login')
+    })
   }
 
   const renderItem = (item: SidebarItem) => {
@@ -87,6 +90,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                 return (
                   <button
                     key={a.key}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => {
                       onClose()
                       nav.push(a.path)
@@ -112,6 +116,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
     return (
       <button
         key={item.path}
+        aria-current={active ? 'page' : undefined}
         onClick={() => {
           onClose()
           nav.push(target)

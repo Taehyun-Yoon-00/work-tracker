@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, useSyncExternalStore } from 'react'
 import { supabase } from './lib/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -86,6 +86,26 @@ const CHIP_IDLE =
 const CHIP_DISABLED =
   'bg-gray-50 text-gray-400 ring-gray-200 shadow-none cursor-not-allowed dark:bg-zinc-800 dark:text-zinc-500 dark:ring-zinc-700'
 
+// 바뀌지 않는 브라우저 값(플랫폼)을 읽을 때 쓰는 빈 구독
+const noopSubscribe = () => () => {}
+
+// 이동 확인창 문구의 목적지 이름. 메뉴 이동도 "다른 화면" 대신 어디로 가는지 밝힌다.
+const LEAVE_DESTINATIONS: [prefix: string, label: string][] = [
+  ['/approval', '결재 화면으로'],
+  ['/settlement', '출장 정산으로'],
+  ['/dashboard', '대시보드로'],
+  ['/report', '리포트로'],
+  ['/team', '내 소속으로'],
+  ['/org', '조직 관리로'],
+  ['/mypage', '마이페이지로'],
+  ['/admin', '회원 관리로'],
+]
+function leaveDestination(href: string | null) {
+  if (href === '/login') return '로그아웃하면'
+  const hit = LEAVE_DESTINATIONS.find(([prefix]) => href?.startsWith(prefix))
+  return `${hit ? hit[1] : '다른 화면으로'} 옮기면`
+}
+
 /**
  * 저장 실패를 원인별로 알린다. 원인과 상관없이 "잠시 후 다시"라고 하면, 로그인이 만료된 경우 계속 눌러도 실패한다.
  * 입력은 그대로 남아 있다는 안내는 공통으로 붙인다.
@@ -130,6 +150,13 @@ export default function Home() {
     // 오류는 읽고 대처할 시간이 필요해서 더 오래 둔다
     // 오류와 되돌리기가 있는 알림은 읽고 누를 시간이 필요해서 더 오래 둔다
     toastTimer.current = setTimeout(() => setToast(null), type === 'error' || action ? 6000 : 2000)
+  }
+  const pauseToast = () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+  }
+  const resumeToast = () => {
+    pauseToast()
+    toastTimer.current = setTimeout(() => setToast(null), 4000)
   }
   useEffect(
     () => () => {
@@ -178,6 +205,8 @@ export default function Home() {
   // 저장하지 않은 변경이 있을 때 다른 날짜로 가려 하면, 확인을 받을 때까지 이동을 보류한다.
   // 저장하지 않은 변경이 있을 때 이 화면의 링크(출장 정산)로 나가려 하면 확인을 받는다
   const [pendingLeave, setPendingLeave] = useState<string | null>(null)
+  // 메뉴 이동·로그아웃처럼 가드를 거쳐 온 경우, 확인 뒤 실행할 실제 동작(없으면 pendingLeave로 이동)
+  const pendingProceed = useRef<(() => void) | null>(null)
   const [pendingNav, setPendingNav] = useState<{ date: Date; reveal: boolean; focusTile: boolean } | null>(
     null
   )
@@ -476,6 +505,19 @@ export default function Home() {
 
   const isAnnualVacation = vacation === 'annual' || vacation === 'special'
 
+  // 확인창에서 이동을 고르면: 미뤄 둔 날짜 이동, 가드가 넘긴 동작(메뉴·로그아웃), 화면 안 링크 순으로 실행
+  const proceedPendingLeave = () => {
+    const nav = pendingNav
+    const href = pendingLeave
+    const proceed = pendingProceed.current
+    setPendingNav(null)
+    setPendingLeave(null)
+    pendingProceed.current = null
+    if (nav) commitNav(nav)
+    else if (proceed) proceed()
+    else if (href) router.push(href)
+  }
+
   // 저장하지 않은 변경이 있을 때 이 화면의 링크로 나가려 하면 확인을 먼저 받는다
   const guardLeave = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!isFormDirty) return
@@ -695,7 +737,8 @@ export default function Home() {
   // 사이드바·하단 탭·메뉴 서랍·알림으로 나갈 때도 같은 확인창을 거치게 한다 (앱 안 이동에는 beforeunload가 안 뜬다)
   useEffect(() => {
     if (!isFormDirty) return
-    setNavigationGuard((href) => {
+    setNavigationGuard((href, proceed) => {
+      pendingProceed.current = proceed
       setPendingLeave(href)
       return true
     })
@@ -706,6 +749,12 @@ export default function Home() {
   // 붙여 두면 출퇴근 칸을 덮고, 빈 폼에 "저장"부터 보인다. 폼 시작점이 화면 위쪽 45% 안으로 들어오거나
   // 그보다 위로 지나가면 붙인다. (PC는 저장 바가 원래 자리에 있어 영향 없음)
   const formTopRef = useRef<HTMLDivElement>(null)
+  // 단축키 힌트에 맞는 키 이름(맥은 ⌘, 그 밖은 Ctrl). 서버 렌더에서는 Ctrl로 두고 브라우저에서 판별한다.
+  const isMac = useSyncExternalStore(
+    noopSubscribe,
+    () => /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent),
+    () => false
+  )
   const [stickSaveBar, setStickSaveBar] = useState(false)
   useEffect(() => {
     const el = formTopRef.current
@@ -721,20 +770,19 @@ export default function Home() {
     return () => io.disconnect()
   }, [showSummary, workInputDisabled])
 
-  // 저장 바가 실제로 화면 아래에 떠 있는지(원래 자리가 아직 화면 아래인지). 떠 있을 때만 바 안에 공수 합계를
-  // 한 줄 보여 준다. 폼 끝까지 보이는 상태에서 같이 보이면 합계가 두 번 나온다.
-  const formEndRef = useRef<HTMLDivElement>(null)
-  const [saveBarFloating, setSaveBarFloating] = useState(false)
+  // 본문의 공수 합계 줄이 저장 바·하단 탭에 가려져 있는지. 가려졌을 때만 바 안에 합계를 한 줄 보여 준다.
+  // (합계 줄이 보이는데 바 안에도 나오면 같은 내용이 두 번 보인다)
+  const [sumLineHidden, setSumLineHidden] = useState(false)
   useEffect(() => {
-    const el = formEndRef.current
+    const el = document.getElementById('matters-sum')
     if (!el) return
     const io = new IntersectionObserver(
       ([entry]) => {
         const bottom = entry.rootBounds?.bottom ?? window.innerHeight
-        setSaveBarFloating(!entry.isIntersecting && entry.boundingClientRect.top > bottom)
+        setSumLineHidden(!entry.isIntersecting && entry.boundingClientRect.top > bottom)
       },
-      // 하단 탭바(5.5rem) 위까지를 화면으로 본다
-      { rootMargin: '0px 0px -88px 0px' }
+      // 하단 탭바(88px) + 저장 바(약 72px) 위까지를 "보이는 영역"으로 본다
+      { rootMargin: '0px 0px -160px 0px' }
     )
     io.observe(el)
     return () => io.disconnect()
@@ -821,6 +869,18 @@ export default function Home() {
     })
   }
 
+  // 저장 실패 문구는 저장 버튼 바로 위에 나온다. 위쪽 칸에서 Ctrl+Enter로 저장하면 그 자리가 화면 밖이라
+  // 아무 일도 없던 것처럼 보이므로, 문구가 보이게 옮기고 포커스를 준다(스크린리더도 다시 읽는다).
+  const revealSaveError = () => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('save-error')
+      if (!el) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+      el.focus({ preventScroll: true })
+    })
+  }
+
   // 저장에 성공하면 true. "저장하고 이동"이 저장 결과를 보고 이동할지 정한다.
   const handleSave = async (): Promise<boolean> => {
     if (dayLoading) return false
@@ -890,6 +950,7 @@ export default function Home() {
     if (error || !savedLog) {
       console.error('근무기록 저장 실패', error)
       setSaveError(describeSaveError(error, '저장하지 못했어요.'))
+      revealSaveError()
       setLoading(false)
       return false
     }
@@ -923,6 +984,7 @@ export default function Home() {
     if (mattersError || cleanupError) {
       console.error('안건 저장 실패', mattersError || cleanupError)
       setSaveError(describeSaveError(mattersError || cleanupError, '안건별 공수를 저장하지 못했어요.'))
+      revealSaveError()
     } else {
       showToast('success', '저장했어요.')
       setHasSavedLog(true)
@@ -1263,7 +1325,9 @@ export default function Home() {
                   />
                   오늘
                 </li>
-                {/* 날짜 숫자 색의 뜻 (토요일 파랑, 일요일·공휴일 빨강) */}
+              </ul>
+              {/* 날짜 숫자 색의 뜻 (토요일 파랑, 일요일·공휴일 빨강) — 칸 색 범례와 줄을 나눈다 */}
+              <ul className="wt-legend mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-zinc-400">
                 <li className="flex items-center gap-1">
                   <span className="font-semibold" style={{ color: 'var(--wt-sat)' }} aria-hidden="true">
                     12
@@ -1444,7 +1508,7 @@ export default function Home() {
               }`}
             >
               <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <p>
+              <p className="break-keep">
                 {hasSavedLog
                   ? '휴일근무로 저장했어요. 휴일근무 결재를 요청했는지 확인해 주세요.'
                   : '휴일이에요. 휴일근무는 결재가 필요해요.'}{' '}
@@ -1661,14 +1725,19 @@ export default function Home() {
               // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
               <div className={`${stickSaveBar ? 'sticky' : 'relative'} bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent`}>
                 {/* 모바일에서 저장 바가 붙어 있으면 바로 위 공수 합계 줄이 바에 가려진다. 바 안에 요약을 한 줄 둔다. */}
-                {stickSaveBar && saveBarFloating && !breakInvalid && currentTotal > 0 && (
+                {stickSaveBar && sumLineHidden && !breakInvalid && currentTotal > 0 && (
                   <p className="lg:hidden mb-1.5 text-xs tabular-nums text-gray-600 dark:text-zinc-400" aria-hidden="true">
                     공수 합계 {formatHours(matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0))} / 총 근무{' '}
                     {formatHours(currentTotal)}
                   </p>
                 )}
                 {saveError && (
-                  <p role="alert" className="mb-2 text-sm break-keep text-red-600 dark:text-red-400">
+                  <p
+                    id="save-error"
+                    role="alert"
+                    tabIndex={-1}
+                    className="mb-2 text-sm break-keep text-red-600 outline-none dark:text-red-400"
+                  >
                     {saveError}
                   </p>
                 )}
@@ -1685,19 +1754,20 @@ export default function Home() {
                       취소
                     </Button>
                   )}
-                  <Button type="submit" disabled={loading} fullWidth className="py-3 lg:py-2">
-                    {loading ? '저장 중...' : '저장'}
+                  <Button type="submit" loading={loading} fullWidth className="py-3 lg:py-2">
+                    저장
                   </Button>
                 </div>
                 {/* 단축키를 화면에서 배울 수 있게(PC만). 모바일은 키보드 단축키가 없다. */}
                 <p className="hidden lg:block mt-1.5 text-right text-xs text-gray-500 dark:text-zinc-400" aria-hidden="true">
-                  <kbd className="rounded border border-gray-300 px-1 font-sans dark:border-zinc-600">Ctrl</kbd> 또는{' '}
-                  <kbd className="rounded border border-gray-300 px-1 font-sans dark:border-zinc-600">⌘</kbd> +{' '}
+                  <kbd className="rounded border border-gray-300 px-1 font-sans dark:border-zinc-600">
+                    {isMac ? '⌘' : 'Ctrl'}
+                  </kbd>{' '}
+                  +{' '}
                   <kbd className="rounded border border-gray-300 px-1 font-sans dark:border-zinc-600">Enter</kbd>로 저장
                 </p>
               </div>
             )}
-            <div ref={formEndRef} aria-hidden="true" className="h-0 mt-0!" />
           </form>
           )}
 
@@ -1828,10 +1898,18 @@ export default function Home() {
             // 실패는 바로 읽어 주고(alert), 성공은 하던 일을 끊지 않게 알린다(status)
             role={toast.type === 'error' ? 'alert' : 'status'}
             aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
-            // 모바일: 저장 바가 붙어 있으면 그 위, 아니면 하단 탭 바로 위에 띄워 입력칸을 덜 가린다
-            className={`fixed ${stickSaveBar ? 'bottom-[9.5rem]' : 'bottom-24'} md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] ${
+            // 모바일: 저장 실패 문구가 있으면 그 문구를 덮지 않게 화면 위쪽에, 저장 바가 붙어 있으면 그 위,
+            // 아니면 하단 탭 바로 위에 띄운다
+            className={`fixed ${
+              saveError ? 'top-14 md:top-auto' : stickSaveBar ? 'bottom-[9.5rem]' : 'bottom-24'
+            } md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] ${
               toast.action ? 'pointer-events-auto' : 'pointer-events-none'
             } w-max flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2`}
+            // 되돌리기·다시 시도 같은 행동이 있으면, 마우스를 올리거나 키보드로 들어온 동안은 사라지지 않게 한다
+            onMouseEnter={() => toast.action && pauseToast()}
+            onMouseLeave={() => toast.action && resumeToast()}
+            onFocus={() => toast.action && pauseToast()}
+            onBlur={() => toast.action && resumeToast()}
           >
             <span
               className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white ${
@@ -1852,6 +1930,16 @@ export default function Home() {
                 className="shrink-0 -my-2 -mr-2 min-h-11 px-2 text-sm font-semibold text-brand-200 underline underline-offset-2 hover:text-white"
               >
                 {toast.action.label}
+              </button>
+            )}
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                aria-label="알림 닫기"
+                className="shrink-0 -my-2 -mr-2 flex size-8 items-center justify-center rounded-full text-gray-300 hover:text-white"
+              >
+                <X size={14} strokeWidth={2.5} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -1881,43 +1969,31 @@ export default function Home() {
           open={pendingNav !== null || pendingLeave !== null}
           title="저장하지 않은 변경이 있어요"
           description={`${dayjs(selectedDate).format('M월 D일')} 입력을 저장하지 않고 ${
-            pendingNav
-              ? `${dayjs(pendingNav.date).format('M월 D일')}로`
-              : pendingLeave?.startsWith('/approval')
-                ? '결재 화면으로'
-                : pendingLeave?.startsWith('/settlement')
-                  ? '출장 정산으로'
-                  : '다른 화면으로'
-          } 옮기면 입력한 내용이 사라져요.`}
+            pendingNav ? `${dayjs(pendingNav.date).format('M월 D일')}로 옮기면` : leaveDestination(pendingLeave)
+          } 입력한 내용이 사라져요.`}
           cancelLabel="계속 입력"
           // 저장하고 가는 길을 주 버튼으로 둔다. 버리는 선택은 위험 보조 버튼.
-          confirmLabel="저장하고 이동"
+          confirmLabel={pendingLeave === '/login' ? '저장하고 로그아웃' : '저장하고 이동'}
           busy={loading}
           onCancel={() => {
             setPendingNav(null)
             setPendingLeave(null)
+            pendingProceed.current = null
           }}
           onConfirm={async () => {
-            const nav = pendingNav
-            const href = pendingLeave
             const saved = await handleSave()
-            setPendingNav(null)
-            setPendingLeave(null)
             // 저장이 막히면(검증 오류·실패) 이동하지 않고 오류를 보여 준다
-            if (!saved) return
-            if (nav) commitNav(nav)
-            else if (href) router.push(href)
-          }}
-          alternative={{
-            label: '저장하지 않고 이동',
-            onClick: () => {
-              const nav = pendingNav
-              const href = pendingLeave
+            if (!saved) {
               setPendingNav(null)
               setPendingLeave(null)
-              if (nav) commitNav(nav)
-              else if (href) router.push(href)
-            },
+              pendingProceed.current = null
+              return
+            }
+            proceedPendingLeave()
+          }}
+          alternative={{
+            label: pendingLeave === '/login' ? '저장하지 않고 로그아웃' : '저장하지 않고 이동',
+            onClick: proceedPendingLeave,
           }}
         />
 

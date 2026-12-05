@@ -13,7 +13,7 @@ import {
 } from '../../lib/sidebarConfig'
 import { LogOut, ChevronDown } from 'lucide-react'
 import ThemeToggle from '../ThemeToggle'
-import { useGuardedRouter } from '../../lib/navGuard'
+import { runGuarded, useGuardedRouter } from '../../lib/navGuard'
 
 function isActivePath(pathname: string, itemPath: string) {
   if (itemPath === '/') return pathname === '/'
@@ -22,7 +22,7 @@ function isActivePath(pathname: string, itemPath: string) {
 
 export default function Sidebar() {
   const router = useRouter()
-  // 메뉴 이동은 저장하지 않은 입력이 있는 화면의 가드를 거친다 (로그아웃은 명시적인 동작이라 제외)
+  // 메뉴 이동·로그아웃은 저장하지 않은 입력이 있는 화면의 가드를 거친다
   const nav = useGuardedRouter()
   const pathname = usePathname()
   const { userId, name, email, isMaster, isTeamLeaderOrAbove, isOrgManager, isDashboardDelegate } =
@@ -33,10 +33,12 @@ export default function Sidebar() {
   // 로그인 화면 등 비로그인 상태에서는 사이드바를 표시하지 않음
   if (!userId) return null
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut({ scope: 'local' })
-    router.push('/login')
-  }
+  // 저장하지 않은 입력이 있는 화면이면 확인창을 먼저 거친다
+  const handleLogout = () =>
+    runGuarded('/login', async () => {
+      await supabase.auth.signOut({ scope: 'local' })
+      router.push('/login')
+    })
 
   const hasPermission = (item: SidebarItem) =>
     hasSidebarPermission(item, {
@@ -79,6 +81,7 @@ export default function Sidebar() {
                   <button
                     key={a.key}
                     onClick={() => nav.push(a.path)}
+                    aria-current={active ? 'page' : undefined}
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] truncate transition ${
                       active
                         ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'
@@ -102,6 +105,7 @@ export default function Sidebar() {
       <button
         key={item.path}
         onClick={() => nav.push(target)}
+        aria-current={active ? 'page' : undefined}
         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition ${
           active
             ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'
