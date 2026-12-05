@@ -34,11 +34,14 @@ export function emptyMatterEntry(defaultCategory: WorkCategory = '수주', hours
   }
 }
 
-const FIELD_DEFS: { key: keyof MatterFields; label: string; placeholder: string }[] = [
+// 업무 장소·작업 내용은 둘 중 하나가 필수라 늘 보이고, 작업 구분·코스트코드는 선택이라 처음엔 접어 둔다.
+const REQUIRED_FIELDS: { key: keyof MatterFields; label: string; placeholder: string }[] = [
   { key: 'place', label: '업무 장소', placeholder: '예: 사내, 고객사' },
-  { key: 'division', label: '작업 구분', placeholder: '예: CS, 설치' },
   { key: 'content', label: '작업 내용 / 기종명', placeholder: '예: 관련장치 없음' },
-  { key: 'costCode', label: '코스트코드', placeholder: '예: ADT1002100' },
+]
+const OPTIONAL_FIELDS: { key: keyof MatterFields; label: string; placeholder: string }[] = [
+  { key: 'division', label: '작업 구분 (선택)', placeholder: '예: CS, 설치' },
+  { key: 'costCode', label: '코스트코드 (선택)', placeholder: '예: ADT1002100' },
 ]
 
 interface Props {
@@ -73,6 +76,8 @@ export default function WorkMattersEditor({
   showErrors = false,
 }: Props) {
   const [presets, setPresets] = useState(() => getMatterPresets())
+  // 선택 칸(작업 구분·코스트코드)을 펼친 안건. 값이 이미 있으면 펼침 여부와 상관없이 보인다.
+  const [optionalOpen, setOptionalOpen] = useState<Set<string>>(() => new Set())
   const [suggestionTick, setSuggestionTick] = useState(0)
 
   const handleDeletePreset = (p: MatterFields) => {
@@ -217,32 +222,48 @@ export default function WorkMattersEditor({
                     </div>
                   </div>
                 )}
-                {/* 필수 규칙을 오류가 나기 전에 미리 알려 준다. 막혔을 때는 같은 자리가 오류 문구로 바뀐다. */}
-                {billingError ? (
+                {/* 필수 규칙은 한 줄로 늘 보여 주고, 막혔을 때 오류 문구를 따로 덧붙인다(무엇이 선택인지 사라지지 않게) */}
+                <p className="mb-2.5 text-xs break-keep text-gray-600 dark:text-zinc-400">
+                  장소나 작업 내용 중 하나는 필수예요 · 서포트리스트 엑셀에 들어가요
+                </p>
+                {billingError && (
                   <p role="alert" className="mb-2.5 text-sm text-red-600 dark:text-red-400">
                     업무 장소나 작업 내용 중 하나는 입력해 주세요.
                   </p>
-                ) : (
-                  <p className="mb-2.5 text-xs text-gray-600 dark:text-zinc-400">
-                    입력한 내용은 서포트리스트 엑셀에 그대로 들어가요. 업무 장소나 작업 내용 중 하나는 꼭 입력하고,
-                    작업 구분과 코스트코드는 아는 경우에만 채우면 돼요.
-                  </p>
                 )}
-                {FIELD_DEFS.map(({ key: fk, label, placeholder }) => (
-                  <MatterField
-                    key={fk}
-                    id={fk === 'place' ? matterPlaceId(idx) : undefined}
-                    label={label}
-                    placeholder={placeholder}
-                    value={entry.matter[fk]}
-                    disabled={disabled}
-                    suggestions={getFieldSuggestions(fk)}
-                    onChange={(v) =>
-                      updateEntry(entry.key, { matter: { ...entry.matter, [fk]: v } })
-                    }
-                    onDeleteSuggestion={(v) => handleDeleteFieldSuggestion(fk, v)}
-                  />
-                ))}
+                {(() => {
+                  const showOptional =
+                    optionalOpen.has(entry.key) || OPTIONAL_FIELDS.some((f) => entry.matter[f.key])
+                  const renderField = ({ key: fk, label, placeholder }: (typeof REQUIRED_FIELDS)[number]) => (
+                    <MatterField
+                      key={fk}
+                      id={fk === 'place' ? matterPlaceId(idx) : undefined}
+                      label={label}
+                      placeholder={placeholder}
+                      value={entry.matter[fk]}
+                      disabled={disabled}
+                      suggestions={getFieldSuggestions(fk)}
+                      onChange={(v) => updateEntry(entry.key, { matter: { ...entry.matter, [fk]: v } })}
+                      onDeleteSuggestion={(v) => handleDeleteFieldSuggestion(fk, v)}
+                    />
+                  )
+                  return (
+                    <>
+                      {REQUIRED_FIELDS.map(renderField)}
+                      {showOptional
+                        ? OPTIONAL_FIELDS.map(renderField)
+                        : !disabled && (
+                            <button
+                              type="button"
+                              onClick={() => setOptionalOpen((prev) => new Set(prev).add(entry.key))}
+                              className="text-xs font-medium text-gray-600 hover:text-gray-900 hover:underline underline-offset-2 dark:text-zinc-400 dark:hover:text-zinc-200"
+                            >
+                              + 작업 구분·코스트코드 입력
+                            </button>
+                          )}
+                    </>
+                  )
+                })()}
               </div>
             )}
           </div>

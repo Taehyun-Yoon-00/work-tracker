@@ -51,6 +51,20 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
  * 아이콘만 있는 보조 버튼(이전/다음 달·주 화살표 등). Untitled UI tertiary 아이콘 버튼: 36px, 8px 모서리,
  * 바탕 없이 회색 아이콘, hover 때 옅은 바탕. 화면마다 rounded·hover를 다시 조합하지 않는다.
  */
+/**
+ * 레이블 줄에 붙는 24px 미니 버튼(빠른 입력, 익일 토글). 공통 버튼(36·40px)의 질감 그림자 없이 얇은 테두리만 쓴다.
+ * 보이는 크기는 작게 두고, 누르는 영역은 호출부에서 before: 로 넓힌다(위치마다 넓힐 방향이 달라서).
+ * 켜짐/꺼짐이 있는 토글이면 MINI_BUTTON_ON / MINI_BUTTON_OFF를 붙인다.
+ */
+export const MINI_BUTTON_CLASS =
+  "relative inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md px-2 text-xs font-semibold ring-1 ring-inset before:absolute before:content-[''] " +
+  'transition duration-100 ease-linear active:scale-[0.97] ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
+export const MINI_BUTTON_OFF =
+  'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
+export const MINI_BUTTON_ON =
+  'bg-brand-50 text-brand-700 ring-brand-300 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/50'
+
 export const ICON_BUTTON_CLASS =
   'inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-500 transition duration-100 ease-linear ' +
   'hover:bg-gray-50 hover:text-gray-700 disabled:opacity-50 ' +

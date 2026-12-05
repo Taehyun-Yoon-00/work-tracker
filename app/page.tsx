@@ -29,7 +29,7 @@ import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
 import { VACATION_TYPE_LABEL } from './lib/labels'
 import type { VacationType } from './lib/types'
-import Button, { ICON_BUTTON_CLASS } from './components/ui/Button'
+import Button, { ICON_BUTTON_CLASS, MINI_BUTTON_CLASS, MINI_BUTTON_OFF, MINI_BUTTON_ON } from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_SKIN } from './components/ui/field'
 
 const FIELD_ERROR_CLASS = 'mt-1 text-sm break-keep text-red-600 dark:text-red-400'
@@ -78,13 +78,30 @@ function withRo(word: string): string {
 // 근태 표시 칩 — Untitled UI 토글 버튼 모양. 꺼짐은 흰 바탕 + 회색 테두리, 켜짐은 상태색 tint 바탕 + 같은 계열
 // 테두리 + 체크. 진한 채움은 저장 버튼 하나만 쓰므로 칩은 켜져도 옅게 둔다.
 const CHIP_BASE =
-  'min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap ring-1 ring-inset ' +
+  'min-h-11 lg:min-h-9 py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap ring-1 ring-inset ' +
   'shadow-xs transition duration-100 ease-linear enabled:active:scale-[0.97] flex items-center justify-center gap-1 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
 const CHIP_IDLE =
   'bg-white ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:ring-zinc-700 dark:hover:bg-zinc-800'
 const CHIP_DISABLED =
   'bg-gray-50 text-gray-400 ring-gray-200 shadow-none cursor-not-allowed dark:bg-zinc-800 dark:text-zinc-500 dark:ring-zinc-700'
+
+/**
+ * 저장 실패를 원인별로 알린다. 원인과 상관없이 "잠시 후 다시"라고 하면, 로그인이 만료된 경우 계속 눌러도 실패한다.
+ * 입력은 그대로 남아 있다는 안내는 공통으로 붙인다.
+ */
+function describeSaveError(error: unknown, lead: string) {
+  const e = (error ?? {}) as { message?: string; code?: string; status?: number }
+  const msg = `${e.message ?? ''} ${e.code ?? ''}`
+  const keep = '입력한 내용은 그대로 있어요.'
+  if (/JWT|PGRST30[0-9]|401|session|not authenticated/i.test(msg) || e.status === 401)
+    return `${lead} 로그인이 만료됐어요. 새 창에서 다시 로그인한 뒤 저장해 주세요. ${keep}`
+  if (/fetch|network|Failed to fetch|timeout/i.test(msg))
+    return `${lead} 인터넷 연결을 확인한 뒤 다시 저장해 주세요. ${keep}`
+  if (/permission|policy|42501|403/i.test(msg) || e.status === 403)
+    return `${lead} 이 기록을 저장할 권한이 없어요. 관리자에게 문의해 주세요. ${keep}`
+  return `${lead} ${keep} 잠시 후 다시 저장해 주세요.`
+}
 
 export default function Home() {
   const router = useRouter()
@@ -872,7 +889,7 @@ export default function Home() {
 
     if (error || !savedLog) {
       console.error('근무기록 저장 실패', error)
-      setSaveError('저장하지 못했어요. 입력한 내용은 그대로 있으니 잠시 후 다시 저장해 주세요.')
+      setSaveError(describeSaveError(error, '저장하지 못했어요.'))
       setLoading(false)
       return false
     }
@@ -905,7 +922,7 @@ export default function Home() {
 
     if (mattersError || cleanupError) {
       console.error('안건 저장 실패', mattersError || cleanupError)
-      setSaveError('안건별 공수를 저장하지 못했어요. 입력한 내용은 그대로 있으니 다시 저장해 주세요.')
+      setSaveError(describeSaveError(mattersError || cleanupError, '안건별 공수를 저장하지 못했어요.'))
     } else {
       showToast('success', '저장했어요.')
       setHasSavedLog(true)
@@ -1246,6 +1263,19 @@ export default function Home() {
                   />
                   오늘
                 </li>
+                {/* 날짜 숫자 색의 뜻 (토요일 파랑, 일요일·공휴일 빨강) */}
+                <li className="flex items-center gap-1">
+                  <span className="font-semibold" style={{ color: 'var(--wt-sat)' }} aria-hidden="true">
+                    12
+                  </span>
+                  토요일
+                </li>
+                <li className="flex items-center gap-1">
+                  <span className="font-semibold" style={{ color: 'var(--wt-red)' }} aria-hidden="true">
+                    13
+                  </span>
+                  일·공휴일
+                </li>
               </ul>
             </div>
           </div>
@@ -1502,7 +1532,7 @@ export default function Home() {
                   type="button"
                   onClick={() => applyTimes({ start: '09:00', end: '18:00', nextDay: false })}
                   aria-label="출퇴근을 09:00부터 18:00으로 채우기"
-                  className="relative before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold tabular-nums bg-white text-gray-700 ring-1 ring-inset ring-gray-300 transition duration-100 ease-linear hover:bg-gray-50 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+                  className={`${MINI_BUTTON_CLASS} ${MINI_BUTTON_OFF} tabular-nums before:-inset-y-2.5 before:-inset-x-1`}
                 >
                   09:00–18:00
                 </button>
@@ -1540,10 +1570,8 @@ export default function Home() {
                       onClick={() => applyTimes({ nextDay: !isNextDay })}
                       // 보이는 크기는 레이블 줄(24px)에 맞추고, 누르는 영역만 위로 넓혀 44px로 만든다
                       // (아래로 넓히면 바로 밑 퇴근 select를 누를 때 익일이 눌린다)
-                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold px-1.5 h-6 rounded-md ring-1 ring-inset transition duration-100 ease-linear active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
-                        isNextDay
-                          ? 'bg-brand-50 text-brand-700 ring-brand-300 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/50'
-                          : 'bg-white text-gray-600 ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
+                      className={`${MINI_BUTTON_CLASS} before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 ${
+                        isNextDay ? MINI_BUTTON_ON : MINI_BUTTON_OFF
                       }`}
                     >
                       {isNextDay && <Check size={12} strokeWidth={2.5} aria-hidden="true" />}
@@ -1661,6 +1689,12 @@ export default function Home() {
                     {loading ? '저장 중...' : '저장'}
                   </Button>
                 </div>
+                {/* 단축키를 화면에서 배울 수 있게(PC만). 모바일은 키보드 단축키가 없다. */}
+                <p className="hidden lg:block mt-1.5 text-right text-xs text-gray-500 dark:text-zinc-400" aria-hidden="true">
+                  <kbd className="rounded border border-gray-300 px-1 font-sans dark:border-zinc-600">Ctrl</kbd> 또는{' '}
+                  <kbd className="rounded border border-gray-300 px-1 font-sans dark:border-zinc-600">⌘</kbd> +{' '}
+                  <kbd className="rounded border border-gray-300 px-1 font-sans dark:border-zinc-600">Enter</kbd>로 저장
+                </p>
               </div>
             )}
             <div ref={formEndRef} aria-hidden="true" className="h-0 mt-0!" />
@@ -1794,7 +1828,8 @@ export default function Home() {
             // 실패는 바로 읽어 주고(alert), 성공은 하던 일을 끊지 않게 알린다(status)
             role={toast.type === 'error' ? 'alert' : 'status'}
             aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
-            className={`fixed bottom-[9.5rem] md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] ${
+            // 모바일: 저장 바가 붙어 있으면 그 위, 아니면 하단 탭 바로 위에 띄워 입력칸을 덜 가린다
+            className={`fixed ${stickSaveBar ? 'bottom-[9.5rem]' : 'bottom-24'} md:bottom-20 lg:bottom-8 left-1/2 md:left-[calc(50%+8rem)] -translate-x-1/2 z-[100] ${
               toast.action ? 'pointer-events-auto' : 'pointer-events-none'
             } w-max flex items-center gap-2.5 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-18rem)] bg-gray-700 dark:bg-zinc-600 shadow-lg rounded-full pl-2 pr-4 py-2`}
           >

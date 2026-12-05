@@ -222,6 +222,11 @@ Untitled UI처럼 카드도 아주 옅은 그림자(shadow-xs)와 안쪽 1px 테
 - **Success / Warning / Pending:** 결재 상태 전환에만.
 - **States:** 전환 100ms linear. 포커스는 2px Brand 500 외곽선(2px 띄움). 비활성 50% 투명 + 금지 커서. 로딩은 도는 아이콘 + "처리 중...".
 
+### Mini Buttons
+- **Style:** 레이블 줄에 붙는 24px 보조 버튼(빠른 입력, 익일 토글). 공통 버튼의 질감 그림자 없이 흰 바탕 + gray-300 안쪽 테두리, 12px·600 글자, 6px 모서리. 토글이 켜지면 Brand 50 바탕 + Brand 300 테두리 + Brand 700 글자 + 체크.
+- **Target:** 보이는 크기는 24px로 두고 누르는 영역은 `before:`로 44px 가까이 넓힌다(넓히는 방향은 옆 칸과 겹치지 않게 위치마다 정한다).
+- **구현:** `Button.tsx`의 `MINI_BUTTON_CLASS` + `MINI_BUTTON_ON`/`MINI_BUTTON_OFF`.
+
 ### Inputs / Fields
 - **Style:** 흰 바탕, gray-300 안쪽 1px 테두리, shadow-xs, 8px 모서리, 최소 높이 40px. `FIELD_CLASS`(정산 `INPUT_CLS`).
 - **Focus:** 테두리가 2px Brand 500으로 바뀐다(100ms).
