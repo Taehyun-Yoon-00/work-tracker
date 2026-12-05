@@ -568,6 +568,8 @@ export default function Home() {
   const requestVacation = (type: VacationType) => {
     // 그날 기록을 모르는 상태에서는 확인창 없이 기록을 지울 수 있으므로 막는다
     if (dayLoadError || dayLoading) return
+    // 휴일에는 휴가를 새로 표시하지 않는다(휴가 일수가 잘못 차감된다). 이미 있는 표시는 취소할 수 있다.
+    if (isHoliday(selectedDate) && vacation !== type) return
     const removesWork = (type === 'annual' || type === 'special') && vacation !== type
     if (removesWork && (hasSavedLog || isRemote)) setPendingVacation(type)
     else handleVacation(type)
@@ -799,16 +801,20 @@ export default function Home() {
     const sumMismatch = !firstTimeError && Math.abs(currentTotal - sumHours) > 0.01
     const matterError = hoursMissing >= 0 || billingMissing >= 0 || sumMismatch
     if (firstTimeError || matterError) {
+      // 예전 저장 실패 문구가 새 검증 오류와 함께 남지 않게 지운다
+      setSaveError(null)
       if (firstTimeError) setShowTimeErrors(true)
       if (matterError) setShowMatterErrors(true)
+      // 화면 순서대로 첫 오류 칸: 안건마다 시간 칸이 청구 세부 칸보다 위에 있다
+      const firstMatterError = matters.findIndex((m) => matterHoursMissing(m) || billingDetailMissing(m))
       focusField(
         firstTimeError ??
-          (hoursMissing >= 0
-            ? matterHoursId(hoursMissing)
-            : billingMissing >= 0
-              ? matterPlaceId(billingMissing)
-              : // 보통 마지막에 추가·수정한 안건이 합계를 어긋나게 한다
-                matterHoursId(matters.length - 1))
+          (firstMatterError >= 0
+            ? matterHoursMissing(matters[firstMatterError])
+              ? matterHoursId(firstMatterError)
+              : matterPlaceId(firstMatterError)
+            : // 보통 마지막에 추가·수정한 안건이 합계를 어긋나게 한다
+              matterHoursId(matters.length - 1))
       )
       return
     }
@@ -970,6 +976,7 @@ export default function Home() {
   }
 
   const isHoliday = (date: Date) => isHolidayShared(date, substituteHolidays)
+  const holidaySelected = isHoliday(selectedDate)
   // 달력 상단(‹ YYYY년 M월 ›)과 년/월 선택은 팀 달력(TeamMonthCalendar)과 같은 구성으로 직접 그린다.
   // 월을 옮기면 기존처럼 선택 날짜가 그 달 1일로 바뀌고, 달력은 선택 날짜의 달을 보여준다.
   // 월 화살표·연월 선택은 보는 달만 바꾼다. 날짜를 눌러야 입력 카드가 그 날로 바뀐다.
@@ -1238,11 +1245,11 @@ export default function Home() {
               <button
                 key={type}
                 onClick={() => requestVacation(type)}
-                disabled={vacationLoading || dayLoadError}
+                disabled={vacationLoading || dayLoadError || (holidaySelected && vacation !== type)}
                 aria-pressed={vacation === type}
                 aria-busy={busyChip === type || undefined}
                 className={`${CHIP_BASE} ${
-                  dayLoadError
+                  dayLoadError || (holidaySelected && vacation !== type)
                     ? CHIP_DISABLED
                     : vacation === type
                       ? 'bg-orange-50 text-orange-800 ring-orange-300 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/50'
@@ -1282,6 +1289,8 @@ export default function Home() {
             {/* 칩이 어느 날짜에 적용되는지 여기서 바로 보이게 한다 (PC에서는 날짜가 오른쪽 카드에만 있다) */}
             {dayLoadError
               ? '이 날의 기록을 불러온 뒤에 누를 수 있어요.'
+              : holidaySelected
+                ? '휴일에는 휴가를 표시하지 않아요. 원격근무만 표시할 수 있어요.'
               : `${dayjs(selectedDate).format('M월 D일 (ddd)')}에 바로 표시되고, 한 번 더 누르면 취소돼요.`}
           </p>
         </div>
@@ -1419,21 +1428,25 @@ export default function Home() {
 
             {/* 출근 · 퇴근 · 휴게시간: 총 근무시간을 함께 정하는 값이라 한 묶음으로 둔다.
                 모바일은 출근/퇴근 2열 + 휴게 한 줄, PC는 세 칸을 한 줄에. */}
+            {/* 미리 채우기가 없는 날(휴일·첫 사용·비운 뒤)에 select 4번 대신 한 번에 채운다(시간 입력은 select 유지).
+                레이블 줄에 두면 옆 "퇴근" 레이블과 붙어 읽혀서, 출퇴근 묶음 위에 따로 둔다. */}
+            {!workInputDisabled && (
+              <div className="-mb-2 flex items-center gap-2">
+                <span className="text-xs text-gray-600 dark:text-zinc-400">빠른 입력</span>
+                <button
+                  type="button"
+                  onClick={() => applyTimes({ start: '09:00', end: '18:00', nextDay: false })}
+                  aria-label="출퇴근을 09:00부터 18:00으로 채우기"
+                  className="relative before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold tabular-nums bg-white text-gray-700 ring-1 ring-inset ring-gray-300 transition duration-100 ease-linear hover:bg-gray-50 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  09:00–18:00
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
               <div className="min-w-0">
-                <div className="h-6 flex items-center justify-between gap-2">
+                <div className="h-6 flex items-center">
                   <span className={FIELD_LABEL_CLASS}>출근</span>
-                  {/* 미리 채우기가 없는 날(휴일·첫 사용·비운 뒤)에 select 4번 대신 한 번에 채운다. 시간 입력은 select 유지 결정. */}
-                  {!workInputDisabled && (
-                    <button
-                      type="button"
-                      onClick={() => applyTimes({ start: '09:00', end: '18:00', nextDay: false })}
-                      aria-label="출퇴근을 09:00부터 18:00으로 채우기"
-                      className="relative before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] text-xs font-semibold text-brand-700 hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 rounded dark:text-brand-300"
-                    >
-                      9–18시
-                    </button>
-                  )}
                 </div>
                 <TimeSelect
                   id="start-time"
@@ -1462,7 +1475,7 @@ export default function Home() {
                       onClick={() => applyTimes({ nextDay: !isNextDay })}
                       // 보이는 크기는 레이블 줄(24px)에 맞추고, 누르는 영역만 위로 넓혀 44px로 만든다
                       // (아래로 넓히면 바로 밑 퇴근 select를 누를 때 익일이 눌린다)
-                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] inline-flex items-center gap-0.5 text-xs font-semibold px-2 h-6 rounded-md ring-1 ring-inset transition duration-100 ease-linear active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
+                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold px-1.5 h-6 rounded-md ring-1 ring-inset transition duration-100 ease-linear active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
                         isNextDay
                           ? 'bg-brand-50 text-brand-700 ring-brand-300 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/50'
                           : 'bg-white text-gray-600 ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
@@ -1471,9 +1484,6 @@ export default function Home() {
                       {isNextDay && <Check size={12} strokeWidth={2.5} aria-hidden="true" />}
                       익일
                     </button>
-                  )}
-                  {isLocked && isNextDay && (
-                    <span className="text-xs font-medium text-brand-700 dark:text-brand-400">익일</span>
                   )}
                 </div>
                 <TimeSelect
@@ -1760,7 +1770,11 @@ export default function Home() {
           tone="danger"
           title="저장하지 않은 변경이 있어요"
           description={`${dayjs(selectedDate).format('M월 D일')} 입력을 저장하지 않고 ${
-            pendingNav ? `${dayjs(pendingNav.date).format('M월 D일')}로` : '출장 정산으로'
+            pendingNav
+              ? `${dayjs(pendingNav.date).format('M월 D일')}로`
+              : pendingLeave?.startsWith('/approval')
+                ? '결재 화면으로'
+                : '출장 정산으로'
           } 옮기면 입력한 내용이 사라져요.`}
           cancelLabel="계속 입력"
           confirmLabel="저장하지 않고 이동"

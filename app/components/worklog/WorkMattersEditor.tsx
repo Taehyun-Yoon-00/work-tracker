@@ -128,9 +128,19 @@ export default function WorkMattersEditor({
               <select
                 value={entry.category}
                 disabled={disabled}
-                onChange={(e) =>
-                  updateEntry(entry.key, { category: e.target.value as WorkCategory })
-                }
+                onChange={(e) => {
+                  const category = e.target.value as WorkCategory
+                  updateEntry(entry.key, { category })
+                  // 청구 안건으로 바꾸면 아래에 필수 입력이 펼쳐진다. 모바일에서는 저장 바에 가려 모르고 지나치기 쉬워 보이게 옮긴다.
+                  if (category === '청구안건') {
+                    requestAnimationFrame(() => {
+                      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                      document
+                        .getElementById(matterPlaceId(idx))
+                        ?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+                    })
+                  }
+                }}
                 aria-label={`안건 ${idx + 1} 구분`}
                 className={`min-h-10 flex-1 min-w-0 px-2 py-2 text-base sm:text-sm ${FIELD_SKIN}`}
               >
