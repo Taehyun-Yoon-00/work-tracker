@@ -158,6 +158,7 @@ body {
   --wt-today-bg: #fef08a; /* yellow-200 */
   --wt-today-text: #713f12; /* yellow-900 */
   --wt-today-ring: #fde047; /* yellow-300: 선택한 오늘(파란 배경)의 안쪽 테두리 */
+  --wt-today-edge: transparent; /* 다크 모드에서만 오늘을 테두리로 표시한다 */
   --wt-selected: #7f56d9;
   --wt-focus: #6941c6; /* brand-700: 흰 바탕 6.6:1 */
   --wt-sat: #2563eb; /* 토요일: blue-600 (흰 바탕 5.2:1) */
@@ -338,6 +339,7 @@ body {
 /* 오늘 */
 .react-calendar .react-calendar__month-view__days__day.react-calendar__tile--now::before {
   background: var(--wt-today-bg);
+  box-shadow: inset 0 0 0 2px var(--wt-today-edge);
 }
 
 /* 선택한 날짜 (오늘과 겹치면 선택이 우선) */
@@ -403,8 +405,8 @@ body {
 :root.dark .react-calendar,
 :root.dark .wt-legend {
   --wt-line: #404040; /* zinc-700 (팀 달력과 동일) */
-  /* 팀 달력의 zinc-900/40이 격자 배경(zinc-700) 위에 반투명으로 섞여 보이는 색과 같다 */
-  --wt-neighbor-bg: #2e2e2e;
+  /* 이전·다음 달 칸은 라이트처럼 바탕 없이 흐린 글자로만 구분한다 */
+  --wt-neighbor-bg: transparent;
   --wt-text: #f9fafb;
   --wt-muted: #a3a3a3; /* zinc-400 (이전/다음 달 칸 배경 위 5.2:1) */
   --wt-sat: #60a5fa; /* blue-400 */
@@ -417,8 +419,10 @@ body {
   --wt-work-edge: #b692f6; /* brand-400 */
   --wt-focus: #d6bbfb; /* brand-300: neutral-800 바탕 10:1 */
   --wt-vac-edge: #fb923c; /* orange-400 */
-  --wt-today-bg: #854d0e; /* yellow-800 */
-  --wt-today-text: #fef9c3; /* yellow-100 */
+  /* 다크에서 노랑 채움은 갈색으로 탁해져 휴가(주황) 칸과 구분되지 않는다. 채움 대신 노란 테두리 + 노란 글자 */
+  --wt-today-bg: transparent;
+  --wt-today-edge: #facc15; /* yellow-400 */
+  --wt-today-text: #fde047; /* yellow-300 */
 }
 
 /* ---------- 모바일 ---------- */

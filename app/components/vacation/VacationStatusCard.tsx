@@ -57,6 +57,26 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
   const unset = totalVacation === 0
   const NEUTRAL = 'text-gray-500 dark:text-zinc-400'
 
+  // 총 휴가 일수가 없으면 총·잔여는 비교할 값이 없다. "—" 칸 셋 대신 사용 일수와 이유만 한 덩어리로 줄인다.
+  if (unset) {
+    return (
+      <div className={`${PANEL_CLASS} p-4 mb-4`}>
+        <SectionHeader
+          action={
+            <span className="text-sm tabular-nums text-gray-700 dark:text-zinc-300">
+              사용 <span className="font-semibold text-gray-900 dark:text-white">{usedVacation}일</span>
+            </span>
+          }
+        >
+          올해 휴가 현황
+        </SectionHeader>
+        <p className="mt-1 text-xs text-gray-600 dark:text-zinc-400">
+          총 휴가 일수가 아직 설정되지 않아 잔여는 계산하지 않아요.
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className={`${PANEL_CLASS} p-4 mb-4`}>
       <SectionHeader className="mb-3">올해 휴가 현황</SectionHeader>
@@ -86,7 +106,7 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
                 ? NEUTRAL
                 : remaining < 0
                   ? 'text-red-600 dark:text-red-400'
-                  : 'text-brand-700 dark:text-brand-400'
+                  : 'text-gray-900 dark:text-white'
             }`}
           >
             {unset ? '—' : `${remaining}일`}

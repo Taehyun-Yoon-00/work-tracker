@@ -28,7 +28,7 @@ import { recordMatterUsage } from './lib/matterHistory'
 import ConfirmDialog from './components/ui/ConfirmDialog'
 import { VACATION_TYPE_LABEL } from './lib/labels'
 import type { VacationType } from './lib/types'
-import Button from './components/ui/Button'
+import Button, { ICON_BUTTON_CLASS } from './components/ui/Button'
 import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_SKIN } from './components/ui/field'
 
 const FIELD_ERROR_CLASS = 'mt-1 text-sm break-keep text-red-600 dark:text-red-400'
@@ -73,6 +73,17 @@ function withRo(word: string): string {
   const jong = code >= 0 && code <= 11171 ? code % 28 : 0
   return word + (jong === 0 || jong === 8 ? '로' : '으로')
 }
+
+// 근태 표시 칩 — Untitled UI 토글 버튼 모양. 꺼짐은 흰 바탕 + 회색 테두리, 켜짐은 상태색 tint 바탕 + 같은 계열
+// 테두리 + 체크. 진한 채움은 저장 버튼 하나만 쓰므로 칩은 켜져도 옅게 둔다.
+const CHIP_BASE =
+  'min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap ring-1 ring-inset ' +
+  'shadow-xs transition duration-100 ease-linear enabled:active:scale-[0.97] flex items-center justify-center gap-1 ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
+const CHIP_IDLE =
+  'bg-white ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:ring-zinc-700 dark:hover:bg-zinc-800'
+const CHIP_DISABLED =
+  'bg-gray-50 text-gray-400 ring-gray-200 shadow-none cursor-not-allowed dark:bg-zinc-800 dark:text-zinc-500 dark:ring-zinc-700'
 
 export default function Home() {
   const router = useRouter()
@@ -1081,7 +1092,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => moveCalendarMonth(viewMonth.subtract(1, 'month'))}
-                  className="w-9 h-9 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-zinc-700"
+                  className={ICON_BUTTON_CLASS}
                   aria-label="이전 달"
                 >
                   <ChevronLeft size={18} />
@@ -1090,7 +1101,7 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setMonthPickerOpen((open) => !open)}
-                    className="px-2 py-1.5 rounded text-sm font-semibold dark:text-white hover:bg-gray-100 dark:hover:bg-zinc-700"
+                    className="px-2 py-1.5 rounded-lg text-sm font-semibold text-gray-900 transition duration-100 ease-linear hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-white dark:hover:bg-zinc-800"
                   >
                     {viewMonth.format('YYYY년 M월')}
                   </button>
@@ -1136,7 +1147,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => moveCalendarMonth(viewMonth.add(1, 'month'))}
-                  className="w-9 h-9 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-zinc-700"
+                  className={ICON_BUTTON_CLASS}
                   aria-label="다음 달"
                 >
                   <ChevronRight size={18} />
@@ -1189,7 +1200,11 @@ export default function Home() {
                   원격
                 </li>
                 <li className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded" style={{ background: 'var(--wt-today-bg)' }} aria-hidden="true" />
+                  <span
+                    className="w-3 h-3 rounded"
+                    style={{ background: 'var(--wt-today-bg)', boxShadow: 'inset 0 0 0 2px var(--wt-today-edge)' }}
+                    aria-hidden="true"
+                  />
                   오늘
                 </li>
               </ul>
@@ -1217,7 +1232,8 @@ export default function Home() {
               휴가 결재 요청
             </Link>
           </div>
-          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+          {/* PC(lg)의 왼쪽 열은 22rem이라 칩 5개를 한 줄에 두면 글자·체크가 잘린다. 모바일처럼 4개 + 원격근무 한 줄 */}
+          <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-4 gap-2">
             {(['annual', 'morning', 'afternoon', 'special'] as const).map((type) => (
               <button
                 key={type}
@@ -1225,19 +1241,19 @@ export default function Home() {
                 disabled={vacationLoading || dayLoadError}
                 aria-pressed={vacation === type}
                 aria-busy={busyChip === type || undefined}
-                className={`min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition enabled:active:scale-95 flex items-center justify-center gap-0.5 ${
+                className={`${CHIP_BASE} ${
                   dayLoadError
-                    ? 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-not-allowed'
+                    ? CHIP_DISABLED
                     : vacation === type
-                    ? 'bg-orange-700 text-white dark:bg-orange-700 dark:text-orange-50'
-                    : 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/25'
+                      ? 'bg-orange-50 text-orange-800 ring-orange-300 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/50'
+                      : `${CHIP_IDLE} text-orange-700 dark:text-orange-300`
                 }`}
               >
                 {VACATION_TYPE_LABEL[type]}
                 {busyChip === type ? (
                   <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
                 ) : (
-                  vacation === type && <X size={12} strokeWidth={3} />
+                  vacation === type && <Check size={14} strokeWidth={2.5} aria-hidden="true" />
                 )}
               </button>
             ))}
@@ -1246,19 +1262,19 @@ export default function Home() {
               disabled={remoteLoading || isAnnualVacation || dayLoadError}
               aria-pressed={isRemote}
               aria-busy={busyChip === 'remote' || undefined}
-              className={`col-span-4 sm:col-span-1 min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition enabled:active:scale-95 flex items-center justify-center gap-0.5 ${
+              className={`col-span-4 sm:col-span-1 lg:col-span-4 ${CHIP_BASE} ${
                 isRemote && !dayLoadError
-                  ? 'bg-blue-600 text-white dark:bg-blue-700 dark:text-blue-50'
+                  ? 'bg-blue-50 text-blue-800 ring-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:ring-blue-500/50'
                   : isAnnualVacation || dayLoadError
-                    ? 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-not-allowed'
-                    : 'bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25'
+                    ? CHIP_DISABLED
+                    : `${CHIP_IDLE} text-blue-700 dark:text-blue-300`
               }`}
             >
               원격근무
               {busyChip === 'remote' ? (
                 <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
               ) : (
-                isRemote && <X size={12} strokeWidth={3} />
+                isRemote && <Check size={14} strokeWidth={2.5} aria-hidden="true" />
               )}
             </button>
           </div>
@@ -1435,12 +1451,13 @@ export default function Home() {
                       onClick={() => applyTimes({ nextDay: !isNextDay })}
                       // 보이는 크기는 레이블 줄(24px)에 맞추고, 누르는 영역만 위로 넓혀 44px로 만든다
                       // (아래로 넓히면 바로 밑 퇴근 select를 누를 때 익일이 눌린다)
-                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] text-xs font-medium px-2 h-6 rounded-md border transition active:scale-95 ${
+                      className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] inline-flex items-center gap-0.5 text-xs font-semibold px-2 h-6 rounded-md ring-1 ring-inset transition duration-100 ease-linear active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
                         isNextDay
-                          ? 'bg-brand-600 text-white border-brand-600'
-                          : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-600 hover:bg-gray-50 dark:hover:bg-zinc-600'
+                          ? 'bg-brand-50 text-brand-700 ring-brand-300 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/50'
+                          : 'bg-white text-gray-600 ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
                       }`}
                     >
+                      {isNextDay && <Check size={12} strokeWidth={2.5} aria-hidden="true" />}
                       익일
                     </button>
                   )}
@@ -1577,7 +1594,7 @@ export default function Home() {
               type="button"
               onClick={() => setViewedWeek(dayjs(viewedWeek).subtract(1, 'week').toDate())}
               aria-label="이전 주"
-              className="w-9 h-9 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-zinc-700"
+              className={ICON_BUTTON_CLASS}
             >
               <ChevronLeft size={18} />
             </button>
@@ -1589,7 +1606,7 @@ export default function Home() {
               type="button"
               onClick={() => setViewedWeek(dayjs(viewedWeek).add(1, 'week').toDate())}
               aria-label="다음 주"
-              className="w-9 h-9 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-zinc-700"
+              className={ICON_BUTTON_CLASS}
             >
               <ChevronRight size={18} />
             </button>
@@ -1604,10 +1621,10 @@ export default function Home() {
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-600 dark:text-zinc-400 mb-1">평일</p>
-              {/* 0시간에는 신호색을 쓰지 않는다 (강조할 값이 없다) */}
+              {/* 평일 근무는 보통의 값이라 신호색 없이 둔다(보라는 행동·선택 전용). 휴일 근무만 주의색 */}
               <p
                 className={`text-lg font-semibold tabular-nums ${
-                  weekdayHours > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-gray-500 dark:text-zinc-400'
+                  weekdayHours > 0 ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-zinc-400'
                 }`}
               >
                 {formatHours(weekdayHours)}

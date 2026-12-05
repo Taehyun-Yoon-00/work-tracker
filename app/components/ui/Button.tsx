@@ -47,6 +47,16 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
     'dark:bg-zinc-900 dark:text-red-300 dark:ring-red-800 dark:hover:bg-red-500/10',
 }
 
+/**
+ * 아이콘만 있는 보조 버튼(이전/다음 달·주 화살표 등). Untitled UI tertiary 아이콘 버튼: 36px, 8px 모서리,
+ * 바탕 없이 회색 아이콘, hover 때 옅은 바탕. 화면마다 rounded·hover를 다시 조합하지 않는다.
+ */
+export const ICON_BUTTON_CLASS =
+  'inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-500 transition duration-100 ease-linear ' +
+  'hover:bg-gray-50 hover:text-gray-700 disabled:opacity-50 ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ' +
+  'dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200'
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize

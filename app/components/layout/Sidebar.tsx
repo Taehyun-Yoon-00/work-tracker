@@ -117,7 +117,7 @@ export default function Sidebar() {
     <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 border-r border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex-col z-30">
       {/* 로고 */}
       <div className="h-20 flex items-center px-4 border-b border-gray-100 dark:border-zinc-700 shrink-0">
-        <img src="/logo/toray-logo.png" alt="TORAY" className="h-5 w-auto" />
+        <img src="/logo/toray-logo.png" alt="TORAY" className="h-5 w-auto dark:brightness-0 dark:invert" />
         <span className="ml-2 text-sm font-semibold text-gray-700 dark:text-zinc-300">근무관리</span>
       </div>
 

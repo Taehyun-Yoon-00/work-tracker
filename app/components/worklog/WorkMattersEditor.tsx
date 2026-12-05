@@ -255,7 +255,10 @@ export default function WorkMattersEditor({
             ? 'text-gray-600 dark:text-zinc-400'
             : matches
               ? 'text-green-700 dark:text-green-400'
-              : 'text-red-600 dark:text-red-400'
+              : // 저장을 누르기 전에는 주의(주황), 저장이 막힌 뒤에는 오류(빨강) — 시간 칸 경고와 같은 단계
+                showErrors
+                ? 'text-red-600 dark:text-red-400'
+                : 'text-orange-700 dark:text-orange-300'
         }`}
       >
         {totalHours > 0 &&

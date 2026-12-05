@@ -45,7 +45,7 @@ export default function TopNav() {
       <img
         src="/logo/toray-logo.png"
         alt="TORAY"
-        className="md:hidden h-5 w-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        className="md:hidden h-5 w-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 dark:brightness-0 dark:invert"
       />
 
       {userId && (

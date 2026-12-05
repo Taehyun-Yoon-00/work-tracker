@@ -9,7 +9,7 @@
  */
 export const FIELD_SKIN =
   'rounded-lg border-0 bg-white text-gray-900 shadow-xs ring-1 ring-inset ring-gray-300 ' +
-  'placeholder:text-gray-500 transition-shadow duration-100 ease-linear ' +
+  'placeholder:text-gray-500 dark:placeholder:text-zinc-400 transition-shadow duration-100 ease-linear ' +
   'focus:outline-none focus:ring-2 focus:ring-brand-500 ' +
   'aria-invalid:ring-red-300 aria-invalid:focus:ring-red-500 ' +
   'disabled:bg-gray-50 disabled:text-gray-500 disabled:shadow-none ' +

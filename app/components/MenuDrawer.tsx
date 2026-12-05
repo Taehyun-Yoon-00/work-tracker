@@ -146,7 +146,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
         }`}
       >
         <div className="h-20 flex items-center justify-between px-4 border-b border-gray-100 dark:border-zinc-700 shrink-0">
-          <img src="/logo/toray-logo.png" alt="TORAY" className="h-5 w-auto" />
+          <img src="/logo/toray-logo.png" alt="TORAY" className="h-5 w-auto dark:brightness-0 dark:invert" />
           <button
             onClick={onClose}
             aria-label="메뉴 닫기"
