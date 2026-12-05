@@ -61,8 +61,9 @@ export function getSettlementPeriod(date: DateLike): DateRange {
  */
 export function weekendClassName(date: Date): string {
   const day = date.getDay()
-  if (day === 0) return '!text-red-500 font-semibold'
-  if (day === 6) return '!text-brand-500 font-semibold'
+  // 달력 관례: 일요일 빨강, 토요일 파랑 (파랑은 브랜드가 아니라 토요일·원격근무 전용)
+  if (day === 0) return 'text-red-600! dark:text-red-400! font-semibold'
+  if (day === 6) return 'text-blue-600! dark:text-blue-400! font-semibold'
   return ''
 }
 

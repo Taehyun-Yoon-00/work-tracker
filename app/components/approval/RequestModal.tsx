@@ -255,7 +255,9 @@ export default function RequestModal({
                       format="YYYY-MM-DD"
                       weekStartDayIndex={1}
                       mapDays={({ date }) => ({ className: weekendClassName(date.toDate()) })}
-                      className="w-full text-sm"
+                      containerClassName="w-full"
+                      inputClass={`w-full ${FIELD_CLASS}`}
+                      placeholder="날짜를 눌러 선택"
                     />
                     {group.dates.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-3">
@@ -277,10 +279,11 @@ export default function RequestModal({
                           <button
                             key={value}
                             onClick={() => onVacationTypeChange(index, value)}
-                            className={`flex-1 py-1.5 rounded-lg text-xs border ${
+                            aria-pressed={group.vacationType === value}
+                            className={`flex-1 min-h-8 rounded-lg text-xs font-medium ring-1 ring-inset transition duration-100 ease-linear ${
                               group.vacationType === value
-                                ? 'bg-orange-500 text-white'
-                                : 'bg-white dark:bg-zinc-600 dark:text-zinc-300'
+                                ? 'bg-orange-700 text-white ring-orange-700'
+                                : 'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
                             }`}
                           >
                             {label}
