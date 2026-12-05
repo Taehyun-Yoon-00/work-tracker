@@ -134,7 +134,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
       {/* 배경 딤 */}
       <div
         onClick={onClose}
-        className={`fixed inset-0 bg-black/40 z-[110] transition-opacity ${
+        className={`fixed inset-0 bg-gray-950/70 backdrop-blur-[6px] z-[110] transition-opacity ${
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       />

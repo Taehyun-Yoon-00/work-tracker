@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import dayjs from 'dayjs'
 import { supabase } from '../../lib/supabase'
 import SectionHeader from '../ui/SectionHeader'
+import { PANEL_CLASS } from '../ui/Card'
 
 interface VacationStatusCardProps {
   userId: string
@@ -57,7 +58,7 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
   const NEUTRAL = 'text-gray-500 dark:text-zinc-400'
 
   return (
-    <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+    <div className={`${PANEL_CLASS} p-4 mb-4`}>
       <SectionHeader className="mb-3">올해 휴가 현황</SectionHeader>
       <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-4">
         <div className="text-center">

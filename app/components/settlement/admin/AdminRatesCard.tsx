@@ -7,6 +7,7 @@ import { RANK_LABELS, settlementMonthOf } from '../../../lib/settlement/domestic
 import { listRateVersions, pickRateVersion, type DomesticPricing } from '../../../lib/settlement/pricing'
 import { postPricingAction } from '../../../lib/settlement/pricingApi'
 import { INPUT_CLS, LABEL_CLS, toNum } from '../ui'
+import { PANEL_CLASS } from '../../ui/Card'
 
 interface Props {
   pricing: DomesticPricing
@@ -135,7 +136,7 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
   }
 
   return (
-    <section className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 space-y-3">
+    <section className={`${PANEL_CLASS} p-4 space-y-3`}>
       <div>
         <h2 className="font-semibold dark:text-white">직급별 숙박비 · 일당</h2>
         <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">

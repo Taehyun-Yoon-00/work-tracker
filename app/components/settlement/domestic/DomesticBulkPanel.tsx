@@ -13,6 +13,7 @@ import {
   type TripDayEntry,
 } from '../../../lib/settlement/domestic'
 import { Chip, INPUT_CLS, LABEL_CLS, NumberField } from '../ui'
+import { FIELD_SKIN } from '../../ui/field'
 
 /**
  * 날짜 입력칸.
@@ -43,7 +44,7 @@ function DateField({
       <div className="relative rounded-lg max-sm:overflow-hidden">
         <div
           aria-hidden="true"
-          className="sm:hidden flex items-center justify-between gap-1 h-[38px] px-3 border rounded-lg text-sm bg-white dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+          className={`sm:hidden flex items-center justify-between gap-1 h-10 px-3 text-sm ${FIELD_SKIN}`}
         >
           <span className="truncate">{valid ? dayjs(value).format('YYYY-MM-DD') : '날짜 선택'}</span>
           <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-gray-500 dark:text-zinc-400" />

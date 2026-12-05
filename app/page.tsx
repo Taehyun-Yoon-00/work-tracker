@@ -65,6 +65,7 @@ import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
 import Badge from './components/ui/Badge'
 import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { PANEL_CLASS } from './components/ui/Card'
 
 /** 받침에 맞춰 "로/으로"를 붙인다 (ㄹ 받침은 "로"): 연차로, 특휴/대휴로 */
 function withRo(word: string): string {
@@ -994,7 +995,7 @@ export default function Home() {
         {/* 왼쪽: 스크롤과 무관하게 화면에 고정 (TopNav 높이 2.75rem + 여백). 화면이 낮으면 이 안에서만 스크롤 */}
         <div className="lg:sticky lg:top-[3.75rem] lg:max-h-[calc(100dvh-4.5rem)] lg:overflow-y-auto">
         {/* 달력 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
+        <div className={`${PANEL_CLASS} p-3 mb-4`}>
           <div className="w-full">
             <div className="min-w-0 w-[350px] max-w-full mx-auto">
               {/* 월 이동 + 년/월 선택 (팀 캘린더와 같은 화살표 + 라벨 구성) */}
@@ -1123,7 +1124,7 @@ export default function Home() {
         <div
           inert={dayLoading}
           aria-busy={dayLoading}
-          className={`bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4 transition-opacity ${
+          className={`${PANEL_CLASS} p-3 mb-4 transition-opacity ${
             dayLoading ? 'opacity-50 delay-200' : ''
           }`}
         >
@@ -1188,7 +1189,7 @@ export default function Home() {
           inert={dayLoading}
           aria-busy={dayLoading}
           // 상단 바(h-11) 아래로 붙도록 스크롤 여백을 둔다
-          className={`scroll-mt-14 bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 sm:p-5 mb-4 transition-opacity ${
+          className={`scroll-mt-14 ${PANEL_CLASS} p-4 sm:p-5 mb-4 transition-opacity ${
             dayLoading ? 'opacity-50 delay-200' : ''
           }`}
         >
@@ -1456,7 +1457,7 @@ export default function Home() {
         </section>
 
         {/* 주간 합산 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-8">
+        <div className={`${PANEL_CLASS} p-4 mb-8`}>
           <div className="flex items-center gap-1 mb-3">
             <h2 className="font-semibold flex-1 dark:text-white">주간 근무시간</h2>
             {/* 달력과 같은 화살표 버튼을 쓴다 (◀▶ 기호를 따로 쓰지 않는다) */}

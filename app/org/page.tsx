@@ -20,6 +20,7 @@ import {
 } from '../lib/orgPermissions'
 import { pinHeadFirst } from '../lib/orgOrder'
 import { FIELD_CLASS, FIELD_SKIN } from '../components/ui/field'
+import { PANEL_CLASS } from '../components/ui/Card'
 
 interface TeamRow {
   id: string
@@ -2605,7 +2606,7 @@ export default function OrgPage() {
 
         {/* ================= 데스크탑 레이아웃 ================= */}
         <div
-          className="hidden md:flex bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 overflow-hidden"
+          className={`${PANEL_CLASS} hidden md:flex  overflow-hidden`}
           style={{ minHeight: '70vh' }}
         >
           {/* 사이드바 */}
@@ -2815,7 +2816,7 @@ export default function OrgPage() {
           {searchTerm ? (
             /* 검색 중에는 select+드릴다운 대신, 부문/부서/팀을 가리지 않고 매칭된 항목을
                평탄한 목록으로 보여준다. 탭하면 바로 해당 상세로 이동한다. */
-            <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 divide-y divide-gray-100 dark:divide-zinc-700 overflow-hidden">
+            <div className={`${PANEL_CLASS} divide-y divide-gray-100 dark:divide-zinc-700 overflow-hidden`}>
               {mobileSearchResults.length === 0 ? (
                 <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-8">
                   검색 결과가 없어요.
@@ -2881,7 +2882,7 @@ export default function OrgPage() {
                 </option>
               </select>
 
-              <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 overflow-x-hidden">
+              <div className={`${PANEL_CLASS} p-4 overflow-x-hidden`}>
                 {selected?.type === 'unassigned' ? (
                   renderUnassignedDetail()
                 ) : selected?.type === 'team' &&

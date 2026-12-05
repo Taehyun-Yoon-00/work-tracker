@@ -249,7 +249,8 @@ Untitled UI처럼 카드도 아주 옅은 그림자(shadow-xs)와 안쪽 1px 테
 - **Tones:** neutral·info(brand)·pending·success·warning·danger. 원격근무(blue)만 예외 색.
 
 ### Cards / Containers
-- **Style:** 흰 바탕(다크 #262626), 12px 모서리, gray-200 안쪽 1px 테두리 + shadow-xs, 안쪽 16px. 카드 안에 카드를 겹치지 않는다.
+- **Style:** 흰 바탕(다크 #262626), 12px 모서리, gray-200 1px 테두리(바깥쪽 ring) + shadow-xs, 안쪽 16px. 카드 안에 카드를 겹치지 않는다.
+- **구현:** `<Card>`를 쓰고, 목록 패널처럼 `<Card>`가 맞지 않는 곳은 `PANEL_CLASS`(Card.tsx에서 export)에 안쪽 여백을 붙인다. `bg-white rounded-lg border ...`를 화면마다 다시 조합하지 않는다. 테두리를 안쪽(ring-inset)으로 그리면 overflow-hidden 목록 패널에서 줄 바탕에 가려지므로 바깥쪽으로 그린다.
 - **Section title:** 14px·600 gray-900 (큰 섹션은 18px).
 
 ### Segmented Control

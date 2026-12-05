@@ -8,6 +8,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import SectionHeader from '../components/ui/SectionHeader'
 import Button from '../components/ui/Button'
 import { FIELD_CLASS } from '../components/ui/field'
+import { PANEL_CLASS } from '../components/ui/Card'
 
 // 직급 선택지. 'custom'을 고르면 직접 입력 칸이 나타나고, 입력한 값이 그대로 position에 저장된다.
 const POSITION_PRESETS = ['사원', '선임', '책임', '수석'] as const
@@ -215,7 +216,7 @@ export default function MyPage() {
 
         {/* 계정 — 기본 정보와 비밀번호를 하나의 Settings 패널 안에서 구분선으로 나눈다.
            (개별 항목마다 흰 카드를 새로 만들지 않고, 같은 성격의 설정을 한 패널에 묶는다) */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4 divide-y divide-gray-100 dark:divide-zinc-700">
+        <div className={`${PANEL_CLASS} p-4 mb-4 divide-y divide-gray-100 dark:divide-zinc-700`}>
           <div className="pb-4">
             <SectionHeader className="mb-3">계정</SectionHeader>
 
@@ -354,7 +355,7 @@ export default function MyPage() {
         </div>
 
         {/* 휴가 현황 — 설정이 아니라 데이터 요약이므로 별도 패널로 둔다 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+        <div className={`${PANEL_CLASS} p-4 mb-4`}>
           <SectionHeader className="mb-3">올해 휴가 현황</SectionHeader>
           <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-4">
             <div className="text-center">
@@ -387,7 +388,7 @@ export default function MyPage() {
 
         {/* 계정 관리 (위험 구역) — 파괴적 동작이므로 border 색으로만 구분하고, 배경 전체를
            붉게 칠하지는 않는다 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-red-200 dark:border-red-900/60 p-4">
+        <div className={`bg-white dark:bg-zinc-800 rounded-xl shadow-xs ring-1 ring-red-200 dark:ring-red-900/60 p-4`}>
           <SectionHeader
             action={
               <button

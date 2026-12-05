@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import { getSettlementPeriod } from '../lib/dates'
 import Button from '../components/ui/Button'
 import { FIELD_SKIN } from '../components/ui/field'
+import { PANEL_CLASS } from '../components/ui/Card'
 
 interface MatterRow {
   category: string
@@ -235,7 +236,7 @@ export default function ReportPage() {
         </div>
 
         {/* 년/월 선택 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+        <div className={`${PANEL_CLASS} p-4 mb-4`}>
           <div className="flex items-center justify-center gap-2">
             <button
               onClick={() => moveMonth(-1)}
@@ -309,7 +310,7 @@ export default function ReportPage() {
 
         {/* 출력 양식 관리 (총괄 관리자/마스터 전용) */}
         {canManageTemplate && (
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+          <div className={`${PANEL_CLASS} p-4 mb-4`}>
             <h2 className="font-semibold mb-1 dark:text-white">출력 양식 관리</h2>
             <p className="text-xs text-gray-500 dark:text-zinc-400 mb-3">
               출력에 쓰는 엑셀 양식(.xlsx)이에요. 새로 업로드하면 그 다음 출력부터 바로 최신 양식이
@@ -358,7 +359,7 @@ export default function ReportPage() {
         )}
 
         {/* 안건별 합계시간 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4">
+        <div className={`${PANEL_CLASS} p-4`}>
           {loading ? (
             <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-6">
               불러오는 중...

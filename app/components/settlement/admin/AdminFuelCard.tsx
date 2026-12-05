@@ -12,6 +12,7 @@ import {
 } from '../../../lib/settlement/pricing'
 import { postPricingAction } from '../../../lib/settlement/pricingApi'
 import { INPUT_CLS, LABEL_CLS, toNum } from '../ui'
+import { PANEL_CLASS } from '../../ui/Card'
 
 interface Props {
   pricing: DomesticPricing
@@ -199,7 +200,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
   }
 
   return (
-    <section className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 space-y-3">
+    <section className={`${PANEL_CLASS} p-4 space-y-3`}>
       <div>
         <h2 className="font-semibold dark:text-white">차종별 유류 단가 (km당)</h2>
         <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">

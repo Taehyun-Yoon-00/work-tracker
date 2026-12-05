@@ -1,10 +1,19 @@
 import type { ReactNode } from 'react'
 
-// Untitled UI 카드: 흰 바탕 + 안쪽 1px 테두리 + 아주 옅은 그림자(shadow-xs). 정말 떠 있는 UI
+// Untitled UI 카드: 흰 바탕 + 1px 테두리(ring) + 아주 옅은 그림자(shadow-xs). 정말 떠 있는 UI
 // (드롭다운·팝오버)에만 elevated(shadow-lg)를 쓴다.
+// 테두리는 바깥쪽 ring으로 그린다. 안쪽(ring-inset)이면 overflow-hidden 패널에서 목록 줄 바탕에 가려진다.
+
+/**
+ * 카드 겉모양(바탕·모서리·테두리·그림자). <Card>를 쓰기 어려운 곳(divide-y 목록 패널 등)은
+ * 이 클래스에 안쪽 여백을 붙여 쓴다. 화면마다 bg-white rounded-lg border ... 를 다시 조합하지 않는다.
+ */
+export const PANEL_CLASS =
+  'bg-white dark:bg-zinc-800 rounded-xl shadow-xs ring-1 ring-gray-200 dark:ring-zinc-700'
+
 const SURFACE_CLASS = {
-  flat: 'shadow-xs ring-1 ring-inset ring-gray-200 dark:ring-zinc-700',
-  elevated: 'shadow-lg ring-1 ring-inset ring-gray-200 dark:ring-zinc-700',
+  flat: PANEL_CLASS,
+  elevated: 'bg-white dark:bg-zinc-800 rounded-xl shadow-lg ring-1 ring-gray-200 dark:ring-zinc-700',
 } as const
 
 interface CardProps {
@@ -26,7 +35,7 @@ export default function Card({
 }: CardProps) {
   return (
     <div
-      className={`bg-white dark:bg-zinc-800 rounded-xl ${SURFACE_CLASS[surface]} ${padding} ${className}`.trim()}
+      className={`${SURFACE_CLASS[surface]} ${padding} ${className}`.trim()}
     >
       {children}
     </div>

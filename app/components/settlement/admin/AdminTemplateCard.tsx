@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import Button from '../../ui/Button'
+import { PANEL_CLASS } from '../../ui/Card'
 
 interface TemplateInfo {
   filename: string
@@ -52,7 +53,7 @@ export default function AdminTemplateCard() {
   }
 
   return (
-    <section className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 space-y-3">
+    <section className={`${PANEL_CLASS} p-4 space-y-3`}>
       <div>
         <h2 className="font-semibold dark:text-white">국내 출장 양식</h2>
         <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">

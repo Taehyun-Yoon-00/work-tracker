@@ -4,6 +4,7 @@ import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import dayjs from 'dayjs'
 import { CalendarDays } from 'lucide-react'
+import { FIELD_SKIN } from '../ui/field'
 
 // 기간 선택 팝업(react-multi-date-picker 포함)은 처음 열 때 불러온다.
 const DateRangePopup = dynamic(() => import('./DateRangePopup'), { loading: () => null })
@@ -23,7 +24,7 @@ export default function DateRangeFilter({ startDate, endDate, onApply }: DateRan
     <div>
       <button
         onClick={openPicker}
-        className="w-full sm:w-auto flex items-center justify-between gap-2 border rounded-lg px-3 py-2 text-sm dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200 bg-white"
+        className={`w-full sm:w-auto flex min-h-10 items-center justify-between gap-2 px-3 py-2 text-sm ${FIELD_SKIN}`}
       >
         <span>
           {dayjs(startDate).format('YYYY.MM.DD')} - {dayjs(endDate).format('YYYY.MM.DD')}

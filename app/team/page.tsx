@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useRouter } from 'next/navigation'
 import DepartmentAffiliationView from '../components/team/DepartmentAffiliationView'
 import SkeletonRows from '../components/ui/SkeletonRows'
+import { PANEL_CLASS } from '../components/ui/Card'
 
 type DivisionDept = { id: string; name: string; divisionName: string }
 
@@ -127,7 +128,7 @@ export default function MyOrgEntryPage() {
             className="h-6 w-20 rounded bg-gray-200 dark:bg-zinc-700 animate-pulse motion-reduce:animate-none mb-6"
             aria-hidden="true"
           />
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4">
+          <div className={`${PANEL_CLASS} p-4`}>
             <SkeletonRows rows={3} label="내 소속" />
           </div>
         </div>
@@ -147,7 +148,7 @@ export default function MyOrgEntryPage() {
           <p className="text-sm text-gray-500 dark:text-zinc-400 mb-6">
             총괄하시는 부문의 부서를 선택하면 해당 부서의 캘린더를 볼 수 있어요.
           </p>
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 divide-y dark:divide-zinc-700">
+          <div className={`${PANEL_CLASS} divide-y dark:divide-zinc-700`}>
             {divisionDepts.map((d) => (
               <button
                 key={d.id}
@@ -173,7 +174,7 @@ export default function MyOrgEntryPage() {
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
         <h1 className="text-2xl font-semibold tracking-tight mb-6 dark:text-white">내 소속</h1>
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-8 text-center">
+        <div className={`${PANEL_CLASS} p-8 text-center`}>
           <p className="text-sm text-gray-500 dark:text-zinc-400">
             소속된 조직이 없어요.
             <br />

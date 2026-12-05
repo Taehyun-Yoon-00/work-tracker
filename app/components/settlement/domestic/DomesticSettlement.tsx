@@ -29,6 +29,7 @@ import { useDomesticPricing } from './useDomesticPricing'
 import { pickRankRate, resolveFuelUnitPrice } from '../../../lib/settlement/pricing'
 import { INPUT_CLS, LABEL_CLS, fmt, toNum } from '../ui'
 import { FIELD_SKIN } from '../../ui/field'
+import { PANEL_CLASS } from '../../ui/Card'
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -40,7 +41,7 @@ interface Props {
   substituteHolidays: string[]
 }
 
-const CARD = 'bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4'
+const CARD = `${PANEL_CLASS} p-4`
 
 /**
  * 국내 출장 정산 화면 (양식: 国内出張旅費精算 — 출장여비 / 교통비 / 운전주보 3개 시트).

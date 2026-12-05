@@ -13,6 +13,7 @@ import { vacationLabel, vacationColorClass, REMOTE_COLOR_CLASS, REMOTE_LABEL } f
 import SegmentedControl from '../ui/SegmentedControl'
 import SkeletonRows from '../ui/SkeletonRows'
 import TeamMonthCalendar, { type CalendarEntry } from './TeamMonthCalendar'
+import { PANEL_CLASS } from '../ui/Card'
 
 type Member = {
   user_id: string
@@ -188,13 +189,13 @@ export default function DepartmentAffiliationView({ departmentId }: { department
               aria-hidden="true"
             />
           </div>
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
+          <div className={`${PANEL_CLASS} p-3 mb-4`}>
             <div
               className="h-80 rounded bg-gray-100 dark:bg-zinc-700/60 animate-pulse motion-reduce:animate-none"
               aria-hidden="true"
             />
           </div>
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4">
+          <div className={`${PANEL_CLASS} p-4`}>
             <h2 className="font-semibold dark:text-white mb-2">소속 인원</h2>
             <SkeletonRows rows={4} label="소속 인원" />
           </div>
@@ -215,7 +216,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
         </div>
 
         {/* 달력 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
+        <div className={`${PANEL_CLASS} p-3 mb-4`}>
           <div className="flex justify-between items-center mb-3">
             <h2 className="font-semibold dark:text-white">부서 캘린더</h2>
             {hasTeams && (
@@ -265,7 +266,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
             "부서 전체"면 조직관리의 "구성원" 탭과 같은 모양(그룹명 + 인원수 + 구분선)으로 부서
             직속/팀별로 묶어서 보여주고, "내 팀만"이면 팀(부서 직속) 화면과 같은 스타일로
             이름만 같은 행 스타일로 나열한다. */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 space-y-4">
+        <div className={`${PANEL_CLASS} p-4 space-y-4`}>
           <h2 className="font-semibold dark:text-white">소속 인원</h2>
           {showFullMemberList ? (
             allMembers.length === 0 ? (

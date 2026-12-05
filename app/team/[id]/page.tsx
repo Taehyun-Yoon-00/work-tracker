@@ -18,6 +18,7 @@ import DayScheduleModal from '../../components/team/DayScheduleModal'
 import { vacationLabel, vacationColorClass, REMOTE_COLOR_CLASS, REMOTE_LABEL } from '../../lib/scheduleDisplay'
 import SegmentedControl from '../../components/ui/SegmentedControl'
 import TeamMonthCalendar, { type CalendarEntry } from '../../components/team/TeamMonthCalendar'
+import { PANEL_CLASS } from '../../components/ui/Card'
 
 type ScopeMember = OrgMember
 type FilterScope = 'department' | 'team'
@@ -221,7 +222,7 @@ export default function TeamDetailPage() {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
         <div className="max-w-2xl mx-auto">
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-8 text-center">
+          <div className={`${PANEL_CLASS} p-8 text-center`}>
             <p className="text-sm text-gray-500 dark:text-zinc-400">
               이 팀의 정보를 볼 수 있는 권한이 없어요.
             </p>
@@ -260,7 +261,7 @@ export default function TeamDetailPage() {
         </div>
 
         {/* 달력 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 mb-4">
+        <div className={`${PANEL_CLASS} p-3 mb-4`}>
           <div className="flex justify-between items-center mb-3">
             <h2 className="font-semibold dark:text-white">팀 캘린더</h2>
             {team?.department_id && (
@@ -309,7 +310,7 @@ export default function TeamDetailPage() {
         {/* 소속 인원 리스트: 캘린더에서 "부서 전체"를 선택하면 조직관리의 "구성원" 탭과 같은
             모양(그룹명 + 인원수 + 구분선)으로 부서 직속/팀별로 묶어서 보여주고,
             "내 팀만"이면 팀명·인원수 없이 이름만 같은 행 스타일로 나열한다. */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 space-y-4">
+        <div className={`${PANEL_CLASS} p-4 space-y-4`}>
           <h2 className="font-semibold dark:text-white">소속 인원</h2>
           {showDepartmentMemberList ? (
             deptScope!.allMembers.length === 0 ? (

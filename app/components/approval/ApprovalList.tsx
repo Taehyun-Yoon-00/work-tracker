@@ -4,6 +4,7 @@ import { Palmtree, Laptop, Building2 } from 'lucide-react'
 import OrgScopeSelect, { OrgScopeOption } from '../ui/OrgScopeSelect'
 import SegmentedControl from '../ui/SegmentedControl'
 import SkeletonRows from '../ui/SkeletonRows'
+import { PANEL_CLASS } from '../ui/Card'
 
 interface ApprovalListProps {
   requests: any[]
@@ -140,7 +141,7 @@ export default function ApprovalList({
       </div>
 
       {/* 카드 목록 */}
-      <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4">
+      <div className={`${PANEL_CLASS} p-4`}>
         {loading ? (
           <SkeletonRows rows={4} label="결재 목록" />
         ) : filteredRequests.length === 0 ? (

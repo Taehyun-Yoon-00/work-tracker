@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
 import { FIELD_CLASS } from '../components/ui/field'
+import { PANEL_CLASS } from '../components/ui/Card'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -241,7 +242,7 @@ export default function AdminPage() {
         )}
 
         {/* 테스트 계정 생성 (이메일 인증 없이 즉시 로그인 가능한 계정을 만든다) */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+        <div className={`${PANEL_CLASS} p-4 mb-4`}>
           <h2 className="font-semibold mb-1 dark:text-white">테스트 계정 생성</h2>
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-3">
             이메일 인증 없이 바로 로그인 가능한 계정을 만들어요. 테스트 용도로만 사용해주세요.
@@ -270,7 +271,7 @@ export default function AdminPage() {
         </div>
 
         {/* 회원 목록 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4">
+        <div className={`${PANEL_CLASS} p-4`}>
           <h2 className="font-semibold mb-3 dark:text-white">전체 회원 ({profiles.length}명)</h2>
           {profiles.map((profile) => (
             <div
@@ -337,7 +338,7 @@ export default function AdminPage() {
             </div>
           ))}
           {/* 대체공휴일 관리 */}
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mt-4">
+          <div className={`${PANEL_CLASS} p-4 mt-4`}>
             <h2 className="font-semibold mb-3 dark:text-white">대체공휴일 관리</h2>
 
             {/* 추가 — 좁은 화면에서는 세로로 쌓아 추가 버튼이 화면 밖으로 밀리지 않게 한다 */}

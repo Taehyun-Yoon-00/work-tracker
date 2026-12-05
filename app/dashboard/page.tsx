@@ -25,6 +25,7 @@ import SectionHeader from '../components/ui/SectionHeader'
 import SegmentedControl from '../components/ui/SegmentedControl'
 import UnitStatBarRow from '../components/ui/UnitStatBarRow'
 import { FIELD_SKIN } from '../components/ui/field'
+import { PANEL_CLASS } from '../components/ui/Card'
 
 // 대시보드 조회 범위 (req 6).
 // - team: 팀장(team_members.role='admin') 기본 범위. 팀 하나.
@@ -522,7 +523,7 @@ export default function DashboardPage() {
         </div>
 
         {/* 조직 단위 필터 — 통계 기간과 독립된, 가장 상단의 별도 섹션 */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+        <div className={`${PANEL_CLASS} p-4 mb-4`}>
           <OrgScopeSelect
             options={scopeOptions}
             value={selectedScope}
@@ -536,7 +537,7 @@ export default function DashboardPage() {
         </SectionHeader>
 
         {/* 통계 기간 (연/월 선택 + 집계 기준 토글, 한 행에 배치) */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+        <div className={`${PANEL_CLASS} p-4 mb-4`}>
           {/* 좁은 화면에서는 한 줄에 다 들어가지 않아 화면 밖으로 밀리므로, 토글을 다음 줄 오른쪽으로 내린다 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -600,7 +601,7 @@ export default function DashboardPage() {
         {/* 전체 요약 — 선택한 조직 "전체" 기준 총합을 하나의 통계 영역으로 묶어서 보여준다
            (요구사항 2~5, 7: 상세 단위와는 분리된 값). 항목마다 독립된 카드로 나누지 않고
            총 근무시간을 중심 지표로, 인원/평일/휴일을 보조 지표 행으로 배치한다. */}
-        <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+        <div className={`${PANEL_CLASS} p-4 mb-4`}>
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">총 근무시간</p>
           <p className="text-2xl font-semibold dark:text-white mb-4">
             {(totalStats?.totalHours ?? 0).toLocaleString()}h
@@ -628,13 +629,13 @@ export default function DashboardPage() {
         </div>
 
         {loadingStats ? (
-          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4 text-center text-sm text-gray-500 dark:text-zinc-400">
+          <div className={`${PANEL_CLASS} p-4 mb-4 text-center text-sm text-gray-500 dark:text-zinc-400`}>
             불러오는 중...
           </div>
         ) : (
           <>
             {/* 상세 통계 — scope에 따라 개인/팀/부서/부문 중 한 단계 아래 단위를 보여준다(요구사항 6, 11) */}
-            <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 mb-4">
+            <div className={`${PANEL_CLASS} p-4 mb-4`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-semibold dark:text-white">
                   {DETAIL_UNIT_NOUN[unitLevel]}별 근무시간
@@ -753,7 +754,7 @@ export default function DashboardPage() {
 
             {/* 주차별 근무시간 — 1주(월~일) 단위. 월 경계에 걸친 주는 실제 날짜 범위로 표시하고,
                양쪽 달의 근무 기록을 합산해서 보여준다. */}
-            <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 overflow-x-auto">
+            <div className={`${PANEL_CLASS} p-4 overflow-x-auto`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-semibold dark:text-white">
                   {WEEKLY_UNIT_NOUN[unitLevel]}별 주차별 근무시간

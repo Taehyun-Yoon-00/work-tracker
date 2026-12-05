@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Search, ChevronDown, Check } from 'lucide-react'
+import { FIELD_SKIN } from './field'
 
 export interface OrgScopeOption {
   /** 'company' | 'division' | 'department' | 'team' 등 조회 단위 */
@@ -80,7 +81,7 @@ export default function OrgScopeSelect({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-2 pl-8 pr-3 py-1.5 text-sm border border-gray-200 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-700 dark:text-zinc-200 relative hover:border-gray-300 dark:hover:border-zinc-500 transition"
+        className={`relative flex w-full min-h-10 items-center gap-2 pl-8 pr-3 py-2 text-sm text-left ${FIELD_SKIN}`}
       >
         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400 pointer-events-none">
           <Search size={14} strokeWidth={1.75} />
