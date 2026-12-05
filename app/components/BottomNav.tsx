@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter, usePathname } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import { Clock, BarChart3, Users, ClipboardCheck } from 'lucide-react'
 import { useMyAffiliations } from '../hooks/useMyAffiliations'
+import { useGuardedRouter } from '../lib/navGuard'
 
 export default function BottomNav() {
-  const router = useRouter()
+  // 저장하지 않은 입력이 있는 화면에서 나갈 때 그 화면의 확인창을 거친다
+  const nav = useGuardedRouter()
   const pathname = usePathname()
   const [pendingCount, setPendingCount] = useState(0)
   const { items: affiliations } = useMyAffiliations()
@@ -47,7 +49,7 @@ export default function BottomNav() {
               onClick={() =>
                 // 소속이 정확히 1개면 /team을 거치지 않고 그 소속으로 바로 간다.
                 // (여러 개면 /team이 기존 우선순위대로 보내주므로 그대로 /team으로 간다.)
-                router.push(
+                nav.push(
                   tab.path === '/team' && affiliations.length === 1 ? affiliations[0].path : tab.path
                 )
               }

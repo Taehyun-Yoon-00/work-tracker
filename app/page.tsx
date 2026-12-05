@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { supabase } from './lib/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { setNavigationGuard } from './lib/navGuard'
 import Calendar from 'react-calendar'
 import 'react-calendar/dist/Calendar.css'
 import dayjs from 'dayjs'
@@ -674,6 +675,16 @@ export default function Home() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [isFormDirty])
 
+  // 사이드바·하단 탭·메뉴 서랍·알림으로 나갈 때도 같은 확인창을 거치게 한다 (앱 안 이동에는 beforeunload가 안 뜬다)
+  useEffect(() => {
+    if (!isFormDirty) return
+    setNavigationGuard((href) => {
+      setPendingLeave(href)
+      return true
+    })
+    return () => setNavigationGuard(null)
+  }, [isFormDirty])
+
   // 모바일 저장 바는 입력 영역이 충분히 올라왔을 때만 화면 아래에 붙인다. 카드 윗부분만 보이는 첫 화면에서
   // 붙여 두면 출퇴근 칸을 덮고, 빈 폼에 "저장"부터 보인다. 폼 시작점이 화면 위쪽 45% 안으로 들어오거나
   // 그보다 위로 지나가면 붙인다. (PC는 저장 바가 원래 자리에 있어 영향 없음)
@@ -688,6 +699,25 @@ export default function Home() {
         setStickSaveBar(entry.boundingClientRect.top < line)
       },
       { rootMargin: '0px 0px -55% 0px', threshold: [0, 1] }
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [showSummary, workInputDisabled])
+
+  // 저장 바가 실제로 화면 아래에 떠 있는지(원래 자리가 아직 화면 아래인지). 떠 있을 때만 바 안에 공수 합계를
+  // 한 줄 보여 준다. 폼 끝까지 보이는 상태에서 같이 보이면 합계가 두 번 나온다.
+  const formEndRef = useRef<HTMLDivElement>(null)
+  const [saveBarFloating, setSaveBarFloating] = useState(false)
+  useEffect(() => {
+    const el = formEndRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const bottom = entry.rootBounds?.bottom ?? window.innerHeight
+        setSaveBarFloating(!entry.isIntersecting && entry.boundingClientRect.top > bottom)
+      },
+      // 하단 탭바(5.5rem) 위까지를 화면으로 본다
+      { rootMargin: '0px 0px -88px 0px' }
     )
     io.observe(el)
     return () => io.disconnect()
@@ -774,11 +804,12 @@ export default function Home() {
     })
   }
 
-  const handleSave = async () => {
-    if (dayLoading) return
+  // 저장에 성공하면 true. "저장하고 이동"이 저장 결과를 보고 이동할지 정한다.
+  const handleSave = async (): Promise<boolean> => {
+    if (dayLoading) return false
     if (isAnnualVacation) {
       showToast('error', '연차인 날은 근무 입력을 저장할 수 없어요.')
-      return
+      return false
     }
     const firstTimeError = !startTime
       ? 'start-time'
@@ -791,7 +822,7 @@ export default function Home() {
             : null
     if (matters.length === 0) {
       showToast('error', '안건을 1개 이상 추가해 주세요.')
-      return
+      return false
     }
     // 시간·안건 오류를 한 번에 보여 주고, 포커스만 첫 오류로 옮긴다(예전에는 한 단계씩 나와 저장을 여러 번 눌러야 했다).
     // 합계 불일치는 시간이 올바를 때만 따진다. 시간이 틀리면 총 근무시간 자체가 의미 없다.
@@ -816,7 +847,7 @@ export default function Home() {
             : // 보통 마지막에 추가·수정한 안건이 합계를 어긋나게 한다
               matterHoursId(matters.length - 1))
       )
-      return
+      return false
     }
 
     setSaveError(null)
@@ -843,7 +874,7 @@ export default function Home() {
       console.error('근무기록 저장 실패', error)
       setSaveError('저장하지 못했어요. 입력한 내용은 그대로 있으니 잠시 후 다시 저장해 주세요.')
       setLoading(false)
-      return
+      return false
     }
 
     // 새 안건을 먼저 넣고, 성공한 뒤에 예전 안건을 지운다.
@@ -887,6 +918,7 @@ export default function Home() {
       matters.filter((m) => m.category === '청구안건').forEach((m) => recordMatterUsage(m.matter))
     }
     setLoading(false)
+    return !(mattersError || cleanupError)
   }
   const handleDelete = async () => {
     if (dayLoading) return
@@ -1258,7 +1290,12 @@ export default function Home() {
               >
                 {vacation !== type && (
                   // 꺼진 칩은 회색 글자 + 작은 상태색 점. 색 글자·tint 바탕은 켜졌을 때만 쓴다.
-                  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-orange-500" />
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 shrink-0 rounded-full ${
+                      dayLoadError || holidaySelected ? 'bg-gray-300 dark:bg-zinc-600' : 'bg-orange-500'
+                    }`}
+                  />
                 )}
                 {VACATION_TYPE_LABEL[type]}
                 {busyChip === type ? (
@@ -1281,7 +1318,14 @@ export default function Home() {
                     : `${CHIP_IDLE} text-gray-700 dark:text-zinc-300`
               }`}
             >
-              {!isRemote && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-blue-500" />}
+              {!isRemote && (
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 shrink-0 rounded-full ${
+                    isAnnualVacation || dayLoadError ? 'bg-gray-300 dark:bg-zinc-600' : 'bg-blue-500'
+                  }`}
+                />
+              )}
               원격근무
               {busyChip === 'remote' ? (
                 <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
@@ -1290,7 +1334,7 @@ export default function Home() {
               )}
             </button>
           </div>
-          <p className="mt-2 text-xs text-gray-600 dark:text-zinc-400">
+          <p className="mt-2 text-xs break-keep text-gray-600 dark:text-zinc-400">
             {/* 칩이 어느 날짜에 적용되는지 여기서 바로 보이게 한다 (PC에서는 날짜가 오른쪽 카드에만 있다) */}
             {dayLoadError
               ? '이 날의 기록을 불러온 뒤에 누를 수 있어요.'
@@ -1326,6 +1370,12 @@ export default function Home() {
               {showSummary && (
                 <Badge tone="success" className="ml-2 align-middle">
                   저장됨
+                </Badge>
+              )}
+              {/* 저장하지 않은 변경이 있으면 제목에서 바로 보이게 한다 (DESIGN.md: Warning = 저장 안 한 변경) */}
+              {isFormDirty && (
+                <Badge tone="warning" className="ml-2 align-middle">
+                  저장 안 함
                 </Badge>
               )}
             </h2>
@@ -1446,7 +1496,7 @@ export default function Home() {
             {/* 미리 채우기가 없는 날(휴일·첫 사용·비운 뒤)에 select 4번 대신 한 번에 채운다(시간 입력은 select 유지).
                 레이블 줄에 두면 옆 "퇴근" 레이블과 붙어 읽혀서, 출퇴근 묶음 위에 따로 둔다. */}
             {!workInputDisabled && (
-              <div className="-mb-2 flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <span className="text-xs text-gray-600 dark:text-zinc-400">빠른 입력</span>
                 <button
                   type="button"
@@ -1582,6 +1632,13 @@ export default function Home() {
               // 모바일에서는 저장이 화면 맨 아래로 밀리므로, 입력 카드가 보이는 동안 하단 탭 바로 위에 붙여 둔다.
               // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
               <div className={`${stickSaveBar ? 'sticky' : 'relative'} bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent`}>
+                {/* 모바일에서 저장 바가 붙어 있으면 바로 위 공수 합계 줄이 바에 가려진다. 바 안에 요약을 한 줄 둔다. */}
+                {stickSaveBar && saveBarFloating && !breakInvalid && currentTotal > 0 && (
+                  <p className="lg:hidden mb-1.5 text-xs tabular-nums text-gray-600 dark:text-zinc-400" aria-hidden="true">
+                    공수 합계 {formatHours(matters.reduce((acc, m) => acc + (parseFloat(m.hours) || 0), 0))} / 총 근무{' '}
+                    {formatHours(currentTotal)}
+                  </p>
+                )}
                 {saveError && (
                   <p role="alert" className="mb-2 text-sm break-keep text-red-600 dark:text-red-400">
                     {saveError}
@@ -1606,6 +1663,7 @@ export default function Home() {
                 </div>
               </div>
             )}
+            <div ref={formEndRef} aria-hidden="true" className="h-0 mt-0!" />
           </form>
           )}
 
@@ -1714,12 +1772,10 @@ export default function Home() {
                       </span>
                       <span className="w-[8.5rem] text-center text-gray-600 dark:text-zinc-400">기록 없음</span>
                       {/* 지금 보고 있는 날짜면 이미 입력 중이라 "입력하기"를 다시 권하지 않는다 */}
-                      <span
-                        className={`text-right font-medium ${
-                          isSelectedRow ? 'text-gray-600 dark:text-zinc-400' : 'text-brand-700 dark:text-brand-400'
-                        }`}
-                      >
+                      {/* 반복되는 줄이라 보라 대신 회색 + 화살표로 둔다(보라는 행동 하나에만) */}
+                      <span className="inline-flex items-center justify-end gap-0.5 text-right font-medium text-gray-600 dark:text-zinc-400">
                         {isSelectedRow ? '입력 중' : '입력하기'}
+                        {!isSelectedRow && <ChevronRight size={14} aria-hidden="true" />}
                       </span>
                     </>
                   )}
@@ -1788,29 +1844,45 @@ export default function Home() {
 
         <ConfirmDialog
           open={pendingNav !== null || pendingLeave !== null}
-          // 입력을 잃는 선택이라 위험 톤으로 둔다
-          tone="danger"
           title="저장하지 않은 변경이 있어요"
           description={`${dayjs(selectedDate).format('M월 D일')} 입력을 저장하지 않고 ${
             pendingNav
               ? `${dayjs(pendingNav.date).format('M월 D일')}로`
               : pendingLeave?.startsWith('/approval')
                 ? '결재 화면으로'
-                : '출장 정산으로'
+                : pendingLeave?.startsWith('/settlement')
+                  ? '출장 정산으로'
+                  : '다른 화면으로'
           } 옮기면 입력한 내용이 사라져요.`}
           cancelLabel="계속 입력"
-          confirmLabel="저장하지 않고 이동"
+          // 저장하고 가는 길을 주 버튼으로 둔다. 버리는 선택은 위험 보조 버튼.
+          confirmLabel="저장하고 이동"
+          busy={loading}
           onCancel={() => {
             setPendingNav(null)
             setPendingLeave(null)
           }}
-          onConfirm={() => {
+          onConfirm={async () => {
             const nav = pendingNav
             const href = pendingLeave
+            const saved = await handleSave()
             setPendingNav(null)
             setPendingLeave(null)
+            // 저장이 막히면(검증 오류·실패) 이동하지 않고 오류를 보여 준다
+            if (!saved) return
             if (nav) commitNav(nav)
             else if (href) router.push(href)
+          }}
+          alternative={{
+            label: '저장하지 않고 이동',
+            onClick: () => {
+              const nav = pendingNav
+              const href = pendingLeave
+              setPendingNav(null)
+              setPendingLeave(null)
+              if (nav) commitNav(nav)
+              else if (href) router.push(href)
+            },
           }}
         />
 

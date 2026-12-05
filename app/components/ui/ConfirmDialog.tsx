@@ -16,6 +16,11 @@ interface ConfirmDialogProps {
   busy?: boolean
   onConfirm: () => void
   onCancel: () => void
+  /**
+   * 확인·취소 말고 하나 더 고를 수 있는 선택(예: "저장하지 않고 이동").
+   * 있으면 버튼을 세로로 쌓는다: 확인(주) → 대안(위험 보조) → 취소.
+   */
+  alternative?: { label: string; onClick: () => void }
 }
 
 /**
@@ -34,6 +39,7 @@ export default function ConfirmDialog({
   busy = false,
   onConfirm,
   onCancel,
+  alternative,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -96,19 +102,34 @@ export default function ConfirmDialog({
         {description && (
           <div className="mt-2 text-sm break-keep text-gray-600 dark:text-zinc-300">{description}</div>
         )}
-        <div className="mt-5 flex gap-2">
-          <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={busy} className="flex-1">
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={tone === 'danger' ? 'danger' : 'primary'}
-            onClick={onConfirm}
-            disabled={busy}
-            className="flex-1"
-          >
-            {busy ? '처리 중...' : confirmLabel}
-          </Button>
-        </div>
+        {alternative ? (
+          // 선택지가 셋이면 가로로 두기엔 좁아 세로로 쌓는다. 기본 포커스는 여전히 "취소"
+          <div className="mt-5 flex flex-col gap-2">
+            <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy} fullWidth>
+              {busy ? '처리 중...' : confirmLabel}
+            </Button>
+            <Button variant="danger-tint" onClick={alternative.onClick} disabled={busy} fullWidth>
+              {alternative.label}
+            </Button>
+            <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={busy} fullWidth>
+              {cancelLabel}
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-5 flex gap-2">
+            <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={busy} className="flex-1">
+              {cancelLabel}
+            </Button>
+            <Button
+              variant={tone === 'danger' ? 'danger' : 'primary'}
+              onClick={onConfirm}
+              disabled={busy}
+              className="flex-1"
+            >
+              {busy ? '처리 중...' : confirmLabel}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   )

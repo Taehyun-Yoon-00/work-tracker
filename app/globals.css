@@ -481,6 +481,16 @@ body {
     cursor: not-allowed;
   }
 
+  /* 숫자 칸의 위아래 화살표는 작고 휠로 값이 바뀌기 쉬워 숨긴다(값은 직접 입력) */
+  input[type='number'] {
+    appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
   input[type='radio'] {
     accent-color: #7f56d9;
   }

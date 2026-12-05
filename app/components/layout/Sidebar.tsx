@@ -13,6 +13,7 @@ import {
 } from '../../lib/sidebarConfig'
 import { LogOut, ChevronDown } from 'lucide-react'
 import ThemeToggle from '../ThemeToggle'
+import { useGuardedRouter } from '../../lib/navGuard'
 
 function isActivePath(pathname: string, itemPath: string) {
   if (itemPath === '/') return pathname === '/'
@@ -21,6 +22,8 @@ function isActivePath(pathname: string, itemPath: string) {
 
 export default function Sidebar() {
   const router = useRouter()
+  // 메뉴 이동은 저장하지 않은 입력이 있는 화면의 가드를 거친다 (로그아웃은 명시적인 동작이라 제외)
+  const nav = useGuardedRouter()
   const pathname = usePathname()
   const { userId, name, email, isMaster, isTeamLeaderOrAbove, isOrgManager, isDashboardDelegate } =
     useCurrentProfile()
@@ -75,7 +78,7 @@ export default function Sidebar() {
                 return (
                   <button
                     key={a.key}
-                    onClick={() => router.push(a.path)}
+                    onClick={() => nav.push(a.path)}
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] truncate transition ${
                       active
                         ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'
@@ -98,7 +101,7 @@ export default function Sidebar() {
     return (
       <button
         key={item.path}
-        onClick={() => router.push(target)}
+        onClick={() => nav.push(target)}
         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition ${
           active
             ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'

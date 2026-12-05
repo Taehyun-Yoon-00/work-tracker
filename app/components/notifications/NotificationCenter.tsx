@@ -3,10 +3,10 @@
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/ko'
-import { useRouter } from 'next/navigation'
 import type { Notification } from '../../lib/types'
 import type { LucideIcon } from 'lucide-react'
 import { Inbox, CheckCircle2, XCircle, Bell, UserX } from 'lucide-react'
+import { useGuardedRouter } from '../../lib/navGuard'
 
 dayjs.extend(relativeTime)
 dayjs.locale('ko')
@@ -33,18 +33,19 @@ export default function NotificationCenter({
   onMarkAllAsRead,
   onClose,
 }: NotificationCenterProps) {
-  const router = useRouter()
+  // 저장하지 않은 입력이 있는 화면에서 나갈 때 그 화면의 확인창을 거친다
+  const nav = useGuardedRouter()
 
   const handleClick = (n: Notification) => {
     if (!n.is_read) onMarkAsRead(n.id)
     onClose()
     if (n.type === 'UNASSIGNED') {
       // 소속 배정은 조직 관리의 "미지정 인원"에서 한다.
-      router.push('/org?view=unassigned')
+      nav.push('/org?view=unassigned')
     } else if (n.approval_id) {
-      router.push(`/approval?requestId=${n.approval_id}`)
+      nav.push(`/approval?requestId=${n.approval_id}`)
     } else {
-      router.push('/approval')
+      nav.push('/approval')
     }
   }
 

@@ -14,6 +14,7 @@ import {
 } from '../lib/sidebarConfig'
 import { X, LogOut, ChevronDown } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
+import { useGuardedRouter } from '../lib/navGuard'
 
 interface MenuDrawerProps {
   open: boolean
@@ -27,6 +28,8 @@ function isActivePath(pathname: string, itemPath: string) {
 
 export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const router = useRouter()
+  // 메뉴 이동은 저장하지 않은 입력이 있는 화면의 가드를 거친다 (로그아웃은 명시적인 동작이라 제외)
+  const nav = useGuardedRouter()
   const pathname = usePathname()
   const { name, email, isMaster, isTeamLeaderOrAbove, isOrgManager, isDashboardDelegate } =
     useCurrentProfile()
@@ -86,7 +89,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                     key={a.key}
                     onClick={() => {
                       onClose()
-                      router.push(a.path)
+                      nav.push(a.path)
                     }}
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] truncate transition ${
                       active
@@ -111,7 +114,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
         key={item.path}
         onClick={() => {
           onClose()
-          router.push(target)
+          nav.push(target)
         }}
         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition ${
           active

@@ -261,7 +261,7 @@ export default function WorkMattersEditor({
       <p
         id={SUM_ID}
         aria-live="polite"
-        className={`mt-2 flex items-center justify-end gap-1.5 text-sm tabular-nums ${
+        className={`mt-2 flex items-center justify-end gap-1.5 text-sm break-keep tabular-nums ${
           totalHours <= 0
             ? 'text-gray-600 dark:text-zinc-400'
             : matches
