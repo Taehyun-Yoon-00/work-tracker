@@ -177,6 +177,9 @@ export default function WorkMattersEditor({
   // 합계가 맞아도 시간이 빈 안건이 있으면 저장이 막힌다. 그때는 "맞음"으로 확정하지 않고 빈 칸을 알려 준다.
   const emptyHoursIdx = entries.findIndex(matterHoursMissing)
   const complete = matches && emptyHoursIdx < 0
+  // 합계는 맞고 빈 시간 칸만 남은 상태(안건을 막 추가한 직후가 대표적). 아직 입력 중이라 경고색 대신 중립 안내로 두고,
+  // 저장이 막힌 뒤에만 오류색으로 올린다.
+  const hoursPending = totalHours > 0 && matches && emptyHoursIdx >= 0
   // 저장이 합계 불일치로 막힌 뒤에는 시간 칸이 합계 줄을 설명으로 읽게 한다
   const sumError = showErrors && totalHours > 0 && !matches
 
@@ -387,7 +390,7 @@ export default function WorkMattersEditor({
           : complete
             ? '공수 합계가 총 근무와 맞아요.'
             : matches
-              ? `안건 ${emptyHoursIdx + 1}의 시간이 비었어요.`
+              ? `안건 ${emptyHoursIdx + 1}의 시간을 넣어 주세요.`
             : diff > 0
               ? '공수 합계가 총 근무보다 부족해요.'
               : '공수 합계가 총 근무보다 많아요.'}
@@ -395,7 +398,7 @@ export default function WorkMattersEditor({
       <p
         id={SUM_ID}
         className={`mt-2 flex items-center justify-end gap-1.5 text-sm break-keep tabular-nums ${
-          totalHours <= 0
+          totalHours <= 0 || (hoursPending && !showErrors)
             ? 'text-gray-600 dark:text-zinc-400'
             : complete
               ? 'text-green-700 dark:text-green-400'
@@ -416,7 +419,7 @@ export default function WorkMattersEditor({
           {totalHours <= 0
             ? `공수 합계 ${formatHours(sumHours)} · 출퇴근·휴게시간을 입력하면 총 근무와 비교해요`
             : `공수 합계 ${formatHours(sumHours)} / 총 근무 ${formatHours(totalHours)}`}
-          {totalHours > 0 && matches && emptyHoursIdx >= 0 && ` · 안건 ${emptyHoursIdx + 1} 시간이 비었어요`}
+          {hoursPending && ` · 안건 ${emptyHoursIdx + 1} 시간을 넣어 주세요`}
           {totalHours > 0 &&
             !matches &&
             (diff > 0 ? ` · ${formatHours(diff)} 부족` : ` · ${formatHours(Math.abs(diff))} 초과`)}

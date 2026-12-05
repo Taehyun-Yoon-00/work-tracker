@@ -78,7 +78,7 @@ function withRo(word: string): string {
 // 근태 표시 칩 — Untitled UI 토글 버튼 모양. 꺼짐은 흰 바탕 + 회색 테두리, 켜짐은 상태색 tint 바탕 + 같은 계열
 // 테두리 + 체크. 진한 채움은 저장 버튼 하나만 쓰므로 칩은 켜져도 옅게 둔다.
 const CHIP_BASE =
-  'min-h-11 lg:min-h-9 py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap ring-1 ring-inset ' +
+  'min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm lg:text-xs font-semibold whitespace-nowrap ring-1 ring-inset ' +
   'shadow-xs transition duration-100 ease-linear enabled:active:scale-[0.97] flex items-center justify-center gap-1 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
 const CHIP_IDLE =
@@ -976,93 +976,101 @@ export default function Home() {
 
     setSaveError(null)
     setLoading(true)
+    // 예상 못 한 예외(네트워크 끊김 중 응답 해석 실패 등)에도 저장 버튼이 "처리 중"에 멈추지 않게 finally에서 푼다
+    try {
 
-    const { data: savedLog, error } = await supabase
-      .from('work_logs')
-      .upsert(
-        {
-          user_id: user.id,
-          date: dayjs(selectedDate).format('YYYY-MM-DD'),
-          start_time: startTime,
-          end_time: endTime,
-          break_minutes: parseInt(breakMinutes),
-          memo,
-          is_next_day: isNextDay,
-        },
-        { onConflict: 'user_id,date' }
-      )
-      .select('id')
-      .single()
+      const { data: savedLog, error } = await supabase
+        .from('work_logs')
+        .upsert(
+          {
+            user_id: user.id,
+            date: dayjs(selectedDate).format('YYYY-MM-DD'),
+            start_time: startTime,
+            end_time: endTime,
+            break_minutes: parseInt(breakMinutes),
+            memo,
+            is_next_day: isNextDay,
+          },
+          { onConflict: 'user_id,date' }
+        )
+        .select('id')
+        .single()
 
-    if (error || !savedLog) {
-      console.error('근무기록 저장 실패', error)
-      setSaveError(describeSaveError(error, '저장하지 못했어요.'))
+      if (error || !savedLog) {
+        console.error('근무기록 저장 실패', error)
+        setSaveError(describeSaveError(error, '저장하지 못했어요.'))
+        revealSaveError()
+        return false
+      }
+
+      // 새 안건을 먼저 넣고, 성공한 뒤에 예전 안건을 지운다.
+      // (먼저 지우면 넣기가 실패했을 때 그날 안건이 하나도 남지 않는다)
+      const { data: insertedMatters, error: mattersError } = await supabase.from('work_log_matters').insert(
+        matters.map((m, idx) => ({
+          work_log_id: savedLog.id,
+          category: m.category,
+          hours: parseFloat(m.hours),
+          matter_place: m.category === '청구안건' ? m.matter.place || null : null,
+          matter_division: m.category === '청구안건' ? m.matter.division || null : null,
+          matter_content: m.category === '청구안건' ? m.matter.content || null : null,
+          matter_cost_code: m.category === '청구안건' ? m.matter.costCode || null : null,
+          sort_order: idx,
+        }))
+      ).select('id')
+
+      let cleanupError = null
+      if (!mattersError && insertedMatters) {
+        const keepIds = insertedMatters.map((m) => m.id).join(',')
+        const { error: deleteError } = await supabase
+          .from('work_log_matters')
+          .delete()
+          .eq('work_log_id', savedLog.id)
+          .not('id', 'in', `(${keepIds})`)
+        cleanupError = deleteError
+      }
+
+      if (mattersError || cleanupError) {
+        console.error('안건 저장 실패', mattersError || cleanupError)
+        setSaveError(describeSaveError(mattersError || cleanupError, '안건별 공수를 저장하지 못했어요.'))
+        revealSaveError()
+      } else {
+        // 주간 목록에 아직 기록이 빠진 날이 있으면, 저장 알림에서 바로 그날로 넘어갈 수 있게 한다
+        const savedDate = dayjs(selectedDate).format('YYYY-MM-DD')
+        // 저장한 날 뒤쪽의 빈 날을 먼저, 없으면 앞쪽의 빈 날을 고른다
+        // 주간 조회가 실패한 상태면 빈 날 판정을 믿을 수 없으니 제안하지 않는다
+        const emptyRows = weeklyError ? [] : weekRows.filter((row) => !row.log && row.date !== savedDate)
+        const nextEmpty = emptyRows.find((row) => row.date > savedDate) ?? emptyRows[0]
+        showToast(
+          'success',
+          '저장했어요.',
+          nextEmpty
+            ? {
+                label: `${dayjs(nextEmpty.date).format('M/D')} 입력하기`,
+                onClick: () => {
+                  setToast(null)
+                  goToDateRef.current(dayjs(nextEmpty.date).toDate(), { reveal: true })
+                },
+              }
+            : undefined
+        )
+        setHasSavedLog(true)
+        setPrefilledFrom(null)
+        setCleanFormKey(workFormKey({ startTime, endTime, breakMinutes, memo, isNextDay, matters }))
+        prefillCache.current = null
+        setIsLocked(true)
+        fetchWeeklyLogs()
+        fetchMonthlyLogs()
+        matters.filter((m) => m.category === '청구안건').forEach((m) => recordMatterUsage(m.matter))
+      }
+      return !(mattersError || cleanupError)
+    } catch (e) {
+      console.error('근무기록 저장 중 예외', e)
+      setSaveError(describeSaveError(e, '저장하지 못했어요.'))
       revealSaveError()
-      setLoading(false)
       return false
+    } finally {
+      setLoading(false)
     }
-
-    // 새 안건을 먼저 넣고, 성공한 뒤에 예전 안건을 지운다.
-    // (먼저 지우면 넣기가 실패했을 때 그날 안건이 하나도 남지 않는다)
-    const { data: insertedMatters, error: mattersError } = await supabase.from('work_log_matters').insert(
-      matters.map((m, idx) => ({
-        work_log_id: savedLog.id,
-        category: m.category,
-        hours: parseFloat(m.hours),
-        matter_place: m.category === '청구안건' ? m.matter.place || null : null,
-        matter_division: m.category === '청구안건' ? m.matter.division || null : null,
-        matter_content: m.category === '청구안건' ? m.matter.content || null : null,
-        matter_cost_code: m.category === '청구안건' ? m.matter.costCode || null : null,
-        sort_order: idx,
-      }))
-    ).select('id')
-
-    let cleanupError = null
-    if (!mattersError && insertedMatters) {
-      const keepIds = insertedMatters.map((m) => m.id).join(',')
-      const { error: deleteError } = await supabase
-        .from('work_log_matters')
-        .delete()
-        .eq('work_log_id', savedLog.id)
-        .not('id', 'in', `(${keepIds})`)
-      cleanupError = deleteError
-    }
-
-    if (mattersError || cleanupError) {
-      console.error('안건 저장 실패', mattersError || cleanupError)
-      setSaveError(describeSaveError(mattersError || cleanupError, '안건별 공수를 저장하지 못했어요.'))
-      revealSaveError()
-    } else {
-      // 주간 목록에 아직 기록이 빠진 날이 있으면, 저장 알림에서 바로 그날로 넘어갈 수 있게 한다
-      const savedDate = dayjs(selectedDate).format('YYYY-MM-DD')
-      // 저장한 날 뒤쪽의 빈 날을 먼저, 없으면 앞쪽의 빈 날을 고른다
-      // 주간 조회가 실패한 상태면 빈 날 판정을 믿을 수 없으니 제안하지 않는다
-      const emptyRows = weeklyError ? [] : weekRows.filter((row) => !row.log && row.date !== savedDate)
-      const nextEmpty = emptyRows.find((row) => row.date > savedDate) ?? emptyRows[0]
-      showToast(
-        'success',
-        '저장했어요.',
-        nextEmpty
-          ? {
-              label: `${dayjs(nextEmpty.date).format('M/D')} 입력하기`,
-              onClick: () => {
-                setToast(null)
-                goToDateRef.current(dayjs(nextEmpty.date).toDate(), { reveal: true })
-              },
-            }
-          : undefined
-      )
-      setHasSavedLog(true)
-      setPrefilledFrom(null)
-      setCleanFormKey(workFormKey({ startTime, endTime, breakMinutes, memo, isNextDay, matters }))
-      prefillCache.current = null
-      setIsLocked(true)
-      fetchWeeklyLogs()
-      fetchMonthlyLogs()
-      matters.filter((m) => m.category === '청구안건').forEach((m) => recordMatterUsage(m.matter))
-    }
-    setLoading(false)
-    return !(mattersError || cleanupError)
   }
   // 삭제한 근무기록을 되돌릴 때 쓰는 값. 칩처럼 삭제에도 되돌리기를 준다(영향이 더 큰 동작이라 더 필요하다).
   type DeletedLog = {
@@ -1646,7 +1654,13 @@ export default function Home() {
                       : `${CHIP_IDLE} text-gray-700 dark:text-zinc-300`
                 }`}
               >
-                {vacation !== type && (
+                {/* 앞쪽 한 칸에 상태 표시를 둔다: 처리 중이면 스피너, 켜지면 체크, 꺼지면 작은 상태색 점.
+                    체크를 글자 뒤에 두면 좁은 칩에서 폭이 0으로 눌려 사라졌다. */}
+                {busyChip === type ? (
+                  <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
+                ) : vacation === type ? (
+                  <Check size={12} strokeWidth={3} aria-hidden="true" className="shrink-0" />
+                ) : (
                   // 꺼진 칩은 회색 글자 + 작은 상태색 점. 색 글자·tint 바탕은 켜졌을 때만 쓴다.
                   <span
                     aria-hidden="true"
@@ -1656,11 +1670,6 @@ export default function Home() {
                   />
                 )}
                 {VACATION_TYPE_LABEL[type]}
-                {busyChip === type ? (
-                  <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-                ) : (
-                  vacation === type && <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-                )}
               </button>
             ))}
           </div>
@@ -1682,7 +1691,11 @@ export default function Home() {
                     : `${CHIP_IDLE} text-gray-700 dark:text-zinc-300`
               }`}
             >
-              {!isRemote && (
+              {busyChip === 'remote' ? (
+                <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
+              ) : isRemote ? (
+                <Check size={12} strokeWidth={3} aria-hidden="true" className="shrink-0" />
+              ) : (
                 <span
                   aria-hidden="true"
                   className={`size-1.5 shrink-0 rounded-full ${
@@ -1691,11 +1704,6 @@ export default function Home() {
                 />
               )}
               원격근무
-              {busyChip === 'remote' ? (
-                <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-              ) : (
-                isRemote && <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-              )}
             </button>
           </div>
           <p className="mt-2 text-xs break-keep text-gray-600 dark:text-zinc-400">

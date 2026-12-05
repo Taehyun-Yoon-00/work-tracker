@@ -7,7 +7,7 @@ import Button from '../ui/Button'
 import { useDialogA11y } from '../ui/useDialogA11y'
 import { weekendClassName } from '@/app/lib/dates'
 import { koCalendarProps } from '@/app/lib/koDatePicker'
-import { FIELD_CLASS } from '../ui/field'
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
 
 // ApprovalCard/ApprovalDetailModal과 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
@@ -96,6 +96,13 @@ export default function RequestModal({
   const currentTypeLabel = typeLabel(requestType)
   const dialogRef = useDialogA11y(true, onClose)
   const titleId = useId()
+  // 레이블과 입력칸을 이어 화면 낭독기가 칸 이름을 읽게 한다
+  const fieldId = useId()
+  const sourceId = `${fieldId}-source`
+  const approverId = `${fieldId}-approver`
+  const datesLabelId = `${fieldId}-dates`
+  const memoId = `${fieldId}-memo`
+  const ccId = `${fieldId}-cc`
 
   return (
     <div
@@ -178,14 +185,26 @@ export default function RequestModal({
 
               {/* 내 소속 */}
               <div className="mb-3">
-                <label className="text-sm text-gray-500 dark:text-zinc-400">내 소속</label>
                 {mySources.length <= 1 ? (
-                  <p className="w-full border rounded-lg px-3 py-2 mt-1 text-sm bg-gray-50 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200">
-                    {mySources[0]?.label || '소속된 부서/팀이 없어요'}
-                  </p>
+                  // 고를 것이 없으면 입력칸이 아니라 읽기 전용 값이다. 비활성 입력칸과 같은 모양으로 둔다.
+                  <>
+                    <p id={sourceId} className={FIELD_LABEL_CLASS}>
+                      내 소속
+                    </p>
+                    <p
+                      aria-labelledby={sourceId}
+                      className="w-full rounded-lg px-3 py-2 mt-1 text-sm bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+                    >
+                      {mySources[0]?.label || '소속된 부서/팀이 없어요'}
+                    </p>
+                  </>
                 ) : (
                   <>
+                    <label htmlFor={sourceId} className={FIELD_LABEL_CLASS}>
+                      내 소속
+                    </label>
                     <select
+                      id={sourceId}
                       value={selectedSourceKey}
                       onChange={(e) => onSourceChange(e.target.value)}
                       className={`w-full mt-1 ${FIELD_CLASS}`}
@@ -203,8 +222,11 @@ export default function RequestModal({
 
               {/* 결재권자 선택 */}
               <div className="mb-4">
-                <label className="text-sm text-gray-500 dark:text-zinc-400">결재권자</label>
+                <label htmlFor={approverId} className={FIELD_LABEL_CLASS}>
+                  결재권자
+                </label>
                 <select
+                  id={approverId}
                   value={selectedApprover}
                   onChange={(e) => onApproverChange(e.target.value)}
                   className={`w-full mt-1 ${FIELD_CLASS}`}
@@ -221,14 +243,21 @@ export default function RequestModal({
               {/* 날짜 선택 */}
               <div className="mb-4">
                 <div className="flex justify-between items-center mb-2">
-                  <label className="text-sm text-gray-500 dark:text-zinc-400">날짜 선택</label>
-                  <button onClick={onAddDateGroup} className="text-xs text-brand-600 dark:text-brand-400">
-                    + 날짜 추가
+                  <span id={datesLabelId} className={FIELD_LABEL_CLASS}>
+                    날짜
+                  </span>
+                  {/* 글자 버튼이라 보이는 크기는 작게 두고, 누르는 영역만 넓힌다 */}
+                  <button
+                    type="button"
+                    onClick={onAddDateGroup}
+                    className="relative inline-flex min-h-6 items-center text-sm font-medium text-brand-700 hover:underline underline-offset-2 dark:text-brand-300 before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']"
+                  >
+                    + 기간 추가
                   </button>
                 </div>
                 {dateGroups.length === 0 && (
                   <p className="text-xs text-gray-500 dark:text-zinc-400">
-                    날짜 추가 버튼을 눌러주세요
+                    기간 추가 버튼을 눌러 날짜를 골라 주세요
                   </p>
                 )}
                 {dateGroups.map((group, index) => (
@@ -251,18 +280,21 @@ export default function RequestModal({
                       portal
                       portalTarget={document.body}
                       zIndex={9999}
-                      value={group.dates}
+                      // 값은 Date로 넘긴다(문자열이면 아래 표시 형식으로 해석돼 버린다)
+                      value={group.dates.map((d) => dayjs(d).toDate())}
                       onChange={(dates: any) => {
                         onDateGroupChange(
                           index,
                           dates.map((d: any) => d.format('YYYY-MM-DD'))
                         )
                       }}
-                      format="YYYY-MM-DD"
+                      // 근무기록 화면과 같은 표기(12월 4일 (금))
+                      format="M월 D일 (ddd)"
                       weekStartDayIndex={1}
                       mapDays={({ date }) => ({ className: weekendClassName(date.toDate()) })}
                       containerClassName="w-full"
                       inputClass={`w-full ${FIELD_CLASS}`}
+                      title={dateGroups.length > 1 ? `기간 ${index + 1} 날짜` : '날짜'}
                       placeholder="날짜를 눌러 선택"
                     />
                     {/* 날짜가 하나면 위 입력칸과 같은 내용이라 칩을 다시 보이지 않는다(여러 날일 때만 한눈에 보이게) */}
@@ -270,7 +302,7 @@ export default function RequestModal({
                       <div className="flex flex-wrap gap-1 mt-3">
                         {group.dates.map((d, i) => (
                           <Badge key={i} tone="info">
-                            {dayjs(d).format('MM/DD')}
+                            {dayjs(d).format('M/D')}
                           </Badge>
                         ))}
                       </div>
@@ -307,12 +339,17 @@ export default function RequestModal({
               {/* 사유 입력 (휴가 / 휴일근무) */}
               {(requestType === 'vacation' || requestType === 'holiday') && (
                 <div className="mb-4">
-                  <label className="text-sm text-gray-500 dark:text-zinc-400">
+                  {/* 필수는 표시하지 않고 선택만 "(선택)"으로 적는다(근무기록 화면과 같은 방식). 출근 사유는 필수다. */}
+                  <label htmlFor={memoId} className={FIELD_LABEL_CLASS}>
                     {requestType === 'holiday' ? '출근 사유' : '휴가 사유'}
-                    {requestType === 'holiday' && <span className="text-red-400 ml-1">*</span>}
+                    {requestType === 'vacation' && (
+                      <span className="ml-1 font-normal text-gray-500 dark:text-zinc-400">(선택)</span>
+                    )}
                   </label>
                   <input
+                    id={memoId}
                     type="text"
+                    required={requestType === 'holiday'}
                     value={memo}
                     onChange={(e) => onMemoChange(e.target.value)}
                     placeholder={requestType === 'holiday' ? '휴일 출근 사유를 입력해주세요' : ''}
@@ -323,13 +360,14 @@ export default function RequestModal({
 
               {/* CC 입력 */}
               <div className="mb-4">
-                <label className="text-sm text-gray-500 dark:text-zinc-400">
-                  참조 (CC){' '}
-                  <span className="text-gray-500 dark:text-zinc-400 font-normal">· 선택</span>
+                <label htmlFor={ccId} className={FIELD_LABEL_CLASS}>
+                  참조 (CC)
+                  <span className="ml-1 font-normal text-gray-500 dark:text-zinc-400">(선택)</span>
                 </label>
                 <div className="relative mt-1">
                   <div className="flex gap-1">
                     <input
+                      id={ccId}
                       type="email"
                       value={ccInput}
                       onChange={(e) => onCcInputChange(e.target.value)}
