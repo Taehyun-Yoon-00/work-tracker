@@ -1115,7 +1115,7 @@ export default function Home() {
                   {monthPickerOpen && (
                     <>
                       <div className="fixed inset-0 z-10" onClick={() => setMonthPickerOpen(false)} />
-                      <div className="absolute z-20 top-full left-1/2 -translate-x-1/2 mt-1 flex gap-1.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in p-2">
+                      <div className="absolute z-20 top-full left-1/2 -translate-x-1/2 mt-1 flex gap-1.5 rounded-xl bg-white shadow-lg ring-1 ring-gray-200 dark:bg-zinc-800 dark:ring-zinc-700 animate-pop-in p-2">
                         <select
                           autoFocus
                           value={viewMonth.year()}
@@ -1253,9 +1253,13 @@ export default function Home() {
                     ? CHIP_DISABLED
                     : vacation === type
                       ? 'bg-orange-50 text-orange-800 ring-orange-300 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/50'
-                      : `${CHIP_IDLE} text-orange-700 dark:text-orange-300`
+                      : `${CHIP_IDLE} text-gray-700 dark:text-zinc-300`
                 }`}
               >
+                {vacation !== type && (
+                  // 꺼진 칩은 회색 글자 + 작은 상태색 점. 색 글자·tint 바탕은 켜졌을 때만 쓴다.
+                  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-orange-500" />
+                )}
                 {VACATION_TYPE_LABEL[type]}
                 {busyChip === type ? (
                   <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
@@ -1274,9 +1278,10 @@ export default function Home() {
                   ? 'bg-blue-50 text-blue-800 ring-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:ring-blue-500/50'
                   : isAnnualVacation || dayLoadError
                     ? CHIP_DISABLED
-                    : `${CHIP_IDLE} text-blue-700 dark:text-blue-300`
+                    : `${CHIP_IDLE} text-gray-700 dark:text-zinc-300`
               }`}
             >
+              {!isRemote && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-blue-500" />}
               원격근무
               {busyChip === 'remote' ? (
                 <Loader2 size={12} strokeWidth={3} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
@@ -1295,12 +1300,8 @@ export default function Home() {
           </p>
         </div>
 
-        {/* 휴가 현황 — PC(왼쪽 고정 영역)에서만 표시. 모바일은 마이페이지에서 확인 */}
-        {user && (
-          <div className="hidden lg:block">
-            <VacationStatusCard userId={user.id} refreshKey={vacation} />
-          </div>
-        )}
+        {/* 휴가 현황 — 연차 칩을 누르기 전에 잔여를 볼 수 있게 PC·모바일 모두 칩 아래에 둔다 */}
+        {user && <VacationStatusCard userId={user.id} refreshKey={vacation} />}
         </div>
 
         {/* 오른쪽: 입력/요약 영역 (페이지 스크롤은 이 영역이 담당) */}
@@ -1355,13 +1356,20 @@ export default function Home() {
           {isHoliday(selectedDate) && !isAnnualVacation && !dayLoadError && (
             <div
               role="note"
-              className="mb-4 flex items-start gap-2 rounded-lg bg-orange-50 px-3 py-2.5 text-sm text-orange-800 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/10 dark:text-orange-200 dark:ring-orange-500/30"
+              // 저장 전에는 주의(주황), 저장한 뒤에는 할 일을 확인시키는 중립 톤 — 같은 경고가 계속 남지 않게
+              className={`mb-4 flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm ring-1 ring-inset ${
+                hasSavedLog
+                  ? 'bg-gray-50 text-gray-700 ring-gray-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                  : 'bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-500/10 dark:text-orange-200 dark:ring-orange-500/30'
+              }`}
             >
               <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
               <p>
-                휴일이에요. 휴일근무는 결재가 필요해요.{' '}
+                {hasSavedLog
+                  ? '휴일근무로 저장했어요. 휴일근무 결재를 요청했는지 확인해 주세요.'
+                  : '휴일이에요. 휴일근무는 결재가 필요해요.'}{' '}
                 <Link href="/approval" onClick={guardLeave} className="font-semibold underline underline-offset-2">
-                  휴일근무 결재 요청하기
+                  {hasSavedLog ? '결재 화면으로' : '휴일근무 결재 요청하기'}
                 </Link>
               </p>
             </div>
@@ -1403,6 +1411,13 @@ export default function Home() {
               e.preventDefault()
               if (!workInputDisabled && !loading) handleSave()
             }}
+            // Ctrl/⌘+Enter로 어느 칸(select 포함)에서든 저장한다. 매일 반복하는 입력이라 손을 떼지 않게.
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing) return
+              e.preventDefault()
+              if (!workInputDisabled && !loading) handleSave()
+            }}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
           >
             <div ref={formTopRef} aria-hidden="true" className="h-0 mb-0!" />
             {/* 미리 채운 값이 저장된 기록처럼 보이면 저장하지 않고 넘어가기 쉽다. 출처와 저장 전임을 밝힌다. */}
@@ -1698,7 +1713,14 @@ export default function Home() {
                         {dayjs(row.date).format('MM/DD (ddd)')}
                       </span>
                       <span className="w-[8.5rem] text-center text-gray-600 dark:text-zinc-400">기록 없음</span>
-                      <span className="text-right font-medium text-brand-700 dark:text-brand-400">입력하기</span>
+                      {/* 지금 보고 있는 날짜면 이미 입력 중이라 "입력하기"를 다시 권하지 않는다 */}
+                      <span
+                        className={`text-right font-medium ${
+                          isSelectedRow ? 'text-gray-600 dark:text-zinc-400' : 'text-brand-700 dark:text-brand-400'
+                        }`}
+                      >
+                        {isSelectedRow ? '입력 중' : '입력하기'}
+                      </span>
                     </>
                   )}
                 </button>

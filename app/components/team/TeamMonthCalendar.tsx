@@ -93,7 +93,7 @@ export default function TeamMonthCalendar({
           {pickerOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setPickerOpen(false)} />
-              <div className="absolute z-20 top-full left-1/2 -translate-x-1/2 mt-1 flex gap-1.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in p-2">
+              <div className="absolute z-20 top-full left-1/2 -translate-x-1/2 mt-1 flex gap-1.5 rounded-xl bg-white shadow-lg ring-1 ring-gray-200 dark:bg-zinc-800 dark:ring-zinc-700 animate-pop-in p-2">
                 <select
                   value={dayjs(month).year()}
                   onChange={(e) => {

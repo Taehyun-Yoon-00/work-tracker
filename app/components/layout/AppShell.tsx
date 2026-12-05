@@ -65,10 +65,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      {/* 키보드 사용자가 메뉴를 Tab으로 다 지나지 않고 본문으로 바로 가는 링크. 포커스될 때만 보인다. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-700 focus:shadow-lg focus:ring-1 focus:ring-gray-200 dark:focus:bg-zinc-800 dark:focus:text-brand-300 dark:focus:ring-zinc-700"
+      >
+        본문으로 건너뛰기
+      </a>
       <Sidebar />
       <TopNav />
       {/* 화면 본문 랜드마크. 스크린리더가 메뉴를 건너뛰고 본문으로 바로 갈 수 있다. */}
-      <main className="flex-1 md:pl-64">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1 md:pl-64 outline-none">{children}</main>
       <BottomNav />
     </>
   )
