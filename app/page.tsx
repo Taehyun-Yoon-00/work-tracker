@@ -64,7 +64,7 @@ import VacationStatusCard from './components/vacation/VacationStatusCard'
 import TimeSelect from './components/worklog/TimeSelect'
 import DaySummary from './components/worklog/DaySummary'
 import Badge from './components/ui/Badge'
-import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { Pencil, Trash2, Check, X, ChevronLeft, ChevronRight, Loader2, Info } from 'lucide-react'
 import { PANEL_CLASS } from './components/ui/Card'
 
 /** 받침에 맞춰 "로/으로"를 붙인다 (ㄹ 받침은 "로"): 연차로, 특휴/대휴로 */
@@ -446,6 +446,13 @@ export default function Home() {
   }
 
   const isAnnualVacation = vacation === 'annual' || vacation === 'special'
+
+  // 저장하지 않은 변경이 있을 때 이 화면의 링크로 나가려 하면 확인을 먼저 받는다
+  const guardLeave = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isFormDirty) return
+    e.preventDefault()
+    setPendingLeave(e.currentTarget.getAttribute('href'))
+  }
 
   /**
    * 휴가·원격 칩 상태만 서버 값으로 다시 맞춘다. 작성 중인 근무 입력은 건드리지 않는다.
@@ -1180,6 +1187,17 @@ export default function Home() {
             dayLoading ? 'opacity-50 delay-200' : ''
           }`}
         >
+          {/* 칩은 결재 없이 달력에 바로 표시하는 "근태 표시"다. 휴가 신청(결재)과 헷갈리지 않게 이름과 길을 함께 둔다. */}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">근태 표시</h2>
+            <Link
+              href="/approval"
+              onClick={guardLeave}
+              className="text-xs font-medium text-brand-700 hover:underline underline-offset-2 dark:text-brand-300"
+            >
+              휴가 결재 요청
+            </Link>
+          </div>
           <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
             {(['annual', 'morning', 'afternoon', 'special'] as const).map((type) => (
               <button
@@ -1229,7 +1247,7 @@ export default function Home() {
             {/* 칩이 어느 날짜에 적용되는지 여기서 바로 보이게 한다 (PC에서는 날짜가 오른쪽 카드에만 있다) */}
             {dayLoadError
               ? '이 날의 기록을 불러온 뒤에 누를 수 있어요.'
-              : `${dayjs(selectedDate).format('M월 D일 (ddd)')}에 바로 등록되고, 한 번 더 누르면 취소돼요.`}
+              : `${dayjs(selectedDate).format('M월 D일 (ddd)')}에 바로 표시되고, 한 번 더 누르면 취소돼요.`}
           </p>
         </div>
 
@@ -1289,6 +1307,21 @@ export default function Home() {
               </div>
             )}
           </div>
+          {/* 휴일근무는 평일 근무와 달리 결재가 필요하다. 평일과 같은 폼이라 모르고 저장하기 쉬워 미리 알린다. */}
+          {isHoliday(selectedDate) && !isAnnualVacation && !dayLoadError && (
+            <div
+              role="note"
+              className="mb-4 flex items-start gap-2 rounded-lg bg-orange-50 px-3 py-2.5 text-sm text-orange-800 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/10 dark:text-orange-200 dark:ring-orange-500/30"
+            >
+              <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <p>
+                휴일이에요. 휴일근무는 결재가 필요해요.{' '}
+                <Link href="/approval" onClick={guardLeave} className="font-semibold underline underline-offset-2">
+                  휴일근무 결재 요청하기
+                </Link>
+              </p>
+            </div>
+          )}
           {dayLoadError && (
             <div
               role="alert"
@@ -1507,11 +1540,7 @@ export default function Home() {
               별도 카드로 두면 입력 카드와 같은 무게가 돼서, 입력 카드 하단의 보조 줄로 둔다. */}
           <Link
             href={`/settlement?date=${dayjs(selectedDate).format('YYYY-MM-DD')}`}
-            onClick={(e) => {
-              if (!isFormDirty) return
-              e.preventDefault()
-              setPendingLeave(e.currentTarget.getAttribute('href'))
-            }}
+            onClick={guardLeave}
             className="mt-5 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 px-4 sm:px-5 py-3.5 flex items-center justify-between border-t border-gray-100 dark:border-zinc-700 rounded-b-lg text-sm text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700/60 transition"
           >
             <span>{dayjs(selectedDate).format('M월 D일')} 출장 정산 입력</span>

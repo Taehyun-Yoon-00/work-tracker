@@ -207,9 +207,14 @@ export default function WorkMattersEditor({
                     </div>
                   </div>
                 )}
-                {billingError && (
+                {/* 필수 규칙을 오류가 나기 전에 미리 알려 준다. 막혔을 때는 같은 자리가 오류 문구로 바뀐다. */}
+                {billingError ? (
                   <p role="alert" className="mb-2.5 text-sm text-red-600 dark:text-red-400">
                     업무 장소나 작업 내용 중 하나는 입력해 주세요.
+                  </p>
+                ) : (
+                  <p className="mb-2.5 text-xs text-gray-600 dark:text-zinc-400">
+                    업무 장소나 작업 내용 중 하나는 꼭 입력해요. 작업 구분과 코스트코드는 아는 경우에만 채우면 돼요.
                   </p>
                 )}
                 {FIELD_DEFS.map(({ key: fk, label, placeholder }) => (
