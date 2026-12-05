@@ -11,10 +11,10 @@ import { FIELD_CLASS } from '../ui/field'
 
 // ApprovalCard/ApprovalDetailModal과 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
-  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:text-orange-400' }
+  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' }
   if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' }
-  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-600 dark:text-red-400' }
-  return { text: type, colorClassName: 'bg-gray-100 text-gray-500' }
+  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-300' }
+  return { text: type, colorClassName: 'bg-gray-100 text-gray-600 dark:bg-zinc-700 dark:text-zinc-300' }
 }
 
 interface DateGroup {
@@ -112,9 +112,10 @@ export default function RequestModal({
         className="bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in w-full max-w-md max-h-[90dvh] flex flex-col outline-none"
       >
         <div className="flex justify-between items-center p-4 sm:p-6 pb-3 border-b dark:border-zinc-700">
-          <h3 id={titleId} className="font-semibold dark:text-white">
+          {/* 페이지 h1(결재) 바로 아래 단계라 h2로 둔다 */}
+          <h2 id={titleId} className="font-semibold dark:text-white">
             {isEditing ? '결재 요청 수정' : '결재 요청'}
-          </h3>
+          </h2>
           {/* 아이콘만 있는 닫기 버튼이라 이름을 붙이고, 누르기 쉽게 44px로 둔다 */}
           <button
             onClick={onClose}
@@ -264,7 +265,8 @@ export default function RequestModal({
                       inputClass={`w-full ${FIELD_CLASS}`}
                       placeholder="날짜를 눌러 선택"
                     />
-                    {group.dates.length > 0 && (
+                    {/* 날짜가 하나면 위 입력칸과 같은 내용이라 칩을 다시 보이지 않는다(여러 날일 때만 한눈에 보이게) */}
+                    {group.dates.length > 1 && (
                       <div className="flex flex-wrap gap-1 mt-3">
                         {group.dates.map((d, i) => (
                           <Badge key={i} tone="info">

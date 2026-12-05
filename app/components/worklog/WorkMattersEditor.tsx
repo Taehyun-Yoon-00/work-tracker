@@ -120,12 +120,24 @@ export default function WorkMattersEditor({
   }
 
   const removeEntry = (key: string) => {
+    const first = entries[0]
+    const removed = entries.find((e) => e.key === key)
+    // 시간을 나눠 받은 안건을 지우면, 나눌 때 안건 1에서 덜어 냈던 시간을 되돌려 준다(나누기와 대칭)
+    const giveBack = splitKeys.has(key) && first && first.key !== key ? parseFloat(removed?.hours ?? '') || 0 : 0
     setSplitKeys((prev) => {
       const next = new Set(prev)
       next.delete(key)
       return next
     })
-    onChange(entries.filter((e) => e.key !== key))
+    onChange(
+      entries
+        .filter((e) => e.key !== key)
+        .map((e) =>
+          giveBack > 0 && e.key === first.key
+            ? { ...e, hours: String(Math.round(((parseFloat(e.hours) || 0) + giveBack) * 100) / 100) }
+            : e
+        )
+    )
   }
 
   // 합계가 이미 맞는 상태에서 안건을 추가하면(시간을 나누려는 경우), 새 안건에 넣은 시간만큼 첫 안건에서 덜어 낸다.
@@ -162,6 +174,9 @@ export default function WorkMattersEditor({
   const sumHours = entries.reduce((acc, e) => acc + (parseFloat(e.hours) || 0), 0)
   const diff = Math.round((totalHours - sumHours) * 100) / 100
   const matches = Math.abs(diff) < 0.01
+  // 합계가 맞아도 시간이 빈 안건이 있으면 저장이 막힌다. 그때는 "맞음"으로 확정하지 않고 빈 칸을 알려 준다.
+  const emptyHoursIdx = entries.findIndex(matterHoursMissing)
+  const complete = matches && emptyHoursIdx < 0
   // 저장이 합계 불일치로 막힌 뒤에는 시간 칸이 합계 줄을 설명으로 읽게 한다
   const sumError = showErrors && totalHours > 0 && !matches
 
@@ -369,8 +384,10 @@ export default function WorkMattersEditor({
       <p className="sr-only" aria-live="polite">
         {totalHours <= 0
           ? ''
-          : matches
+          : complete
             ? '공수 합계가 총 근무와 맞아요.'
+            : matches
+              ? `안건 ${emptyHoursIdx + 1}의 시간이 비었어요.`
             : diff > 0
               ? '공수 합계가 총 근무보다 부족해요.'
               : '공수 합계가 총 근무보다 많아요.'}
@@ -380,7 +397,7 @@ export default function WorkMattersEditor({
         className={`mt-2 flex items-center justify-end gap-1.5 text-sm break-keep tabular-nums ${
           totalHours <= 0
             ? 'text-gray-600 dark:text-zinc-400'
-            : matches
+            : complete
               ? 'text-green-700 dark:text-green-400'
               : // 저장을 누르기 전에는 주의(주황), 저장이 막힌 뒤에는 오류(빨강) — 시간 칸 경고와 같은 단계
                 showErrors
@@ -389,7 +406,7 @@ export default function WorkMattersEditor({
         }`}
       >
         {totalHours > 0 &&
-          (matches ? (
+          (complete ? (
             <Check size={14} strokeWidth={2.5} aria-hidden="true" />
           ) : (
             <AlertCircle size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -399,6 +416,7 @@ export default function WorkMattersEditor({
           {totalHours <= 0
             ? `공수 합계 ${formatHours(sumHours)} · 출퇴근·휴게시간을 입력하면 총 근무와 비교해요`
             : `공수 합계 ${formatHours(sumHours)} / 총 근무 ${formatHours(totalHours)}`}
+          {totalHours > 0 && matches && emptyHoursIdx >= 0 && ` · 안건 ${emptyHoursIdx + 1} 시간이 비었어요`}
           {totalHours > 0 &&
             !matches &&
             (diff > 0 ? ` · ${formatHours(diff)} 부족` : ` · ${formatHours(Math.abs(diff))} 초과`)}

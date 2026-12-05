@@ -84,7 +84,7 @@ const CHIP_BASE =
 const CHIP_IDLE =
   'bg-white ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:ring-zinc-700 dark:hover:bg-zinc-800'
 const CHIP_DISABLED =
-  'bg-gray-50 text-gray-500 ring-gray-200 shadow-none cursor-not-allowed dark:bg-zinc-800 dark:text-zinc-400 dark:ring-zinc-700'
+  'bg-gray-50 text-gray-500 ring-gray-200 shadow-none cursor-not-allowed dark:bg-zinc-800 dark:text-zinc-500 dark:ring-zinc-700'
 
 // 바뀌지 않는 브라우저 값(플랫폼)을 읽을 때 쓰는 빈 구독
 const noopSubscribe = () => () => {}
@@ -1390,7 +1390,7 @@ export default function Home() {
           <div className="w-full">
             <div className="min-w-0 w-[350px] max-w-full mx-auto">
               {/* 월 이동 + 년/월 선택 (팀 캘린더와 같은 화살표 + 라벨 구성) */}
-              <div className="flex items-center justify-center gap-1 mb-2 px-0.5">
+              <div className="relative flex items-center justify-center gap-1 mb-2 px-0.5">
                 <button
                   type="button"
                   onClick={() => moveCalendarMonth(viewMonth.subtract(1, 'month'))}
@@ -1457,6 +1457,18 @@ export default function Home() {
                 >
                   <ChevronRight size={18} />
                 </button>
+                {/* 다른 달·날짜로 옮겨 갔을 때만 오늘로 돌아오는 버튼을 보인다(오늘을 보고 있으면 할 일이 없다) */}
+                {(!viewMonth.isSame(dayjs(), 'month') || !dayjs(selectedDate).isSame(dayjs(), 'day')) && (
+                  <span className="absolute right-0">
+                    <button
+                      type="button"
+                      onClick={() => goToDate(new Date())}
+                      className={`${MINI_BUTTON_CLASS} ${MINI_BUTTON_OFF} before:-inset-y-2.5 before:-inset-x-1`}
+                    >
+                      오늘
+                    </button>
+                  </span>
+                )}
               </div>
 
               <div ref={calendarRef} onKeyDown={handleCalendarKeyDown}>
@@ -1479,6 +1491,24 @@ export default function Home() {
               />
               </div>
               <p className="sr-only">방향키로 날짜를 옮길 수 있어요.</p>
+              {/* 키보드로 날짜를 고른 뒤 칩·휴가 현황을 건너뛰고 바로 입력으로 간다. 포커스를 받을 때만 보인다. */}
+              <button
+                type="button"
+                onClick={() => {
+                  // 입력할 수 있으면 출근 시 칸으로, 저장된 날(잠김)이면 입력 카드 제목으로 옮긴다
+                  const start = document.getElementById('start-time') as HTMLSelectElement | null
+                  if (start && !start.disabled) {
+                    start.focus()
+                    return
+                  }
+                  const heading = document.querySelector<HTMLElement>('#work-entry h2')
+                  heading?.setAttribute('tabindex', '-1')
+                  heading?.focus()
+                }}
+                className="sr-only focus:not-sr-only focus:mt-2 focus:inline-flex focus:min-h-8 focus:items-center focus:rounded-md focus:px-2 focus:text-sm focus:font-medium focus:text-brand-700 focus:outline-2 focus:outline-brand-500 dark:focus:text-brand-300"
+              >
+                근무 입력으로 건너뛰기
+              </button>
               {/* 칸 색이 무슨 뜻인지 바로 알 수 있게 범례를 둔다. 색 값은 달력과 같은 CSS 변수(--wt-*)를 쓴다. */}
               {calendarError && (
                 <div role="alert" className="mt-3 flex items-center justify-between gap-2 text-sm text-red-700 dark:text-red-300">
@@ -1579,14 +1609,20 @@ export default function Home() {
           {chipHelpOpen && (
             <ul
               id="chip-help"
-              className="mb-3 space-y-1 rounded-lg bg-gray-50 pl-6 pr-3 py-2.5 text-xs break-keep text-gray-700 list-disc dark:bg-zinc-900 dark:text-zinc-300"
+              className="mb-3 space-y-2 rounded-lg bg-gray-50 px-3 py-2.5 text-xs break-keep text-gray-700 dark:bg-zinc-900 dark:text-zinc-300"
             >
-              <li>칩은 결재 없이 이 날짜의 달력에 바로 표시돼요. 한 번 더 누르면 취소돼요.</li>
-              <li>연차는 1일, 반차는 0.5일로 올해 휴가 현황의 사용 일수에 바로 반영돼요. 특휴/대휴는 세지 않아요.</li>
-              <li>연차·특휴를 표시하면 그날 근무기록과 원격근무 표시는 지워져요.</li>
-              <li>결재가 필요한 휴가와 휴일근무는 결재 화면에서 따로 요청해요.</li>
-              <li>원격근무는 반차와 함께 표시할 수 있어요. 연차·특휴인 날에는 표시할 수 없어요.</li>
-              <li>휴일에는 휴가를 표시할 수 없고, 원격근무만 표시할 수 있어요.</li>
+              {/* 같은 날 바뀌는 상태 안내(취소·휴일)는 칩 아래 한 줄에 있으므로, 여기는 늘 같은 규칙만 세 묶음으로 둔다 */}
+              <li>
+                <span className="font-semibold">칩을 누르면</span> 결재 없이 달력에 바로 표시돼요. 연차·특휴는 그날
+                근무기록과 원격근무 표시를 지워요. 원격근무는 반차와 함께 켤 수 있어요.
+              </li>
+              <li>
+                <span className="font-semibold">휴가 일수</span>는 연차 1일, 반차 0.5일로 바로 반영돼요. 특휴/대휴는
+                세지 않아요.
+              </li>
+              <li>
+                <span className="font-semibold">결재</span>가 필요한 휴가와 휴일근무는 결재 화면에서 따로 요청해요.
+              </li>
             </ul>
           )}
           {/* 휴가(그날의 종류, 하나만)와 원격근무(근무 형태, 휴가와 함께 켤 수 있음)는 축이 달라 줄과 소제목을 나눈다.
@@ -2006,7 +2042,7 @@ export default function Home() {
             {!workInputDisabled && (
               // 모바일에서는 저장이 화면 맨 아래로 밀리므로, 입력 카드가 보이는 동안 하단 탭 바로 위에 붙여 둔다.
               // 뒤로 지나가는 내용이 비치지 않게 카드와 같은 바탕을 깐다. PC(lg)는 원래 자리.
-              <div className={`${stickSaveBar ? 'sticky' : 'relative'} bottom-[5.5rem] md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent`}>
+              <div className={`${stickSaveBar ? 'sticky' : 'relative'} bottom-20 md:bottom-4 lg:static z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 -my-2 bg-white dark:bg-zinc-800 lg:mx-0 lg:px-0 lg:py-0 lg:my-0 lg:bg-transparent lg:dark:bg-transparent`}>
                 {/* 모바일에서 저장 바가 붙어 있으면 바로 위 공수 합계 줄이 바에 가려진다. 바 안에 요약을 한 줄 둔다. */}
                 {/* 출퇴근을 넣기 전에는 총 근무가 없으니, 잘린 합계 줄 대신 짧게 무엇이 필요한지만 보인다 */}
                 {stickSaveBar && sumLineHidden && (
@@ -2100,7 +2136,12 @@ export default function Home() {
           {/* 파스텔 타일 세 개 대신, 같은 화면의 휴가 현황과 같은 3칸 구분선 요약을 쓴다.
               이 주에 근무가 하나도 없으면 "0시간" 세 개 대신 한 줄로 줄인다(아래 빈 날 줄이 실제로 필요한 정보다). */}
           {totalWeeklyHours === 0 && !weeklyError ? (
-            <p className="mb-3 text-sm text-gray-600 dark:text-zinc-400">이 주 근무시간은 아직 0시간이에요.</p>
+            <p className="mb-3 text-sm text-gray-600 dark:text-zinc-400">
+              {/* 끝난 주에 "아직"은 맞지 않으므로 이번 주(또는 앞으로 올 주)만 "아직"이라고 한다 */}
+              {dayjs(viewedWeek).endOf('isoWeek').isBefore(dayjs(), 'day')
+                ? '이 주에 기록한 근무가 없어요.'
+                : '이 주 근무시간은 아직 0시간이에요.'}
+            </p>
           ) : (
           <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 mb-3 py-1">
             <div className="text-center">
@@ -2161,7 +2202,7 @@ export default function Home() {
                 >
                   {row.log ? (
                     <>
-                      <span className="tabular-nums dark:text-zinc-300">{dayjs(row.date).format('MM/DD (ddd)')}</span>
+                      <span className="tabular-nums dark:text-zinc-300">{dayjs(row.date).format('M/D (ddd)')}</span>
                       {/* 가운데 출퇴근 시간은 고정폭 + 가운데 정렬이라 근무시간 글자 수와 무관하게 위치가 같다. */}
                       <span className="w-[8.5rem] text-center tabular-nums dark:text-zinc-300">
                         {row.log.start_time?.slice(0, 5)} ~ {row.log.end_time?.slice(0, 5)}
@@ -2174,7 +2215,7 @@ export default function Home() {
                     // 지난 평일인데 기록이 없는 날
                     <>
                       <span className="tabular-nums text-gray-600 dark:text-zinc-400">
-                        {dayjs(row.date).format('MM/DD (ddd)')}
+                        {dayjs(row.date).format('M/D (ddd)')}
                       </span>
                       <span className="w-[8.5rem] text-center text-gray-600 dark:text-zinc-400">기록 없음</span>
                       {/* 지금 보고 있는 날짜면 이미 입력 중이라 "입력하기"를 다시 권하지 않는다 */}

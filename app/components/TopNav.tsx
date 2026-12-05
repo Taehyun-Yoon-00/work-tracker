@@ -61,7 +61,7 @@ export default function TopNav() {
         >
           <Bell size={20} strokeWidth={1.75} />
           {unreadCount > 0 && (
-            <span className="absolute top-0.5 right-0.5 bg-red-600 text-white text-[11px] rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center font-bold">
+            <span className="absolute top-0 right-0 bg-red-600 text-white text-xs leading-none rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center font-bold">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
