@@ -128,7 +128,7 @@ export default function OrgScopeSelect({
                       }}
                       className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-gray-50 dark:hover:bg-zinc-700 ${
                         isSelected
-                          ? 'text-blue-600 dark:text-blue-400 font-medium'
+                          ? 'text-brand-600 dark:text-brand-400 font-medium'
                           : 'text-gray-700 dark:text-zinc-200'
                       }`}
                     >

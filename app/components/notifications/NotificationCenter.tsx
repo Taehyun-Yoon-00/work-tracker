@@ -12,7 +12,7 @@ dayjs.extend(relativeTime)
 dayjs.locale('ko')
 
 const TYPE_META: Record<string, { Icon: LucideIcon; style: string }> = {
-  REQUEST: { Icon: Inbox, style: 'bg-blue-50 text-blue-600 dark:text-blue-400' },
+  REQUEST: { Icon: Inbox, style: 'bg-brand-50 text-brand-600 dark:text-brand-400' },
   APPROVED: { Icon: CheckCircle2, style: 'bg-green-50 text-green-500' },
   REJECTED: { Icon: XCircle, style: 'bg-red-50 text-red-600 dark:text-red-400' },
   UNASSIGNED: { Icon: UserX, style: 'bg-orange-50 text-orange-700 dark:text-orange-400' },
@@ -59,7 +59,7 @@ export default function NotificationCenter({
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-zinc-700">
           <h3 className="font-semibold text-sm dark:text-white">알림</h3>
           {hasUnread && (
-            <button onClick={onMarkAllAsRead} className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700">
+            <button onClick={onMarkAllAsRead} className="text-xs text-brand-600 dark:text-brand-400 hover:text-brand-700">
               모두 읽음
             </button>
           )}
@@ -87,7 +87,7 @@ export default function NotificationCenter({
                 className={`w-full text-left px-4 py-3 border-b border-gray-50 dark:border-zinc-700/60 last:border-b-0 flex gap-3 transition ${
                   n.is_read
                     ? 'bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700/50'
-                    : 'bg-blue-50/60 dark:bg-blue-500/10 hover:bg-blue-50 dark:hover:bg-blue-500/20'
+                    : 'bg-brand-50/60 dark:bg-brand-500/10 hover:bg-brand-50 dark:hover:bg-brand-500/20'
                 }`}
               >
                 <span
@@ -103,7 +103,7 @@ export default function NotificationCenter({
                       {n.title}
                     </span>
                     {!n.is_read && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0" />
                     )}
                   </span>
                   {n.message && (

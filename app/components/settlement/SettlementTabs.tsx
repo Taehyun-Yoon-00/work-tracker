@@ -32,7 +32,7 @@ export default function SettlementTabs({ value, onChange, isAdmin }: Props) {
               !t.enabled
                 ? 'border-transparent text-gray-500 dark:text-zinc-400 cursor-not-allowed'
                 : active
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-semibold'
+                  ? 'border-brand-500 text-brand-600 dark:text-brand-400 font-semibold'
                   : 'border-transparent text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-200'
             }`}
           >

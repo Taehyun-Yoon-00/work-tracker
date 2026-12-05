@@ -27,7 +27,7 @@ export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
 // 어두운 화면에서 연한 배지만 그대로 떠 있는다.
 const APPROVAL_TYPE_STYLE: Record<ApprovalType, string> = {
   vacation: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300',
-  remote: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
+  remote: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
   holiday: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300',
 }
 

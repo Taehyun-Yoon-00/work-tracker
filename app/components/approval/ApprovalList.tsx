@@ -115,8 +115,8 @@ export default function ApprovalList({
             Icon: Laptop,
             style:
               filterType === 'remote'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-indigo-50 dark:bg-zinc-700 text-indigo-700 dark:text-indigo-300',
+                ? 'bg-blue-600 text-white'
+                : 'bg-blue-50 dark:bg-zinc-700 text-blue-700 dark:text-blue-300',
           },
           {
             value: 'holiday',

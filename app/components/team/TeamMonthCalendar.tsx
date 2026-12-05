@@ -145,7 +145,7 @@ export default function TeamMonthCalendar({
               i === 6
                 ? 'text-red-600 dark:text-red-400'
                 : i === 5
-                  ? 'text-blue-600 dark:text-blue-400'
+                  ? 'text-brand-600 dark:text-brand-400'
                   : 'text-gray-500 dark:text-zinc-400'
             }`}
           >
@@ -171,11 +171,11 @@ export default function TeamMonthCalendar({
               onClick={() => onSelectDate(d.toDate())}
               className={`min-h-[84px] sm:min-h-[112px] flex flex-col items-stretch text-left p-0.5 sm:p-1 bg-white dark:bg-zinc-800 transition-colors ${
                 inMonth ? 'hover:bg-gray-50 dark:hover:bg-zinc-700/50' : 'bg-gray-50/60 dark:bg-zinc-900/40'
-              } ${isSelected ? 'ring-2 ring-inset ring-blue-400' : ''}`}
+              } ${isSelected ? 'ring-2 ring-inset ring-brand-400' : ''}`}
             >
               <span
                 className={`text-xs mb-1 w-5 h-5 flex items-center justify-center rounded-full ${dateColorClass(d, inMonth)} ${
-                  isToday ? 'bg-blue-500 !text-white font-semibold' : ''
+                  isToday ? 'bg-brand-500 !text-white font-semibold' : ''
                 }`}
               >
                 {d.date()}

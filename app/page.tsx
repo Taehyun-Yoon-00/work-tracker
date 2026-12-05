@@ -1152,10 +1152,10 @@ export default function Home() {
               aria-pressed={isRemote}
               className={`col-span-4 sm:col-span-1 min-h-11 lg:min-h-9 py-2 px-1 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition enabled:active:scale-95 flex items-center justify-center gap-0.5 ${
                 isRemote && !dayLoadError
-                  ? 'bg-indigo-600 text-white dark:bg-indigo-700 dark:text-indigo-50'
+                  ? 'bg-blue-600 text-white dark:bg-blue-700 dark:text-blue-50'
                   : isAnnualVacation || dayLoadError
                     ? 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-not-allowed'
-                    : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25'
+                    : 'bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25'
               }`}
             >
               원격근무
@@ -1266,7 +1266,7 @@ export default function Home() {
           >
             {/* 미리 채운 값이 저장된 기록처럼 보이면 저장하지 않고 넘어가기 쉽다. 출처와 저장 전임을 밝힌다. */}
             {prefilledFrom && !workInputDisabled && (
-              <div className="flex items-center justify-between gap-3 rounded-lg bg-blue-50 dark:bg-blue-500/10 px-3 py-2.5 text-sm text-blue-800 dark:text-blue-200">
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-brand-50 dark:bg-brand-500/10 px-3 py-2.5 text-sm text-brand-800 dark:text-brand-200">
                 <p className="break-keep">
                   {dayjs(prefilledFrom).format('M월 D일')} 기록을 불러왔어요. 확인하고 저장해 주세요.
                 </p>
@@ -1321,7 +1321,7 @@ export default function Home() {
                       // (아래로 넓히면 바로 밑 퇴근 select를 누를 때 익일이 눌린다)
                       className={`relative before:absolute before:-top-3.5 before:-bottom-1.5 before:-inset-x-1 before:content-[''] text-xs font-medium px-2 h-6 rounded-md border transition active:scale-95 ${
                         isNextDay
-                          ? 'bg-blue-600 text-white border-blue-600'
+                          ? 'bg-brand-600 text-white border-brand-600'
                           : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-600 hover:bg-gray-50 dark:hover:bg-zinc-600'
                       }`}
                     >
@@ -1329,7 +1329,7 @@ export default function Home() {
                     </button>
                   )}
                   {isLocked && isNextDay && (
-                    <span className="text-xs font-medium text-blue-700 dark:text-blue-400">익일</span>
+                    <span className="text-xs font-medium text-brand-700 dark:text-brand-400">익일</span>
                   )}
                 </div>
                 <TimeSelect
@@ -1494,7 +1494,7 @@ export default function Home() {
               {/* 0시간에는 신호색을 쓰지 않는다 (강조할 값이 없다) */}
               <p
                 className={`text-lg font-semibold tabular-nums ${
-                  weekdayHours > 0 ? 'text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
+                  weekdayHours > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-gray-500 dark:text-zinc-400'
                 }`}
               >
                 {formatHours(weekdayHours)}
@@ -1541,7 +1541,7 @@ export default function Home() {
                     {dayjs(row.date).format('MM/DD (ddd)')}
                   </span>
                   <span className="w-[8.5rem] text-center text-gray-600 dark:text-zinc-400">기록 없음</span>
-                  <span className="text-right font-medium text-blue-700 dark:text-blue-400">입력하기</span>
+                  <span className="text-right font-medium text-brand-700 dark:text-brand-400">입력하기</span>
                 </button>
               )
             )
@@ -1577,7 +1577,7 @@ export default function Home() {
               <button
                 type="button"
                 onClick={toast.action.onClick}
-                className="shrink-0 -my-2 -mr-2 min-h-11 px-2 text-sm font-semibold text-blue-200 underline underline-offset-2 hover:text-white"
+                className="shrink-0 -my-2 -mr-2 min-h-11 px-2 text-sm font-semibold text-brand-200 underline underline-offset-2 hover:text-white"
               >
                 {toast.action.label}
               </button>

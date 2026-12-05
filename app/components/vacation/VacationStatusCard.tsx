@@ -85,7 +85,7 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
                 ? NEUTRAL
                 : remaining < 0
                   ? 'text-red-600 dark:text-red-400'
-                  : 'text-blue-700 dark:text-blue-400'
+                  : 'text-brand-700 dark:text-brand-400'
             }`}
           >
             {unset ? '—' : `${remaining}일`}
@@ -101,7 +101,7 @@ export default function VacationStatusCard({ userId, refreshKey }: VacationStatu
         <>
       <div className="w-full bg-gray-100 dark:bg-zinc-700 rounded-full h-2">
         <div
-          className="bg-blue-600 h-2 rounded-full transition-all"
+          className="bg-brand-600 h-2 rounded-full transition-all"
           style={{
             width: totalVacation > 0 ? `${Math.max(0, (remaining / totalVacation) * 100)}%` : '0%',
           }}

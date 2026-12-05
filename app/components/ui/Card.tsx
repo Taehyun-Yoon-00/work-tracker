@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 
-// Panel(Level 2) 기본값은 shadow 없는 flat이다. 정말 떠 있는 UI(모달/드롭다운/팝오버)에만
-// elevated를 쓴다 — 일반 정보 패널에 그림자를 반복해서 쓰지 않는다는 디자인 시스템 규칙.
+// Untitled UI 카드: 흰 바탕 + 안쪽 1px 테두리 + 아주 옅은 그림자(shadow-xs). 정말 떠 있는 UI
+// (드롭다운·팝오버)에만 elevated(shadow-lg)를 쓴다.
 const SURFACE_CLASS = {
-  flat: 'border border-gray-200 dark:border-zinc-700',
-  elevated: 'border border-gray-200 dark:border-zinc-700 shadow-md',
+  flat: 'shadow-xs ring-1 ring-inset ring-gray-200 dark:ring-zinc-700',
+  elevated: 'shadow-lg ring-1 ring-inset ring-gray-200 dark:ring-zinc-700',
 } as const
 
 interface CardProps {
@@ -17,7 +17,7 @@ interface CardProps {
   surface?: keyof typeof SURFACE_CLASS
 }
 
-/** 페이지를 구성하는 Panel 한 장 (border + rounded-lg, 기본은 그림자 없음) */
+/** 페이지를 구성하는 Panel 한 장 (Untitled UI 카드) */
 export default function Card({
   children,
   className = '',
@@ -26,7 +26,7 @@ export default function Card({
 }: CardProps) {
   return (
     <div
-      className={`bg-white dark:bg-zinc-800 rounded-lg ${SURFACE_CLASS[surface]} ${padding} ${className}`.trim()}
+      className={`bg-white dark:bg-zinc-800 rounded-xl ${SURFACE_CLASS[surface]} ${padding} ${className}`.trim()}
     >
       {children}
     </div>

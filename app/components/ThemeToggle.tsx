@@ -18,8 +18,8 @@ export default function ThemeToggle() {
       onClick={toggle}
       // 보이는 스위치는 작게 두고, 누르는 영역만 after로 위아래·좌우로 넓힌다 (약 60×44px)
       // 트랙 36×20, 손잡이 16px — Untitled UI 토글 sm 크기. 색은 100ms, 손잡이 이동은 150ms.
-      className={`relative shrink-0 w-9 h-5 p-0.5 rounded-full ring-[0.5px] ring-inset after:absolute after:-inset-x-3 after:-inset-y-3 after:content-[''] transition-colors duration-100 ease-linear focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
-        isDark ? 'bg-blue-600 ring-blue-700' : 'bg-gray-300 ring-gray-400/40 hover:bg-gray-400/70'
+      className={`relative shrink-0 w-9 h-5 p-0.5 rounded-full ring-[0.5px] ring-inset after:absolute after:-inset-x-3 after:-inset-y-3 after:content-[''] transition-colors duration-100 ease-linear focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
+        isDark ? 'bg-brand-600 ring-brand-700' : 'bg-gray-100 ring-gray-200 hover:bg-gray-200'
       }`}
     >
       <span
@@ -28,7 +28,7 @@ export default function ThemeToggle() {
         }`}
       >
         {isDark ? (
-          <Moon size={10} strokeWidth={2} className="text-blue-600 dark:text-blue-400" />
+          <Moon size={10} strokeWidth={2} className="text-brand-600 dark:text-brand-400" />
         ) : (
           <Sun size={10} strokeWidth={2} className="text-amber-500" />
         )}

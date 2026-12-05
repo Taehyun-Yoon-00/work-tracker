@@ -1362,7 +1362,7 @@ export default function OrgPage() {
               ) : (
                 <button
                   onClick={() => openAssign(p.id)}
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium shrink-0"
+                  className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium shrink-0"
                 >
                   + 배정
                 </button>
@@ -1478,7 +1478,7 @@ export default function OrgPage() {
           <div>
             <div className="flex justify-between items-center mb-3">
               {isReorderingDepts ? (
-                <p className="text-xs text-blue-600 dark:text-blue-400 font-medium">순서를 드래그해서 바꿔보세요.</p>
+                <p className="text-xs text-brand-600 dark:text-brand-400 font-medium">순서를 드래그해서 바꿔보세요.</p>
               ) : (
                 <span />
               )}
@@ -1657,7 +1657,7 @@ export default function OrgPage() {
                           <span className="text-sm font-medium dark:text-white truncate">
                             {headEntry.name}
                           </span>
-                          <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">부장</span>
+                          <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">부장</span>
                         </div>
                         <MemberActionMenu
                           rowKey={`div-direct-${department.id}-${headEntry.user_id}`}
@@ -1734,7 +1734,7 @@ export default function OrgPage() {
                             {m.name}
                           </span>
                           {m.role === 'admin' && (
-                            <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">팀장</span>
+                            <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">팀장</span>
                           )}
                         </div>
                         <MemberActionMenu
@@ -1791,7 +1791,7 @@ export default function OrgPage() {
                     onClick={() =>
                       openModal({ kind: 'addApprover', scope: 'division', targetId: division.id })
                     }
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                    className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium"
                   >
                     + 권한 위임
                   </button>
@@ -1968,7 +1968,7 @@ export default function OrgPage() {
           <div>
             {isReorderingTeams && (
               <div className="flex justify-between items-center mb-3">
-                <p className="text-xs text-blue-600 dark:text-blue-400 font-medium">
+                <p className="text-xs text-brand-600 dark:text-brand-400 font-medium">
                   팀 순서를 드래그해서 바꿔보세요.
                 </p>
                 <span className="flex items-center gap-3">
@@ -2022,7 +2022,7 @@ export default function OrgPage() {
                           >
                             <span>{d.name}</span>
                             {d.user_id === department.head_user_id && (
-                              <span className="text-[11px] text-blue-600 dark:text-blue-400">부장</span>
+                              <span className="text-[11px] text-brand-600 dark:text-brand-400">부장</span>
                             )}
                           </div>
                         )
@@ -2097,7 +2097,7 @@ export default function OrgPage() {
           <div className={`space-y-4 ${dimClass(!reorder || isReorderingMembers)}`}>
             {isReorderingMembers && (
               <div className="flex justify-between items-center -mt-1">
-                <p className="text-xs text-blue-600 dark:text-blue-400 font-medium">
+                <p className="text-xs text-brand-600 dark:text-brand-400 font-medium">
                   각 목록 안에서 순서를 드래그해서 바꿔보세요.
                 </p>
                 <span className="flex items-center gap-3">
@@ -2160,7 +2160,7 @@ export default function OrgPage() {
                         >
                           {d.name}
                         </span>
-                        {isHead && <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">부장</span>}
+                        {isHead && <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">부장</span>}
                       </div>
                       {!isReorderingMembers && (
                         <MemberActionMenu
@@ -2267,7 +2267,7 @@ export default function OrgPage() {
                                 {m.name}
                               </span>
                               {m.role === 'admin' && (
-                                <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">팀장</span>
+                                <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">팀장</span>
                               )}
                             </div>
                             {!isReorderingMembers && (
@@ -2322,7 +2322,7 @@ export default function OrgPage() {
                   onClick={() =>
                     openModal({ kind: 'addApprover', scope: 'department', targetId: department.id })
                   }
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                  className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium"
                 >
                   + 권한 위임
                 </button>
@@ -2486,7 +2486,7 @@ export default function OrgPage() {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-sm text-gray-600 dark:text-zinc-300 truncate">{m.name}</span>
                     {m.role === 'admin' && (
-                      <span className="text-[11px] text-blue-600 dark:text-blue-400 shrink-0">팀장</span>
+                      <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">팀장</span>
                     )}
                   </div>
                   {canManageThisTeam && (
@@ -2531,7 +2531,7 @@ export default function OrgPage() {
                     onClick={() =>
                       openModal({ kind: 'addApprover', scope: 'team', targetId: team.id })
                     }
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                    className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium"
                   >
                     + 권한 위임
                   </button>
@@ -2657,7 +2657,7 @@ export default function OrgPage() {
               </div>
               {reorder?.kind === 'divisions' ? (
                 <div className="px-2 space-y-1.5">
-                  <p className="px-2 pb-1 text-xs text-blue-600 dark:text-blue-400 font-medium">
+                  <p className="px-2 pb-1 text-xs text-brand-600 dark:text-brand-400 font-medium">
                     순서를 드래그해서 바꿔보세요.
                   </p>
                   <DragList
@@ -2923,7 +2923,7 @@ export default function OrgPage() {
       {/* ---------- 모달 ---------- */}
       {modal && (
         <div
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 bg-gray-950/70 backdrop-blur-[6px] z-50 flex items-center justify-center p-4 sm:p-6"
           onClick={closeModal}
         >
           <div
@@ -2932,7 +2932,7 @@ export default function OrgPage() {
             aria-modal="true"
             aria-labelledby={modalTitleId}
             tabIndex={-1}
-            className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in p-6 sm:p-7 w-full max-w-md outline-none"
+            className="bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in p-6 sm:p-7 w-full max-w-md outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id={modalTitleId} className="font-semibold text-base mb-5 dark:text-white">
@@ -3104,19 +3104,19 @@ const TREE_LEVEL_STYLE: Record<
     row: 'py-2.5',
     text: 'text-sm',
     idle: 'text-gray-700 dark:text-zinc-200 font-medium',
-    selected: 'text-blue-600 dark:text-blue-400 font-semibold',
+    selected: 'text-brand-600 dark:text-brand-400 font-semibold',
   },
   1: {
     row: 'py-1.5',
     text: 'text-[13px]',
     idle: 'text-gray-500 dark:text-zinc-400',
-    selected: 'text-blue-600 dark:text-blue-400 font-medium',
+    selected: 'text-brand-600 dark:text-brand-400 font-medium',
   },
   2: {
     row: 'py-1',
     text: 'text-[12px]',
     idle: 'text-gray-500 dark:text-zinc-400',
-    selected: 'text-blue-600 dark:text-blue-400 font-medium',
+    selected: 'text-brand-600 dark:text-brand-400 font-medium',
   },
 }
 // 하위 목록 컨테이너: 안내선이 부모 행의 화살표 칸 중앙 아래에 오고, 자식 행의 화살표가
@@ -3146,7 +3146,7 @@ function TreeRow({
     <button
       onClick={onClick}
       className={`w-full flex items-center gap-1 px-2 rounded-lg text-left min-w-0 ${style.row} ${
-        selected ? 'bg-blue-50 dark:bg-blue-500/10' : 'hover:bg-gray-50 dark:hover:bg-zinc-700/50'
+        selected ? 'bg-brand-50 dark:bg-brand-500/10' : 'hover:bg-gray-50 dark:hover:bg-zinc-700/50'
       }`}
     >
       <span
@@ -3184,7 +3184,7 @@ function TabBar({
           onClick={() => onChange(t.key)}
           className={`pb-2 text-sm font-medium border-b-2 -mb-px transition ${
             active === t.key
-              ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+              ? 'border-brand-500 text-brand-600 dark:text-brand-400'
               : 'border-transparent text-gray-500 dark:text-zinc-400 hover:text-gray-600 dark:hover:text-zinc-300'
           }`}
         >
@@ -3245,7 +3245,7 @@ function MemberActionMenu({
                   setOpenKey(null)
                   onMoveClick?.()
                 }}
-                className="px-3 py-1.5 text-xs text-left text-blue-600 dark:text-blue-400 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                className="px-3 py-1.5 text-xs text-left text-brand-600 dark:text-brand-400 hover:bg-gray-50 dark:hover:bg-zinc-700"
               >
                 이동
               </button>
@@ -3396,7 +3396,7 @@ function DragList<T>({
             }}
             className={`cursor-grab active:cursor-grabbing rounded-lg transition ${
               dragKey === key ? 'opacity-40' : ''
-            } ${overKey === key && dragKey !== key ? 'ring-2 ring-blue-300 dark:ring-blue-600' : ''}`}
+            } ${overKey === key && dragKey !== key ? 'ring-2 ring-brand-300 dark:ring-brand-600' : ''}`}
           >
             <div className="flex items-center gap-1.5">
               <span className="shrink-0 text-gray-500 dark:text-zinc-400 select-none" aria-hidden>

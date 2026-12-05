@@ -7,7 +7,7 @@ import Button from '../ui/Button'
 // ApprovalCard와 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 그대로 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
   if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' }
-  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' }
+  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' }
   if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' }
   return { text: type, colorClassName: 'bg-gray-100 text-gray-500' }
 }
@@ -68,14 +68,14 @@ export default function ApprovalDetailModal({
   const titleId = useId()
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-gray-950/70 backdrop-blur-[6px] z-50 flex items-center justify-center p-4">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto outline-none"
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto outline-none"
       >
         <h3 id={titleId} className="font-semibold mb-3 dark:text-white">
           결재 처리
@@ -179,7 +179,7 @@ export default function ApprovalDetailModal({
                       <button
                         onClick={() => onRemoveCc(email)}
                         aria-label={`${email} 참조 삭제`}
-                        className="text-blue-700 dark:text-blue-300 hover:text-blue-900"
+                        className="text-brand-700 dark:text-brand-300 hover:text-brand-900"
                       >
                         ×
                       </button>

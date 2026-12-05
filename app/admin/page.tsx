@@ -234,7 +234,7 @@ export default function AdminPage() {
         </div>
 
         {message && (
-          <div className="bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 text-sm rounded-lg p-3 mb-4 text-center">
+          <div className="bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 text-sm rounded-lg p-3 mb-4 text-center">
             {message}
           </div>
         )}
@@ -287,7 +287,7 @@ export default function AdminPage() {
                     </span>
                   )}
                   {generalAdminIds.has(profile.id) && (
-                    <span className="text-[11px] bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full">
+                    <span className="text-[11px] bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 px-2 py-0.5 rounded-full">
                       총괄 관리자
                     </span>
                   )}
@@ -310,7 +310,7 @@ export default function AdminPage() {
                   className={`text-xs px-2 py-1 rounded-lg ${
                     generalAdminIds.has(profile.id)
                       ? 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200'
-                      : 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 hover:bg-blue-100'
+                      : 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 hover:bg-brand-100'
                   }`}
                 >
                   {generalAdminIds.has(profile.id) ? '총괄 관리자 해제' : '총괄 관리자 지정'}

@@ -7,6 +7,59 @@
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Untitled UI 기반 색 체계.
+ * - brand: Untitled UI 기본 보라. 행동·선택·포커스에 쓴다.
+ * - gray·zinc: Untitled UI처럼 푸른 기 없는 neutral 회색으로 바꿔, 화면 코드는 그대로 두고 회색 톤만 맞춘다.
+ * - blue: 원격근무와 토요일 표시에만 쓴다.
+ */
+@theme {
+  --color-brand-25: #fcfaff;
+  --color-brand-50: #f9f5ff;
+  --color-brand-100: #f4ebff;
+  --color-brand-200: #e9d7fe;
+  --color-brand-300: #d6bbfb;
+  --color-brand-400: #b692f6;
+  --color-brand-500: #9e77ed;
+  --color-brand-600: #7f56d9;
+  --color-brand-700: #6941c6;
+  --color-brand-800: #53389e;
+  --color-brand-900: #42307d;
+  --color-brand-950: #2c1c5f;
+
+  --color-gray-50: oklch(98.5% 0 0);
+  --color-gray-100: oklch(97% 0 0);
+  --color-gray-200: oklch(92.2% 0 0);
+  --color-gray-300: oklch(87% 0 0);
+  --color-gray-400: oklch(70.8% 0 0);
+  --color-gray-500: oklch(55.6% 0 0);
+  --color-gray-600: oklch(43.9% 0 0);
+  --color-gray-700: oklch(37.1% 0 0);
+  --color-gray-800: oklch(26.9% 0 0);
+  --color-gray-900: oklch(20.5% 0 0);
+  --color-gray-950: oklch(14.5% 0 0);
+
+  --color-zinc-50: oklch(98.5% 0 0);
+  --color-zinc-100: oklch(97% 0 0);
+  --color-zinc-200: oklch(92.2% 0 0);
+  --color-zinc-300: oklch(87% 0 0);
+  --color-zinc-400: oklch(70.8% 0 0);
+  --color-zinc-500: oklch(55.6% 0 0);
+  --color-zinc-600: oklch(43.9% 0 0);
+  --color-zinc-700: oklch(37.1% 0 0);
+  --color-zinc-800: oklch(26.9% 0 0);
+  --color-zinc-900: oklch(20.5% 0 0);
+  --color-zinc-950: oklch(14.5% 0 0);
+
+  /* Untitled UI 그림자 */
+  --shadow-xs: 0px 1px 2px rgba(10, 13, 18, 0.05);
+  --shadow-sm: 0px 1px 3px rgba(10, 13, 18, 0.1), 0px 1px 2px -1px rgba(10, 13, 18, 0.1);
+  --shadow-md: 0px 4px 6px -1px rgba(10, 13, 18, 0.1), 0px 2px 4px -2px rgba(10, 13, 18, 0.06);
+  --shadow-lg: 0px 12px 16px -4px rgba(10, 13, 18, 0.08), 0px 4px 6px -2px rgba(10, 13, 18, 0.03), 0px 2px 2px -1px rgba(10, 13, 18, 0.04);
+  --shadow-xl: 0px 20px 24px -4px rgba(10, 13, 18, 0.08), 0px 8px 8px -4px rgba(10, 13, 18, 0.03), 0px 3px 3px -1.5px rgba(10, 13, 18, 0.04);
+  --shadow-xs-skeuomorphic: 0px 0px 0px 1px rgba(10, 13, 18, 0.18) inset, 0px -2px 0px 0px rgba(10, 13, 18, 0.05) inset, 0px 1px 2px rgba(10, 13, 18, 0.05);
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -14,7 +67,7 @@
 
 /* 페이지 배경(dark:bg-zinc-900)과 같은 색 — 스크롤 끝에서 당겼을 때 흰 바탕이 비치지 않게 한다. */
 :root.dark {
-  --background: #18181b;
+  --background: #171717;
 }
 
 body {
@@ -29,13 +82,39 @@ body {
  * 라이트는 gray-500(4.8:1), 다크는 입력칸 배경(zinc-700) 위 5.1:1.
  * base 레이어에 두어 화면별 placeholder-* 유틸리티가 있으면 그쪽이 이긴다.
  */
+/*
+ * 테두리 기본색. Tailwind v4는 색을 안 적은 border를 글자색(거의 검정)으로 그려서, 화면마다
+ * border만 적은 입력칸·버튼이 가장 진한 선이 됐다. v3처럼 옅은 회색을 기본으로 되돌린다
+ * (Tailwind 공식 업그레이드 안내의 방식). 입력칸은 Untitled UI처럼 한 단계 진한 gray-300.
+ * 색을 적은 border-* 유틸리티는 이 규칙보다 우선한다.
+ */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+  input:not([type='checkbox'], [type='radio']),
+  select,
+  textarea {
+    border-color: var(--color-gray-300, currentColor);
+  }
+  .dark *,
+  .dark ::after,
+  .dark ::before {
+    border-color: var(--color-zinc-700, currentColor);
+  }
+}
+
 @layer base {
   ::placeholder {
-    color: #6b7280;
+    color: #737373;
     opacity: 1;
   }
   .dark ::placeholder {
-    color: #b4b4bb;
+    color: #a3a3a3;
   }
 
   /* 제목은 줄 길이를 고르게 나눠 한 글자만 다음 줄로 떨어지지 않게 한다 */
@@ -63,27 +142,27 @@ body {
  */
 :root .react-calendar,
 :root .wt-legend {
-  --wt-line: #f3f4f6; /* 요일 줄 + 격자 선: gray-100 (팀 달력과 동일) */
+  --wt-line: #f5f5f5; /* 요일 줄 + 격자 선: gray-100 (팀 달력과 동일) */
   /* 이전/다음 달 칸 배경. 팀 달력 코드에는 gray-50/60이 적혀 있지만 같은 칸의 bg-white와 충돌해
      라이트 모드에서는 실제로 적용되지 않는다(흰색). 화면에 보이는 모습 그대로 맞춘다. */
   --wt-neighbor-bg: transparent;
   --wt-text: #171717;
-  --wt-muted: #6b7280; /* 이전/다음 달 날짜: gray-500 (눌러서 이동할 수 있는 버튼이라 4.5:1을 지킨다) */
-  --wt-weekday: #4b5563;
-  --wt-hover: #f3f4f6;
-  --wt-work: #dbeafe; /* 8시간 근무: blue-100 */
+  --wt-muted: #737373; /* 이전/다음 달 날짜: gray-500 (눌러서 이동할 수 있는 버튼이라 4.5:1을 지킨다) */
+  --wt-weekday: #525252;
+  --wt-hover: #f5f5f5;
+  --wt-work: #f4ebff; /* 8시간 근무: brand-100 */
   --wt-vac: #ffedd5; /* 연차: orange-100 */
   /* 채움색만으로는 흰 바탕과 1.1~1.4:1이라 구분이 어렵다. 도형에 3:1 이상의 1px 테두리를 둔다. */
-  --wt-work-edge: #3b82f6; /* blue-500 (흰 바탕 3.7:1) */
+  --wt-work-edge: #9e77ed; /* brand-500 (흰 바탕 3.3:1) */
   --wt-vac-edge: #ea580c; /* orange-600 (흰 바탕 3.6:1) */
   --wt-today-bg: #fef08a; /* yellow-200 */
   --wt-today-text: #713f12; /* yellow-900 */
   --wt-today-ring: #fde047; /* yellow-300: 선택한 오늘(파란 배경)의 안쪽 테두리 */
-  --wt-selected: #2563eb;
-  --wt-focus: #1d4ed8; /* blue-700: 흰 바탕 6.7:1 */
+  --wt-selected: #7f56d9;
+  --wt-focus: #6941c6; /* brand-700: 흰 바탕 6.6:1 */
   --wt-sat: #2563eb; /* 토요일: blue-600 (흰 바탕 5.2:1) */
   --wt-red: #dc2626; /* 일요일·공휴일: red-600 (흰 바탕 4.8:1) */
-  --wt-dot: #6366f1; /* 원격근무 점: indigo-500 */
+  --wt-dot: #3b82f6; /* 원격근무 점: blue-500 */
   --wt-half-work: transparent; /* 반차인 날의 근무 쪽 색 (근무기록이 있으면 --wt-work) */
 
   width: 350px;
@@ -323,20 +402,20 @@ body {
 /* ---------- 다크모드 ---------- */
 :root.dark .react-calendar,
 :root.dark .wt-legend {
-  --wt-line: #3f3f46; /* zinc-700 (팀 달력과 동일) */
+  --wt-line: #404040; /* zinc-700 (팀 달력과 동일) */
   /* 팀 달력의 zinc-900/40이 격자 배경(zinc-700) 위에 반투명으로 섞여 보이는 색과 같다 */
-  --wt-neighbor-bg: #2f2f34;
+  --wt-neighbor-bg: #2e2e2e;
   --wt-text: #f9fafb;
-  --wt-muted: #a1a1aa; /* zinc-400 (이전/다음 달 칸 배경 위 5.2:1) */
+  --wt-muted: #a3a3a3; /* zinc-400 (이전/다음 달 칸 배경 위 5.2:1) */
   --wt-sat: #60a5fa; /* blue-400 */
   --wt-red: #f87171; /* red-400 */
-  --wt-weekday: #a1a1aa;
-  --wt-hover: #52525b;
+  --wt-weekday: #a3a3a3;
+  --wt-hover: #525252;
   /* blue-950·orange-950은 zinc 바탕에서 탁하게 보여, 500 계열을 zinc-800 위에 옅게 섞은 색을 쓴다 */
-  --wt-work: #2b3953; /* blue-500 20% on zinc-800 */
+  --wt-work: #3e364e; /* brand-500 20% on neutral-800 */
   --wt-vac: #4d3526; /* orange-500 18% on zinc-800 */
-  --wt-work-edge: #60a5fa; /* blue-400 */
-  --wt-focus: #93c5fd; /* blue-300: zinc-800 바탕 9:1 */
+  --wt-work-edge: #b692f6; /* brand-400 */
+  --wt-focus: #d6bbfb; /* brand-300: neutral-800 바탕 10:1 */
   --wt-vac-edge: #fb923c; /* orange-400 */
   --wt-today-bg: #854d0e; /* yellow-800 */
   --wt-today-text: #fef9c3; /* yellow-100 */
@@ -400,7 +479,7 @@ body {
 
   input[type='checkbox'],
   input[type='radio'] {
-    accent-color: #2563eb;
+    accent-color: #7f56d9;
   }
 }
 
@@ -446,7 +525,7 @@ body {
     width: 16px;
     height: 16px;
     margin-inline-start: auto;
-    background-color: #6b7280;
+    background-color: #737373;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
       center / contain no-repeat;
     transition: rotate 150ms ease-out;
@@ -462,7 +541,7 @@ body {
     padding: 4px;
     overflow-y: auto;
     border: none;
-    border-radius: 12px;
+    border-radius: 8px;
     background: #ffffff;
     color: #171717;
     box-shadow:
@@ -493,18 +572,18 @@ body {
     align-items: center;
     gap: 0.5rem;
     min-height: 36px;
-    padding: 6px 10px;
-    border-radius: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
     font-size: 14px;
     transition: background-color 100ms linear;
   }
   option:hover,
   option:focus-visible {
-    background: #f3f4f6;
+    background: #fafafa;
     outline: none;
   }
   option:checked {
-    color: #1d4ed8;
+    color: #6941c6;
     font-weight: 600;
   }
   /* 선택된 항목 오른쪽에 체크 표시 */
@@ -519,14 +598,14 @@ body {
       center / contain no-repeat;
   }
   option:disabled {
-    color: #9ca3af;
+    color: #a3a3a3;
   }
 
   .dark select::picker-icon {
-    background-color: #a1a1aa;
+    background-color: #a3a3a3;
   }
   .dark ::picker(select) {
-    background: #27272a;
+    background: #262626;
     color: #f4f4f5;
     box-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.08),
@@ -534,13 +613,13 @@ body {
   }
   .dark option:hover,
   .dark option:focus-visible {
-    background: #3f3f46;
+    background: #404040;
   }
   .dark option:checked {
-    color: #93c5fd;
+    color: #d6bbfb;
   }
   .dark option:disabled {
-    color: #71717a;
+    color: #737373;
   }
 }
 

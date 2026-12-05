@@ -9,16 +9,16 @@ interface SectionHeaderProps {
   action?: ReactNode
 }
 
-/** 페이지 곳곳에서 반복되는 무채색 섹션 제목 스타일 (아이콘 없이, neutral gray) */
+/** 카드·섹션 제목 (Untitled UI: 진한 글자, 굵기 600) */
 export default function SectionHeader({
   children,
   size = 'sm',
   className = '',
   action,
 }: SectionHeaderProps) {
-  const textClass = size === 'base' ? 'text-base' : 'text-sm'
+  const textClass = size === 'base' ? 'text-lg' : 'text-sm'
   const heading = (
-    <h2 className={`${textClass} font-semibold text-gray-500 dark:text-zinc-400`}>{children}</h2>
+    <h2 className={`${textClass} font-semibold text-gray-900 dark:text-zinc-100`}>{children}</h2>
   )
 
   if (!action) {

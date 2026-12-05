@@ -219,7 +219,7 @@ export default function MyPage() {
             <SectionHeader className="mb-3">계정</SectionHeader>
 
             {needsName && (
-              <div className="mb-4 rounded-lg bg-blue-50 dark:bg-blue-500/10 px-3 py-2.5 text-sm text-blue-600 dark:text-blue-300">
+              <div className="mb-4 rounded-lg bg-brand-50 dark:bg-brand-500/10 px-3 py-2.5 text-sm text-brand-600 dark:text-brand-300">
                 처음 오셨네요! 이름을 먼저 입력하고 저장해주세요. 다른 항목은 나중에 입력해도 괜찮아요.
               </div>
             )}
@@ -321,7 +321,7 @@ export default function MyPage() {
               </p>
             </div>
 
-            {message && <p className="text-sm text-center text-blue-600 dark:text-blue-400 mb-3">{message}</p>}
+            {message && <p className="text-sm text-center text-brand-600 dark:text-brand-400 mb-3">{message}</p>}
 
             <Button onClick={handleSave} disabled={loading} fullWidth>
               {loading ? '저장 중...' : '저장'}
@@ -344,7 +344,7 @@ export default function MyPage() {
               />
             </div>
             {passwordMessage && (
-              <p className="text-sm text-center text-blue-600 dark:text-blue-400 mb-3">{passwordMessage}</p>
+              <p className="text-sm text-center text-brand-600 dark:text-brand-400 mb-3">{passwordMessage}</p>
             )}
             <Button variant="tint" onClick={handlePasswordChange} disabled={passwordLoading} fullWidth>
               {passwordLoading ? '변경 중...' : '비밀번호 변경'}
@@ -366,12 +366,12 @@ export default function MyPage() {
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">잔여</p>
-              <p className="text-lg font-semibold text-blue-600 dark:text-blue-400">{remaining}일</p>
+              <p className="text-lg font-semibold text-brand-600 dark:text-brand-400">{remaining}일</p>
             </div>
           </div>
           <div className="w-full bg-gray-100 dark:bg-zinc-700 rounded-full h-2">
             <div
-              className="bg-blue-500 h-2 rounded-full transition-all"
+              className="bg-brand-500 h-2 rounded-full transition-all"
               style={{
                 width:
                   totalVacation > 0 ? `${Math.max(0, (remaining / totalVacation) * 100)}%` : '0%',

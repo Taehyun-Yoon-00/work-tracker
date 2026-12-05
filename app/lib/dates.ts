@@ -62,7 +62,7 @@ export function getSettlementPeriod(date: DateLike): DateRange {
 export function weekendClassName(date: Date): string {
   const day = date.getDay()
   if (day === 0) return '!text-red-500 font-semibold'
-  if (day === 6) return '!text-blue-500 font-semibold'
+  if (day === 6) return '!text-brand-500 font-semibold'
   return ''
 }
 

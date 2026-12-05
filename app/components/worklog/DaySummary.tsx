@@ -37,7 +37,7 @@ export default function DaySummary({
           <dd className="mt-1 text-lg font-semibold tabular-nums dark:text-white">
             {endTime}
             {isNextDay && (
-              <span className="ml-1.5 align-middle text-xs font-medium text-blue-700 dark:text-blue-400">
+              <span className="ml-1.5 align-middle text-xs font-medium text-brand-700 dark:text-brand-400">
                 익일
               </span>
             )}

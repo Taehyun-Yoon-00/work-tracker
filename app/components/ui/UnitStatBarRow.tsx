@@ -46,7 +46,7 @@ export default function UnitStatBarRow({
         <div className="min-w-0 flex-1 pr-6">
           <div className="flex h-4 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-zinc-700">
             <div
-              className="h-full bg-blue-500"
+              className="h-full bg-brand-500"
               style={{ width: `${weekdayPct}%` }}
             />
             <div
@@ -59,7 +59,7 @@ export default function UnitStatBarRow({
         {/* 통계 영역: 내용 길이와 관계없이 항상 동일한 폭 */}
         <div className="w-25 shrink-0 text-right text-[11px] leading-tight">
           <p className="whitespace-nowrap text-gray-500 dark:text-zinc-400">
-            <span className="text-blue-700 dark:text-blue-400">평일 {weekdayHours}h</span>
+            <span className="text-brand-700 dark:text-brand-400">평일 {weekdayHours}h</span>
             <span className="text-gray-500 dark:text-zinc-400">{' · '}</span>
             <span className="text-orange-700 dark:text-orange-300">휴일 {holidayHours}h</span>
           </p>

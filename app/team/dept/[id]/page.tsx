@@ -84,7 +84,7 @@ export default function DepartmentDetailPage() {
             </p>
             <button
               onClick={() => router.push('/team')}
-              className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-3"
+              className="text-sm text-brand-600 dark:text-brand-400 hover:underline mt-3"
             >
               내 소속으로 돌아가기
             </button>

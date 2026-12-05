@@ -613,7 +613,7 @@ export default function DashboardPage() {
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">평일 근무</p>
-              <p className="text-sm font-semibold text-blue-700 dark:text-blue-400">
+              <p className="text-sm font-semibold text-brand-700 dark:text-brand-400">
                 {(totalStats?.weekdayHours ?? 0).toLocaleString()}h
               </p>
             </div>
@@ -640,7 +640,7 @@ export default function DashboardPage() {
                 </h3>
                 <span className="flex items-center gap-3 text-[11px] text-gray-500 dark:text-zinc-400">
                   <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />
+                    <span className="w-2 h-2 rounded-full bg-brand-500 inline-block" />
                     평일
                   </span>
                   <span className="flex items-center gap-1">
@@ -759,7 +759,7 @@ export default function DashboardPage() {
                 </h3>
                 <span className="flex items-center gap-3 text-[11px] text-gray-500 dark:text-zinc-400">
                   <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />
+                    <span className="w-2 h-2 rounded-full bg-brand-500 inline-block" />
                     평일
                   </span>
                   <span className="flex items-center gap-1">
@@ -835,7 +835,7 @@ export default function DashboardPage() {
                               >
                                 <div className="font-medium">{stat.total}h</div>
                                 <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                  <span className="text-blue-700 dark:text-blue-400">{stat.weekday}</span>
+                                  <span className="text-brand-700 dark:text-brand-400">{stat.weekday}</span>
                                   <span> · </span>
                                   <span className="text-orange-700 dark:text-orange-300">{stat.holiday}</span>
                                 </div>
@@ -861,7 +861,7 @@ export default function DashboardPage() {
                                   >
                                     <div className="font-medium">{stat.total}h</div>
                                     <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                      <span className="text-blue-700 dark:text-blue-400">{stat.weekday}</span>
+                                      <span className="text-brand-700 dark:text-brand-400">{stat.weekday}</span>
                                       <span> · </span>
                                       <span className="text-orange-700 dark:text-orange-300">{stat.holiday}</span>
                                     </div>

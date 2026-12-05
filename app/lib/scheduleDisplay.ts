@@ -36,5 +36,5 @@ export function vacationColorClass(type: VacationType): string {
   }
 }
 
-export const REMOTE_COLOR_CLASS = 'bg-indigo-500'
+export const REMOTE_COLOR_CLASS = 'bg-blue-500'
 export const REMOTE_LABEL = '원격'

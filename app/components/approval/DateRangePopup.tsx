@@ -43,7 +43,7 @@ export default function DateRangePopup({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-gray-950/70 backdrop-blur-[6px] z-50 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -52,7 +52,7 @@ export default function DateRangePopup({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in p-4 max-w-full overflow-x-auto outline-none"
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in p-4 max-w-full overflow-x-auto outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <p id={titleId} className="text-sm font-semibold mb-3 dark:text-white">

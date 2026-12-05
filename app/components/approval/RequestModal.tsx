@@ -11,7 +11,7 @@ import { koCalendarProps } from '@/app/lib/koDatePicker'
 // ApprovalCard/ApprovalDetailModal과 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 유지한다.
 function typeLabel(type: string): { text: string; colorClassName: string } {
   if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:text-orange-400' }
-  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-indigo-50 text-indigo-500' }
+  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' }
   if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-600 dark:text-red-400' }
   return { text: type, colorClassName: 'bg-gray-100 text-gray-500' }
 }
@@ -98,7 +98,7 @@ export default function RequestModal({
 
   return (
     <div
-      className={`fixed inset-0 bg-black/50 z-50 flex justify-center p-2 sm:p-2 ${
+      className={`fixed inset-0 bg-gray-950/70 backdrop-blur-[6px] z-50 flex justify-center p-2 sm:p-2 ${
         step === 1 ? 'items-center' : 'items-start'
       }`}
     >
@@ -108,7 +108,7 @@ export default function RequestModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in w-full max-w-md max-h-[90dvh] flex flex-col outline-none"
+        className="bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in w-full max-w-md max-h-[90dvh] flex flex-col outline-none"
       >
         <div className="flex justify-between items-center p-4 sm:p-6 pb-3 border-b dark:border-zinc-700">
           <h3 id={titleId} className="font-semibold dark:text-white">
@@ -140,7 +140,7 @@ export default function RequestModal({
                 </button>
                 <button
                   onClick={() => onSelectType('remote')}
-                  className="w-full py-3 border-2 dark:border-zinc-600 rounded-lg text-sm font-medium dark:text-zinc-300 hover:border-indigo-400 hover:text-indigo-500 transition text-left px-4 flex items-center gap-2"
+                  className="w-full py-3 border-2 dark:border-zinc-600 rounded-lg text-sm font-medium dark:text-zinc-300 hover:border-blue-400 hover:text-blue-500 transition text-left px-4 flex items-center gap-2"
                 >
                   <Laptop size={16} strokeWidth={1.75} /> 원격근무
                 </button>
@@ -216,7 +216,7 @@ export default function RequestModal({
               <div className="mb-4">
                 <div className="flex justify-between items-center mb-2">
                   <label className="text-sm text-gray-500 dark:text-zinc-400">날짜 선택</label>
-                  <button onClick={onAddDateGroup} className="text-xs text-blue-600 dark:text-blue-400">
+                  <button onClick={onAddDateGroup} className="text-xs text-brand-600 dark:text-brand-400">
                     + 날짜 추가
                   </button>
                 </div>
@@ -358,7 +358,7 @@ export default function RequestModal({
                         <button
                           onClick={() => onRemoveCc(email)}
                           aria-label={`${email} 참조 삭제`}
-                          className="text-blue-700 dark:text-blue-300 hover:text-blue-900"
+                          className="text-brand-700 dark:text-brand-300 hover:text-brand-900"
                         >
                           ×
                         </button>

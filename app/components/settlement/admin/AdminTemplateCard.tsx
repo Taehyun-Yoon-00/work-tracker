@@ -89,7 +89,7 @@ export default function AdminTemplateCard() {
         {uploading ? '업로드 중...' : '새 양식 업로드 (.xlsx)'}
       </Button>
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-blue-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
+        <p className={`text-xs ${message.ok ? 'text-brand-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
 
       <ul className="text-[11px] text-gray-500 dark:text-zinc-400 space-y-0.5 list-disc pl-4">

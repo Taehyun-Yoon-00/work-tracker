@@ -33,7 +33,7 @@ export default function SegmentedControl<T extends string = string>({
   return (
     <div
       role="tablist"
-      className={`${fullWidth ? 'flex' : 'inline-flex'} bg-gray-100 dark:bg-zinc-700 rounded-lg p-0.5 ${className}`.trim()}
+      className={`${fullWidth ? 'flex' : 'inline-flex'} gap-0.5 rounded-[10px] bg-gray-50 p-1 ring-1 ring-inset ring-gray-200 dark:bg-zinc-900 dark:ring-zinc-800 ${className}`.trim()}
     >
       {options.map((opt) => {
         const active = value === opt.value
@@ -44,10 +44,10 @@ export default function SegmentedControl<T extends string = string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`${fullWidth ? 'flex-1' : ''} px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-blue-300 ${
+            className={`${fullWidth ? 'flex-1' : ''} rounded-md px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
               active
-                ? 'bg-white dark:bg-zinc-600 shadow-[0_1px_2px_rgba(0,0,0,0.08)] text-blue-700 dark:text-blue-200 font-semibold'
-                : 'text-gray-600 dark:text-zinc-300 hover:text-gray-800 dark:hover:text-white'
+                ? 'bg-white text-gray-700 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                : 'text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200'
             }`}
           >
             {opt.label}

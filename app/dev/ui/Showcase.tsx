@@ -128,7 +128,7 @@ function Board({ theme }: { theme: 'light' | 'dark' }) {
                   {TONE_LABEL[t]}
                 </Badge>
               ))}
-              <Badge colorClassName="bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">원격근무</Badge>
+              <Badge colorClassName="bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">원격근무</Badge>
             </Row>
             <Row label="segmented">
               <SegmentedControl

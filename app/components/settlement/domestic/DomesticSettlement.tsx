@@ -488,7 +488,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                     <li
                       key={d}
                       data-settle-date={d}
-                      className={`py-1 scroll-mt-16 ${d === highlightStr ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''}`}
+                      className={`py-1 scroll-mt-16 ${d === highlightStr ? 'bg-brand-50/50 dark:bg-brand-950/20' : ''}`}
                     >
                       <button
                         type="button"
@@ -504,7 +504,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                             <>
                               <span className="flex flex-wrap gap-1">
                                 {e!.lodging > 0 && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
+                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300">
                                     숙박 {e!.lodging === 1 ? 'A' : 'B'}
                                   </span>
                                 )}
@@ -514,7 +514,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                                   </span>
                                 )}
                                 {c.km > 0 && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">
+                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
                                     {fmt(c.km)}km
                                   </span>
                                 )}
@@ -617,7 +617,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               </div>
               <div className="flex justify-between gap-2 border-t border-gray-200 dark:border-zinc-700 pt-2">
                 <dt className="font-semibold dark:text-white">합계</dt>
-                <dd className="font-semibold text-blue-600 dark:text-blue-400">{fmt(totals.grand)}원</dd>
+                <dd className="font-semibold text-brand-600 dark:text-brand-400">{fmt(totals.grand)}원</dd>
               </div>
             </dl>
             {pricingStore.status === 'error' && (
@@ -647,7 +647,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
             <Button fullWidth disabled={exporting} onClick={handleExport}>
               {exporting ? '출력 중...' : `${month.month}월분 엑셀 출력`}
             </Button>
-            {exportMsg && <p className="text-xs text-center text-blue-600 dark:text-blue-400">{exportMsg}</p>}
+            {exportMsg && <p className="text-xs text-center text-brand-600 dark:text-brand-400">{exportMsg}</p>}
           </div>
       </div>
     </div>

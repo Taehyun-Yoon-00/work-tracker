@@ -53,7 +53,7 @@ export default function BottomNav() {
               }
               className={`flex-1 h-full pt-2 flex flex-col items-center justify-start gap-0.5 transition relative ${
                 isActive
-                  ? 'text-blue-700 dark:text-blue-400'
+                  ? 'text-brand-700 dark:text-brand-400'
                   : 'text-gray-500 dark:text-zinc-400 hover:text-gray-600 dark:hover:text-gray-300'
               }`}
             >

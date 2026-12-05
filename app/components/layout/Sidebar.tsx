@@ -54,7 +54,7 @@ export default function Sidebar() {
             onClick={() => setAffiliationsOpen((v) => !v)}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition ${
               anyChildActive
-                ? 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300 font-medium'
+                ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'
                 : 'text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700'
             }`}
           >
@@ -78,7 +78,7 @@ export default function Sidebar() {
                     onClick={() => router.push(a.path)}
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] truncate transition ${
                       active
-                        ? 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300 font-medium'
+                        ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'
                         : 'text-gray-500 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-700/50'
                     }`}
                   >
@@ -101,7 +101,7 @@ export default function Sidebar() {
         onClick={() => router.push(target)}
         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition ${
           active
-            ? 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300 font-medium'
+            ? 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-medium'
             : 'text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700'
         }`}
       >

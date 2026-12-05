@@ -44,14 +44,14 @@ export default function DayScheduleModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-gray-950/70 backdrop-blur-[6px] z-50 flex items-center justify-center p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`${dayjs(date).format('M월 D일')} 일정`}
     >
       <div
-        className="relative w-full max-w-md bg-white dark:bg-zinc-800 rounded-xl shadow-lg animate-dialog-in"
+        className="relative w-full max-w-md bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in"
         onClick={(e) => e.stopPropagation()}
       >
         <button onClick={onPrevDay} className={`${navButtonClass} left-1`} aria-label="전날">
@@ -95,7 +95,7 @@ export default function DayScheduleModal({
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-base font-semibold text-indigo-500 mb-1">원격근무</p>
+                <p className="text-base font-semibold text-blue-700 dark:text-blue-300 mb-1">원격근무</p>
                 {remotes.length === 0 ? (
                   <p className="text-xs text-gray-500 dark:text-zinc-400">없음</p>
                 ) : (

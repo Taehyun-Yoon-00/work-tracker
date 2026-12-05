@@ -79,7 +79,7 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/70 backdrop-blur-[6px] p-4"
       onClick={onCancel}
     >
       <div
@@ -88,7 +88,7 @@ export default function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-xl bg-white p-5 shadow-lg animate-dialog-in dark:bg-zinc-800"
+        className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl animate-dialog-in dark:bg-zinc-800"
       >
         <h2 id="confirm-dialog-title" className="font-semibold dark:text-white">
           {title}

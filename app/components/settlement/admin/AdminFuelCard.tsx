@@ -347,7 +347,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
       </div>
 
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-blue-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
+        <p className={`text-xs ${message.ok ? 'text-brand-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
     </section>
   )
