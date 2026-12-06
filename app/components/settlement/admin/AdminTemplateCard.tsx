@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import Button from '../../ui/Button'
 import { PANEL_CLASS } from '../../ui/Card'
+import LoadError from '../../ui/LoadError'
 
 interface TemplateInfo {
   filename: string
@@ -14,15 +15,23 @@ interface TemplateInfo {
 /** 국내 출장 양식(.xlsx) 업로드. 서포트리스트/근무관리표와 같은 report_templates를 kind='domestic_trip'으로 쓴다. */
 export default function AdminTemplateCard() {
   const [info, setInfo] = useState<TemplateInfo | null | undefined>(undefined)
+  // 조회 실패. 예전에는 info가 undefined로 남아 "불러오는 중..."과 실패 문구가 함께 보였다.
+  const [loadFailed, setLoadFailed] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const fetchInfo = useCallback(async () => {
-    const res = await fetch('/api/admin/report-template?kind=domestic_trip')
-    const data = await res.json().catch(() => ({}))
-    if (res.ok) setInfo(data.template ?? null)
-    else setMessage({ ok: false, text: data.error || '양식 정보를 불러오지 못했어요.' })
+    try {
+      const res = await fetch('/api/admin/report-template?kind=domestic_trip')
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+      setInfo(data.template ?? null)
+      setLoadFailed(false)
+    } catch (e) {
+      console.error('국내 출장 양식 정보 조회 실패', e)
+      setLoadFailed(true)
+    }
   }, [])
 
   useEffect(() => {
@@ -61,6 +70,16 @@ export default function AdminTemplateCard() {
         </p>
       </div>
 
+      {loadFailed ? (
+        <LoadError
+          message="양식 정보를 불러오지 못했어요."
+          onRetry={() => {
+            setLoadFailed(false)
+            setInfo(undefined)
+            fetchInfo()
+          }}
+        />
+      ) : (
       <div className="rounded-lg bg-gray-50 dark:bg-zinc-900/40 border border-gray-200 dark:border-zinc-700 p-3 text-sm">
         {info === undefined ? (
           <span className="text-gray-500">불러오는 중...</span>
@@ -75,6 +94,7 @@ export default function AdminTemplateCard() {
           <span className="text-orange-700 dark:text-orange-400">아직 업로드된 양식이 없어요. 업로드 전에는 엑셀 출력을 할 수 없어요.</span>
         )}
       </div>
+      )}
 
       <input
         ref={fileRef}

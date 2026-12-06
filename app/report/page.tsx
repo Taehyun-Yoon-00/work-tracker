@@ -9,6 +9,7 @@ import { getSettlementPeriod } from '../lib/dates'
 import Button from '../components/ui/Button'
 import { FIELD_SKIN } from '../components/ui/field'
 import { PANEL_CLASS } from '../components/ui/Card'
+import LoadError from '../components/ui/LoadError'
 
 interface MatterRow {
   category: string
@@ -62,6 +63,8 @@ export default function ReportPage() {
   const [targetMonth, setTargetMonth] = useState(today.month() + 1) // 1-12
   const [summary, setSummary] = useState<MatterSummary[]>([])
   const [loading, setLoading] = useState(false)
+  // 조회 실패를 "기록 없음"과 구분한다
+  const [summaryError, setSummaryError] = useState(false)
 
   // 엑셀 출력(서포트리스트/근무관리표) 관련 상태 — 한 번에 하나만 출력한다.
   const [exporting, setExporting] = useState<ExportKind | null>(null)
@@ -79,9 +82,15 @@ export default function ReportPage() {
   )
 
   const fetchTemplateInfo = async (kind: ExportKind) => {
-    const res = await fetch(`/api/admin/report-template?kind=${kind}`)
-    const data = await res.json()
-    if (res.ok) setTemplateInfo((prev) => ({ ...prev, [kind]: data.template }))
+    // 서버 오류면 응답이 JSON이 아닐 수 있어(HTML 500 등), 상태를 먼저 보고 파싱 실패도 받아 낸다
+    try {
+      const res = await fetch(`/api/admin/report-template?kind=${kind}`)
+      if (!res.ok) return
+      const data = await res.json()
+      setTemplateInfo((prev) => ({ ...prev, [kind]: data.template }))
+    } catch (e) {
+      console.error('양식 정보 조회 실패', e)
+    }
   }
 
   useEffect(() => {
@@ -114,52 +123,65 @@ export default function ReportPage() {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('kind', kind)
-    const res = await fetch('/api/admin/report-template', { method: 'POST', body: formData })
-    const data = await res.json()
-    if (!res.ok || data.error) {
-      setTemplateMessage({
-        kind,
-        text: data.error ? data.error : '업로드 실패: 알 수 없는 오류',
-        ok: false,
-      })
-    } else {
-      setTemplateMessage({ kind, text: `${EXPORT_CONFIG[kind].label} 양식이 업로드됐어요!`, ok: true })
-      fetchTemplateInfo(kind)
+    // 네트워크 오류나 JSON이 아닌 응답(용량 초과 등)에서도 "업로드 중..."에 멈추지 않게 finally에서 푼다
+    try {
+      const res = await fetch('/api/admin/report-template', { method: 'POST', body: formData })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || data.error) {
+        setTemplateMessage({
+          kind,
+          text: data.error || '양식을 올리지 못했어요. 잠시 후 다시 시도해 주세요.',
+          ok: false,
+        })
+      } else {
+        setTemplateMessage({ kind, text: `${EXPORT_CONFIG[kind].label} 양식이 업로드됐어요!`, ok: true })
+        fetchTemplateInfo(kind)
+      }
+    } catch (e) {
+      console.error('양식 업로드 실패', e)
+      setTemplateMessage({ kind, text: '양식을 올리지 못했어요. 인터넷 연결을 확인해 주세요.', ok: false })
+    } finally {
+      setUploadingTemplate(null)
     }
-    setUploadingTemplate(null)
   }
 
   const handleExport = async (kind: ExportKind) => {
     const config = EXPORT_CONFIG[kind]
     setExporting(kind)
     setExportMessage('')
-    const res = await fetch(config.endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ year: targetYear, month: targetMonth }),
-    })
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
-      setExportMessage(data.error || '출력에 실패했어요.')
-      setExporting(null)
-      return
-    }
-    const blob = await res.blob()
-    const disposition = res.headers.get('Content-Disposition') || ''
-    const match = disposition.match(/filename\*=UTF-8''([^;]+)/)
-    const filename = match
-      ? decodeURIComponent(match[1])
-      : `${config.defaultName}_${targetYear}_${targetMonth}.xlsx`
+    // 네트워크가 끊겨 fetch·blob이 예외를 던져도 버튼이 "만드는 중..."에 멈추지 않게 finally에서 푼다
+    try {
+      const res = await fetch(config.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ year: targetYear, month: targetMonth }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setExportMessage(data.error || '출력에 실패했어요.')
+        return
+      }
+      const blob = await res.blob()
+      const disposition = res.headers.get('Content-Disposition') || ''
+      const match = disposition.match(/filename\*=UTF-8''([^;]+)/)
+      const filename = match
+        ? decodeURIComponent(match[1])
+        : `${config.defaultName}_${targetYear}_${targetMonth}.xlsx`
 
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
-    setExporting(null)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      console.error('엑셀 출력 실패', e)
+      setExportMessage('출력하지 못했어요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.')
+    } finally {
+      setExporting(null)
+    }
   }
 
   // 선택한 "당월"을 기준으로 전월 16일 ~ 당월 15일 범위를 계산.
@@ -188,9 +210,11 @@ export default function ReportPage() {
     if (error) {
       console.error('리포트 조회 실패:', error.message)
       setSummary([])
+      setSummaryError(true)
       setLoading(false)
       return
     }
+    setSummaryError(false)
 
     const grouped = new Map<string, number>()
     ;(data || []).forEach((row: any) => {
@@ -304,7 +328,9 @@ export default function ReportPage() {
             ))}
           </div>
           {exportMessage && (
-            <p className="text-xs text-red-600 dark:text-red-400 text-center mt-2">{exportMessage}</p>
+            <p role="alert" className="text-xs text-red-600 dark:text-red-400 text-center mt-2">
+              {exportMessage}
+            </p>
           )}
         </div>
 
@@ -364,6 +390,8 @@ export default function ReportPage() {
             <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-6">
               불러오는 중...
             </p>
+          ) : summaryError ? (
+            <LoadError message="안건별 시간을 불러오지 못했어요." onRetry={fetchSummary} />
           ) : summary.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-6">
               해당 기간에 기록된 근무가 없어요.

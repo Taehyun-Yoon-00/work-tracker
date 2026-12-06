@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
-import { Search } from 'lucide-react'
+import { Search, X, ArrowUp, ArrowDown } from 'lucide-react'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
 import { useDialogA11y } from '../components/ui/useDialogA11y'
@@ -21,6 +21,7 @@ import {
 import { pinHeadFirst } from '../lib/orgOrder'
 import { FIELD_CLASS, FIELD_SKIN } from '../components/ui/field'
 import { PANEL_CLASS } from '../components/ui/Card'
+import LoadError from '../components/ui/LoadError'
 
 interface TeamRow {
   id: string
@@ -133,6 +134,12 @@ export default function OrgPage() {
   const [directMembers, setDirectMembers] = useState<(MemberRow & { department_id: string })[]>([])
   // 순서변경 모드 (req 6): null이면 평소대로, 값이 있으면 해당 목록만 드래그 가능하고 나머지는 비활성화
   const [reorder, setReorder] = useState<ReorderState>(null)
+  // 조직 조회 실패. 실패를 "등록된 부문이 없어요"로 보이지 않게 따로 둔다.
+  const [loadError, setLoadError] = useState(false)
+  // 모달 밖에서 한 조작(내보내기·이동·배정·권한 해제·순서 저장)이 실패했을 때 화면 아래에 띄우는 알림
+  const [actionError, setActionError] = useState<string | null>(null)
+  // 저장 중에는 버튼을 잠가 연타로 같은 조직·소속이 두 번 생기지 않게 한다
+  const [submitting, setSubmitting] = useState(false)
   const [approverDelegates, setApproverDelegates] = useState<ApproverDelegateRow[]>([])
   const [divisionApproverDelegates, setDivisionApproverDelegates] = useState<
     DivisionApproverDelegateRow[]
@@ -262,8 +269,7 @@ export default function OrgPage() {
   }, [])
 
   const fetchAll = async () => {
-    const [divRes, depRes, teamRes, tmRes, dmRes, apRes, divApRes, teamApRes, profRes] =
-      await Promise.all([
+    const results = await Promise.all([
         supabase.from('divisions').select('id, name, head_user_id, display_order').order('display_order'),
         supabase
           .from('departments')
@@ -307,6 +313,14 @@ export default function OrgPage() {
           .or('is_master.eq.false,is_master.is.null')
           .order('name'),
       ])
+    const failed = results.find((r) => r.error)
+    if (failed) {
+      console.error('조직 정보 조회 실패', failed.error)
+      setLoadError(true)
+      return
+    }
+    setLoadError(false)
+    const [divRes, depRes, teamRes, tmRes, dmRes, apRes, divApRes, teamApRes, profRes] = results
 
     const divs: DivisionRow[] = divRes.data || []
     setDivisions(divs)
@@ -390,6 +404,16 @@ export default function OrgPage() {
     // 다시 불러오므로, 여기서 서버에 새 미지정 인원이 있는지 확인시킨다 (중복 알림은 서버가 막는다).
     fetch('/api/notify-unassigned', { method: 'POST' }).catch(() => {})
   }
+
+  // 모달 밖 조작이 실패했을 때: 원인은 콘솔에 남기고, 화면에는 무엇이 안 됐는지와 다음 행동만 알린다.
+  // 일부만 반영됐을 수 있으니 목록을 다시 불러와 화면을 실제 상태로 맞춘다.
+  const failAction = (what: string, error: unknown) => {
+    console.error(what, error)
+    setActionError(`${what} 잠시 후 다시 시도해 주세요.`)
+    fetchAll()
+  }
+  // 여러 쓰기 결과 중 첫 오류
+  const firstError = (...results: { error: unknown }[]) => results.find((r) => r.error)?.error ?? null
 
   const profileName = (id: string | null) =>
     id ? allProfiles.find((p) => p.id === id)?.name || '알 수 없음' : null
@@ -560,7 +584,24 @@ export default function OrgPage() {
   }
 
   // ---------- 선택 ----------
+  // 다른 조직을 고르면 지금 화면에서 하던 일을 정리한다. 순서 변경 중에 다른 곳을 누르면 화면 전체가 흐려진 채
+  // 취소·완료 버튼이 사라져 갇혔고, 열어 둔 이동·배정 폼은 다른 화면까지 따라왔다.
+  const leaveCurrentView = () => {
+    if (reorder) {
+      setReorder(null)
+      fetchAll() // 저장하지 않은 순서를 되돌린다
+    }
+    closeMove()
+    closeAssign()
+    setOpenActionKey(null)
+  }
+  const selectUnassigned = () => {
+    leaveCurrentView()
+    setSelected({ type: 'unassigned' })
+    setMenuOpenId(null)
+  }
   const selectDivision = (id: string) => {
+    leaveCurrentView()
     setSelected({ type: 'division', id })
     setActiveTab('structure')
     setMenuOpenId(null)
@@ -568,6 +609,7 @@ export default function OrgPage() {
     setExpandedDiv((prev) => new Set(prev).add(id))
   }
   const selectDepartment = (id: string) => {
+    leaveCurrentView()
     setSelected({ type: 'department', id })
     setActiveTab('structure')
     setMenuOpenId(null)
@@ -577,6 +619,7 @@ export default function OrgPage() {
     setExpandedDept((prev) => new Set(prev).add(id))
   }
   const selectTeam = (id: string) => {
+    leaveCurrentView()
     setSelected({ type: 'team', id })
     setActiveTab('members')
     setMenuOpenId(null)
@@ -620,11 +663,20 @@ export default function OrgPage() {
   }
 
   // ---------- 모달 열기/닫기 ----------
+  // 조직장 변경 창이 열릴 때 지금 조직장. 예전에는 선택이 "공석으로"에서 시작해 확인만 눌러도 해임됐다.
+  const currentHeadOf = (m: ModalState): string => {
+    if (!m) return ''
+    if (m.kind === 'assignDivisionHead') return divisions.find((d) => d.id === m.divisionId)?.head_user_id || ''
+    if (m.kind === 'assignDepartmentHead') return departments.find((d) => d.id === m.departmentId)?.head_user_id || ''
+    if (m.kind === 'assignTeamHead') return teamLeadOf(m.teamId)?.user_id || ''
+    return ''
+  }
+
   const openModal = (m: ModalState) => {
     if (menuOpenId) focusMenuTrigger()
     setModal(m)
     setModalInput('')
-    setModalUserId('')
+    setModalUserId(currentHeadOf(m))
     setModalChecks({ can_vacation: true, can_remote: true, can_holiday: true, can_dashboard: false })
     setMessage('')
   }
@@ -633,6 +685,16 @@ export default function OrgPage() {
   const modalTitleId = useId()
 
   const submitModal = async () => {
+    if (!modal || submitting) return
+    setSubmitting(true)
+    try {
+      await submitModalInner()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const submitModalInner = async () => {
     if (!modal) return
 
     if (modal.kind === 'createDivision') {
@@ -739,9 +801,15 @@ export default function OrgPage() {
             membersOfTeam(t.id).some((m) => m.user_id === modalUserId)
           )
         if (!alreadyBelongsToDept) {
-          await supabase
+          const { error: memberError } = await supabase
             .from('department_memberships')
             .insert({ department_id: modal.departmentId, user_id: modalUserId })
+          if (memberError) {
+            console.error('부장 부서 소속 추가 실패', memberError)
+            setMessage('부장은 지정했지만 부서 소속을 추가하지 못했어요. 다시 시도해 주세요.')
+            fetchAll()
+            return
+          }
         }
       }
 
@@ -753,25 +821,34 @@ export default function OrgPage() {
         const dept = departments.find((d) => d.id === modal.departmentId)
         const parentDivision = dept ? divisions.find((dv) => dv.id === dept.division_id) : null
         if (parentDivision?.head_user_id === previousHeadId) {
-          await supabase
+          const { error: cleanupError } = await supabase
             .from('department_memberships')
             .delete()
             .eq('department_id', modal.departmentId)
             .eq('user_id', previousHeadId)
+          if (cleanupError) console.error('이전 부장 부서 직속 정리 실패', cleanupError)
         }
       }
     }
 
     if (modal.kind === 'assignTeamHead') {
+      let error: unknown = null
       if (modalUserId) {
-        await performAssignTeamLead(modal.teamId, modal.departmentId, modalUserId)
+        error = await performAssignTeamLead(modal.teamId, modal.departmentId, modalUserId)
       } else {
         const currentLeads = teamMembers.filter(
           (m) => m.team_id === modal.teamId && m.role === 'admin'
         )
         for (const lead of currentLeads) {
-          await performDemoteTeamLead(modal.teamId, lead.user_id)
+          error = await performDemoteTeamLead(modal.teamId, lead.user_id)
+          if (error) break
         }
+      }
+      if (error) {
+        console.error('팀장 지정 실패', error)
+        setMessage('팀장을 바꾸지 못했어요. 일부만 반영됐을 수 있어 목록을 다시 불러왔어요.')
+        fetchAll()
+        return
       }
     }
 
@@ -819,7 +896,8 @@ export default function OrgPage() {
   const approverIdFieldOf = (scope: ApproverScope) => `${scope}_id`
 
   const handleRemoveApprover = async (scope: ApproverScope, id: string) => {
-    await supabase.from(approverTableOf(scope)).delete().eq('id', id)
+    const { error } = await supabase.from(approverTableOf(scope)).delete().eq('id', id)
+    if (error) return failAction('권한 위임을 해제하지 못했어요.', error)
     fetchAll()
   }
 
@@ -837,16 +915,18 @@ export default function OrgPage() {
 
   // ---------- 팀장 지정/해제 ----------
   // 팀장은 한 명만 가능 — 새로 지정하면 기존 팀장은 자동으로 해제된다.
-  const performAssignTeamLead = async (teamId: string, departmentId: string, userId: string) => {
+  // 실패하면 첫 오류를 돌려준다(성공이면 null). supabase는 예외를 던지지 않아 결과를 직접 봐야 한다.
+  const performAssignTeamLead = async (teamId: string, departmentId: string, userId: string): Promise<unknown> => {
     const currentLeads = teamMembers.filter(
       (m) => m.team_id === teamId && m.role === 'admin' && m.user_id !== userId
     )
     for (const lead of currentLeads) {
-      await supabase
+      const { error } = await supabase
         .from('team_members')
         .update({ role: 'member' })
         .eq('team_id', teamId)
         .eq('user_id', lead.user_id)
+      if (error) return error
     }
 
     const oldTeamMembership = teamMembers.find(
@@ -855,39 +935,36 @@ export default function OrgPage() {
         m.team_id !== teamId &&
         teams.find((t) => t.id === m.team_id)?.department_id === departmentId
     )
+    // 새 팀장 자리를 먼저 만든 뒤 예전 소속을 정리한다(정리가 먼저 성공하고 지정이 실패하면 소속이 사라진다)
+    const existing = teamMembers.find((m) => m.team_id === teamId && m.user_id === userId)
+    const { error: assignError } = existing
+      ? await supabase.from('team_members').update({ role: 'admin' }).eq('team_id', teamId).eq('user_id', userId)
+      : await supabase.from('team_members').insert({ team_id: teamId, user_id: userId, role: 'admin' })
+    if (assignError) return assignError
+
     if (oldTeamMembership) {
-      await supabase
+      const { error } = await supabase
         .from('team_members')
         .delete()
         .eq('team_id', oldTeamMembership.team_id)
         .eq('user_id', userId)
+      if (error) return error
     }
-    await supabase
+    const { error: deptError } = await supabase
       .from('department_memberships')
       .delete()
       .eq('department_id', departmentId)
       .eq('user_id', userId)
-
-    const existing = teamMembers.find((m) => m.team_id === teamId && m.user_id === userId)
-    if (existing) {
-      await supabase
-        .from('team_members')
-        .update({ role: 'admin' })
-        .eq('team_id', teamId)
-        .eq('user_id', userId)
-    } else {
-      await supabase
-        .from('team_members')
-        .insert({ team_id: teamId, user_id: userId, role: 'admin' })
-    }
+    return deptError
   }
 
-  const performDemoteTeamLead = async (teamId: string, userId: string) => {
-    await supabase
+  const performDemoteTeamLead = async (teamId: string, userId: string): Promise<unknown> => {
+    const { error } = await supabase
       .from('team_members')
       .update({ role: 'member' })
       .eq('team_id', teamId)
       .eq('user_id', userId)
+    return error
   }
 
   // 이 팀의 현재 팀장(1명) 조회
@@ -937,24 +1014,13 @@ export default function OrgPage() {
   }
 
   const handleConfirmAssign = async (userId: string) => {
-    if (!assignTargetDept && !assignTargetTeam) return
-    if (assignTargetTeam) {
-      const { error } = await supabase
-        .from('team_members')
-        .insert({ team_id: assignTargetTeam, user_id: userId, role: 'member' })
-      if (error) {
-        setMessage('배정 실패: ' + error.message)
-        return
-      }
-    } else {
-      const { error } = await supabase
-        .from('department_memberships')
-        .insert({ department_id: assignTargetDept, user_id: userId })
-      if (error) {
-        setMessage('배정 실패: ' + error.message)
-        return
-      }
-    }
+    if ((!assignTargetDept && !assignTargetTeam) || submitting) return
+    setSubmitting(true)
+    const { error } = assignTargetTeam
+      ? await supabase.from('team_members').insert({ team_id: assignTargetTeam, user_id: userId, role: 'member' })
+      : await supabase.from('department_memberships').insert({ department_id: assignTargetDept, user_id: userId })
+    setSubmitting(false)
+    if (error) return failAction('소속을 배정하지 못했어요.', error)
     closeAssign()
     fetchAll()
   }
@@ -967,7 +1033,8 @@ export default function OrgPage() {
 
   // 팀에서 내보내기: 그 팀 소속만 해제한다. 부서 직속/다른 팀/부장·부문장 등은 그대로 유지된다.
   const handleUnassignFromTeam = async (teamId: string, userId: string) => {
-    await supabase.from('team_members').delete().eq('team_id', teamId).eq('user_id', userId)
+    const { error } = await supabase.from('team_members').delete().eq('team_id', teamId).eq('user_id', userId)
+    if (error) return failAction('팀에서 내보내지 못했어요.', error)
     fetchAll()
   }
 
@@ -989,7 +1056,7 @@ export default function OrgPage() {
   const handleUnassignFromDept = async (departmentId: string, userId: string) => {
     if (!departmentId) return
     const deptTeamIds = teamsInDept(departmentId).map((t) => t.id)
-    await Promise.all([
+    const results = await Promise.all([
       supabase
         .from('department_memberships')
         .delete()
@@ -1004,6 +1071,8 @@ export default function OrgPage() {
         .eq('id', departmentId)
         .eq('head_user_id', userId),
     ])
+    const error = firstError(...results)
+    if (error) return failAction('부서에서 내보내지 못했어요. 일부만 반영됐을 수 있어요.', error)
     fetchAll()
   }
 
@@ -1025,27 +1094,28 @@ export default function OrgPage() {
     fromTeamId: string | null,
     fromDepartmentId: string
   ) => {
-    if (!moveTargetDept) return
-    if (fromTeamId) {
-      await supabase.from('team_members').delete().eq('team_id', fromTeamId).eq('user_id', userId)
-    } else {
-      await supabase
-        .from('department_memberships')
-        .delete()
-        .eq('department_id', fromDepartmentId)
-        .eq('user_id', userId)
+    if (!moveTargetDept || submitting) return
+    // 새 소속을 먼저 넣고, 성공한 뒤에 예전 소속을 지운다.
+    // (예전에는 지우기가 먼저라 넣기가 실패하면 그 사람이 소리 없이 미지정 인원이 됐다)
+    setSubmitting(true)
+    try {
+      const { error: insertError } = moveTargetTeam
+        ? await supabase.from('team_members').insert({ team_id: moveTargetTeam, user_id: userId, role: 'member' })
+        : await supabase.from('department_memberships').insert({ department_id: moveTargetDept, user_id: userId })
+      if (insertError) return failAction('옮기지 못했어요.', insertError)
+      const { error: deleteError } = fromTeamId
+        ? await supabase.from('team_members').delete().eq('team_id', fromTeamId).eq('user_id', userId)
+        : await supabase
+            .from('department_memberships')
+            .delete()
+            .eq('department_id', fromDepartmentId)
+            .eq('user_id', userId)
+      if (deleteError) return failAction('새 소속에는 넣었지만 예전 소속을 정리하지 못했어요.', deleteError)
+      closeMove()
+      fetchAll()
+    } finally {
+      setSubmitting(false)
     }
-    if (moveTargetTeam) {
-      await supabase
-        .from('team_members')
-        .insert({ team_id: moveTargetTeam, user_id: userId, role: 'member' })
-    } else {
-      await supabase
-        .from('department_memberships')
-        .insert({ department_id: moveTargetDept, user_id: userId })
-    }
-    closeMove()
-    fetchAll()
   }
 
   // ---------- 부문/부서/팀 삭제 ----------
@@ -1207,24 +1277,27 @@ export default function OrgPage() {
     fetchAll()
   }
   const finishReorder = async () => {
-    if (!reorder) return
+    if (!reorder || submitting) return
+    setSubmitting(true)
+    // 저장 요청들의 결과를 모아 하나라도 실패하면 알린다(supabase는 예외를 던지지 않아 try만으로는 실패를 못 본다)
+    let results: { error: unknown }[] = []
     try {
       if (reorder.kind === 'divisions') {
-        await Promise.all(
+        results = await Promise.all(
           divisions.map((d, idx) =>
             supabase.from('divisions').update({ display_order: idx }).eq('id', d.id)
           )
         )
       } else if (reorder.kind === 'departments') {
         const group = departments.filter((d) => d.division_id === reorder.divisionId)
-        await Promise.all(
+        results = await Promise.all(
           group.map((d, idx) =>
             supabase.from('departments').update({ display_order: idx }).eq('id', d.id)
           )
         )
       } else if (reorder.kind === 'teams') {
         const group = teams.filter((t) => t.department_id === reorder.departmentId)
-        await Promise.all(
+        results = await Promise.all(
           group.map((t, idx) =>
             supabase.from('teams').update({ display_order: idx }).eq('id', t.id)
           )
@@ -1253,9 +1326,15 @@ export default function OrgPage() {
             )
           })
         })
-        await Promise.all(tasks)
+        results = await Promise.all(tasks)
+      }
+      const error = firstError(...results)
+      if (error) {
+        console.error('순서 저장 실패', error)
+        setActionError('순서를 저장하지 못했어요. 일부만 반영됐을 수 있어요. 잠시 후 다시 시도해 주세요.')
       }
     } finally {
+      setSubmitting(false)
       setReorder(null)
       fetchAll()
     }
@@ -1332,6 +1411,8 @@ export default function OrgPage() {
                     teamsInDept={teamsInDept}
                     onConfirm={() => handleConfirmAssign(p.id)}
                     onCancel={closeAssign}
+                    confirmLabel="배정"
+                    busy={submitting}
                   />
                 ) : (
                   // 부서/부문 권한 없이 팀장 권한만 있는 경우: 부서 선택 없이 자기 팀 중에서만 고른다
@@ -1339,7 +1420,8 @@ export default function OrgPage() {
                     <select
                       value={assignTargetTeam}
                       onChange={(e) => setAssignTargetTeam(e.target.value)}
-                      className={`px-1.5 py-0.5 text-[11px] max-w-[40vw] sm:max-w-[160px] ${FIELD_SKIN}`}
+                      aria-label="배정할 팀"
+                      className={INLINE_SELECT_CLASS}
                     >
                       {leadTeams.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -1347,18 +1429,12 @@ export default function OrgPage() {
                         </option>
                       ))}
                     </select>
-                    <button
-                      onClick={() => handleConfirmAssign(p.id)}
-                      className="text-[11px] text-green-500 font-medium shrink-0 px-1 py-0.5"
-                    >
-                      확인
-                    </button>
-                    <button
-                      onClick={closeAssign}
-                      className="text-[11px] text-gray-500 shrink-0 px-1 py-0.5"
-                    >
+                    <Button size="sm" onClick={() => handleConfirmAssign(p.id)} disabled={submitting} className="shrink-0 whitespace-nowrap">
+                      {submitting ? '처리 중...' : '배정'}
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={closeAssign} className="shrink-0 whitespace-nowrap">
                       취소
-                    </button>
+                    </Button>
                   </span>
                 )
               ) : (
@@ -1507,6 +1583,7 @@ export default function OrgPage() {
               <DragList
                 items={deptList}
                 getKey={(d) => d.id}
+                getLabel={(d) => d.name}
                 disabled={!isReorderingDepts}
                 onReorder={(next) =>
                   setDepartments((prev) =>
@@ -1613,6 +1690,7 @@ export default function OrgPage() {
                           )
                         }
                         onCancel={closeMove}
+                        busy={submitting}
                       />
                     }
                   />
@@ -1690,6 +1768,7 @@ export default function OrgPage() {
                                 handleConfirmMove(headEntry.user_id, null, department.id)
                               }
                               onCancel={closeMove}
+                              busy={submitting}
                             />
                           }
                         />
@@ -1721,6 +1800,7 @@ export default function OrgPage() {
                               teamsInDept={teamsInDept}
                               onConfirm={() => handleConfirmMove(m.user_id, null, department.id)}
                               onCancel={closeMove}
+                              busy={submitting}
                             />
                           }
                         />
@@ -1762,6 +1842,7 @@ export default function OrgPage() {
                                 handleConfirmMove(m.user_id, m.team_id, department.id)
                               }
                               onCancel={closeMove}
+                              busy={submitting}
                             />
                           }
                         />
@@ -2044,6 +2125,7 @@ export default function OrgPage() {
               <DragList
                 items={deptTeams}
                 getKey={(t) => t.id}
+                getLabel={(t) => t.name}
                 disabled={!isReorderingTeams}
                 onReorder={(next) =>
                   setTeams((prev) =>
@@ -2184,6 +2266,7 @@ export default function OrgPage() {
                               teamsInDept={teamsInDept}
                               onConfirm={() => handleConfirmMove(d.user_id, null, department.id)}
                               onCancel={closeMove}
+                              busy={submitting}
                             />
                           }
                         />
@@ -2215,6 +2298,7 @@ export default function OrgPage() {
                         <DragList
                           items={restEntries}
                           getKey={(d) => d.user_id}
+                          getLabel={(d) => d.name}
                           disabled={!isReorderingMembers}
                           onReorder={(next) =>
                             setDirectMembers((prev) =>
@@ -2254,6 +2338,7 @@ export default function OrgPage() {
                     <DragList
                       items={members}
                       getKey={(m) => m.user_id}
+                      getLabel={(m) => m.name}
                       disabled={!isReorderingMembers}
                       onReorder={(next) =>
                         setTeamMembers((prev) =>
@@ -2294,6 +2379,7 @@ export default function OrgPage() {
                                       handleConfirmMove(m.user_id, team.id, department.id)
                                     }
                                     onCancel={closeMove}
+                                    busy={submitting}
                                   />
                                 }
                               />
@@ -2511,6 +2597,7 @@ export default function OrgPage() {
                           teamsInDept={teamsInDept}
                           onConfirm={() => handleConfirmMove(m.user_id, team.id, department.id)}
                           onCancel={closeMove}
+                          busy={submitting}
                         />
                       }
                     />
@@ -2604,6 +2691,10 @@ export default function OrgPage() {
           </div>
         </div>
 
+        {loadError && (
+          <LoadError className="mb-4" message="조직 정보를 불러오지 못했어요." onRetry={fetchAll} />
+        )}
+
         {/* ================= 데스크탑 레이아웃 ================= */}
         <div
           className={`${PANEL_CLASS} hidden md:flex  overflow-hidden`}
@@ -2665,6 +2756,7 @@ export default function OrgPage() {
                   <DragList
                     items={divisions}
                     getKey={(d) => d.id}
+                getLabel={(d) => d.name}
                     disabled={false}
                     onReorder={(next) => setDivisions(next)}
                     renderItem={(division) => (
@@ -2681,7 +2773,7 @@ export default function OrgPage() {
                 </div>
               ) : (
                 <>
-                  {divisions.length === 0 && (
+                  {divisions.length === 0 && !loadError && (
                     <p className="px-4 py-6 text-center text-xs text-gray-500 dark:text-zinc-400">
                       등록된 부문이 없어요.
                     </p>
@@ -2752,7 +2844,8 @@ export default function OrgPage() {
                       </div>
                     )
                   })}
-              {visibleDivisions.length === 0 && (
+              {/* 검색어가 있을 때만 "검색 결과 없음"이다(조직이 비었거나 조회가 실패했을 때 함께 뜨지 않게) */}
+              {searchTerm && visibleDivisions.length === 0 && (
                 <p className="px-4 py-6 text-center text-xs text-gray-500 dark:text-zinc-400">
                   검색 결과가 없어요.
                 </p>
@@ -2768,10 +2861,7 @@ export default function OrgPage() {
                   selected={selected?.type === 'unassigned'}
                   hasChildren={false}
                   open={false}
-                  onClick={() => {
-                    setSelected({ type: 'unassigned' })
-                    setMenuOpenId(null)
-                  }}
+                  onClick={selectUnassigned}
                 />
               </div>
             </div>
@@ -2866,9 +2956,10 @@ export default function OrgPage() {
                         : selectedDivision?.id || ''
                 }
                 onChange={(e) => {
-                  if (e.target.value === '__unassigned__') setSelected({ type: 'unassigned' })
+                  if (e.target.value === '__unassigned__') selectUnassigned()
                   else selectDivision(e.target.value)
                 }}
+                aria-label="부문 선택"
                 className={`w-full mb-3 font-medium ${FIELD_CLASS}`}
               >
                 {divisions.map((d) => (
@@ -2992,6 +3083,13 @@ export default function OrgPage() {
                   ))}
                 </select>
               )}
+              {(modal.kind === 'assignDivisionHead' ||
+                modal.kind === 'assignDepartmentHead' ||
+                modal.kind === 'assignTeamHead') && (
+                <p className="text-sm text-gray-700 dark:text-zinc-300 -mt-2">
+                  현재: {profileName(currentHeadOf(modal) || null) ?? '공석'}
+                </p>
+              )}
               {(modal.kind === 'assignDepartmentHead' || modal.kind === 'assignTeamHead') && (
                 <p className="text-xs text-gray-500 dark:text-zinc-400 -mt-2">
                   {modal.kind === 'assignDepartmentHead'
@@ -3072,10 +3170,42 @@ export default function OrgPage() {
               <Button variant="secondary" className="flex-1" onClick={closeModal}>
                 취소
               </Button>
-              <Button className="flex-1" onClick={submitModal}>
-                확인
-              </Button>
+              {(() => {
+                const isHeadModal =
+                  modal.kind === 'assignDivisionHead' ||
+                  modal.kind === 'assignDepartmentHead' ||
+                  modal.kind === 'assignTeamHead'
+                const unchanged = isHeadModal && modalUserId === currentHeadOf(modal)
+                // 공석으로 바꾸는 건 지금 조직장을 해임하는 일이라 위험 버튼으로 구분한다
+                const vacating = isHeadModal && !modalUserId && !unchanged
+                return (
+                  <Button
+                    className="flex-1"
+                    variant={vacating ? 'danger' : 'primary'}
+                    onClick={submitModal}
+                    disabled={unchanged || submitting}
+                  >
+                    {submitting ? '처리 중...' : vacating ? '공석으로 두기' : unchanged ? '변경 없음' : '확인'}
+                  </Button>
+                )
+              })()}
             </div>
+          </div>
+        </div>
+      )}
+
+      {actionError && (
+        <div role="alert" className="fixed inset-x-0 bottom-24 md:bottom-6 z-40 flex justify-center px-2">
+          <div className="flex max-w-md items-start gap-3 rounded-xl bg-gray-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-zinc-700">
+            <span className="break-keep">{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              aria-label="알림 닫기"
+              className="relative shrink-0 rounded text-gray-300 hover:text-white before:absolute before:-inset-2.5 before:content-['']"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}
@@ -3270,6 +3400,10 @@ function MemberActionMenu({
   )
 }
 
+// 인라인 이동·배정 폼. 예전에는 11px·높이 24px 선택 상자와 대비 2.3:1의 초록 글자 "확인"이라 모바일에서
+// 누르기 어렵고(iOS는 16px 미만 입력칸에서 화면을 확대한다) 이름도 없었다. 입력칸·버튼 공통 크기를 쓴다.
+const INLINE_SELECT_CLASS = `min-h-10 px-2 text-base sm:text-sm max-w-[40vw] sm:max-w-[180px] ${FIELD_SKIN}`
+
 function MoveForm({
   departmentsForActor,
   moveTargetDept,
@@ -3279,6 +3413,8 @@ function MoveForm({
   teamsInDept,
   onConfirm,
   onCancel,
+  confirmLabel = '옮기기',
+  busy = false,
 }: {
   departmentsForActor: DepartmentRow[]
   moveTargetDept: string
@@ -3288,17 +3424,20 @@ function MoveForm({
   teamsInDept: (departmentId: string) => { id: string; name: string }[]
   onConfirm: () => void
   onCancel: () => void
+  confirmLabel?: string
+  busy?: boolean
 }) {
   const availableTeams = moveTargetDept ? teamsInDept(moveTargetDept) : []
   return (
-    <span className="inline-flex flex-wrap items-center gap-1 max-w-full">
+    <span className="inline-flex flex-wrap items-center gap-1.5 max-w-full">
       <select
         value={moveTargetDept}
         onChange={(e) => {
           setMoveTargetDept(e.target.value)
           setMoveTargetTeam('')
         }}
-        className={`px-1.5 py-0.5 text-[11px] max-w-[40vw] sm:max-w-[160px] ${FIELD_SKIN}`}
+        aria-label="옮길 부서"
+        className={INLINE_SELECT_CLASS}
       >
         {departmentsForActor.map((d) => (
           <option key={d.id} value={d.id}>
@@ -3309,7 +3448,8 @@ function MoveForm({
       <select
         value={moveTargetTeam}
         onChange={(e) => setMoveTargetTeam(e.target.value)}
-        className={`px-1.5 py-0.5 text-[11px] max-w-[40vw] sm:max-w-[160px] ${FIELD_SKIN}`}
+        aria-label="옮길 팀"
+        className={INLINE_SELECT_CLASS}
       >
         <option value="">부서 직속</option>
         {availableTeams.map((t) => (
@@ -3318,15 +3458,12 @@ function MoveForm({
           </option>
         ))}
       </select>
-      <button
-        onClick={onConfirm}
-        className="text-[11px] text-green-500 font-medium shrink-0 px-1 py-0.5"
-      >
-        확인
-      </button>
-      <button onClick={onCancel} className="text-[11px] text-gray-500 shrink-0 px-1 py-0.5">
+      <Button size="sm" onClick={onConfirm} disabled={busy} className="shrink-0 whitespace-nowrap">
+        {busy ? '처리 중...' : confirmLabel}
+      </Button>
+      <Button size="sm" variant="secondary" onClick={onCancel} className="shrink-0 whitespace-nowrap">
         취소
-      </button>
+      </Button>
     </span>
   )
 }
@@ -3342,12 +3479,15 @@ function DragList<T>({
   renderItem,
   onReorder,
   disabled,
+  getLabel,
 }: {
   items: T[]
   getKey: (item: T) => string
   renderItem: (item: T) => ReactNode
   onReorder: (newItems: T[]) => void
   disabled?: boolean
+  /** 위·아래 버튼의 이름에 쓸 항목 이름 (화면 낭독기용) */
+  getLabel?: (item: T) => string
 }) {
   const [dragKey, setDragKey] = useState<string | null>(null)
   const [overKey, setOverKey] = useState<string | null>(null)
@@ -3361,6 +3501,18 @@ function DragList<T>({
       </>
     )
   }
+
+  // 드래그는 마우스 전용이라 터치·키보드로는 순서를 바꿀 수 없었다. 같은 일을 하는 위·아래 버튼을 함께 둔다.
+  const moveBy = (index: number, delta: number) => {
+    const to = index + delta
+    if (to < 0 || to >= items.length) return
+    const next = [...items]
+    const [moved] = next.splice(index, 1)
+    next.splice(to, 0, moved)
+    onReorder(next)
+  }
+  const MOVE_BUTTON =
+    'relative flex size-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 dark:text-zinc-300 dark:hover:bg-zinc-700'
 
   const handleDrop = (targetKey: string) => {
     setOverKey(null)
@@ -3376,8 +3528,9 @@ function DragList<T>({
 
   return (
     <>
-      {items.map((item) => {
+      {items.map((item, index) => {
         const key = getKey(item)
+        const name = getLabel?.(item) ?? `${index + 1}번째 항목`
         return (
           <div
             key={key}
@@ -3405,6 +3558,26 @@ function DragList<T>({
                 ⠿
               </span>
               <div className="flex-1 min-w-0">{renderItem(item)}</div>
+              <div className="flex shrink-0">
+                <button
+                  type="button"
+                  className={MOVE_BUTTON}
+                  disabled={index === 0}
+                  onClick={() => moveBy(index, -1)}
+                  aria-label={`${name} 위로 옮기기`}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className={MOVE_BUTTON}
+                  disabled={index === items.length - 1}
+                  onClick={() => moveBy(index, 1)}
+                  aria-label={`${name} 아래로 옮기기`}
+                >
+                  <ArrowDown size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         )

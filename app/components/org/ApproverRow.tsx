@@ -23,11 +23,15 @@ export default function ApproverRow({ name, meta, scopes, onRemove }: ApproverRo
         {scopeText && <span className="text-xs text-gray-500 dark:text-zinc-400">{scopeText}</span>}
       </div>
       {onRemove && (
+        // 아이콘만 있는 버튼이라 누구의 위임을 해제하는지 이름으로 알린다. 보이는 크기는 작게 두고 누르는 영역만 넓힌다.
         <button
+          type="button"
           onClick={onRemove}
-          className="text-gray-500 hover:text-red-500 dark:text-zinc-400 shrink-0 inline-flex items-center"
+          aria-label={`${name} 권한 위임 해제`}
+          title="권한 위임 해제"
+          className="relative shrink-0 inline-flex size-6 items-center justify-center rounded text-gray-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-300 before:absolute before:-inset-2.5 before:content-['']"
         >
-          <X size={13} strokeWidth={2} />
+          <X size={14} strokeWidth={2} aria-hidden="true" />
         </button>
       )}
     </div>

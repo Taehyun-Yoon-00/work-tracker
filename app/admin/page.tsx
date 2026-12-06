@@ -7,6 +7,8 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
 import { FIELD_CLASS } from '../components/ui/field'
 import { PANEL_CLASS } from '../components/ui/Card'
+import LoadError from '../components/ui/LoadError'
+import SkeletonRows from '../components/ui/SkeletonRows'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -29,6 +31,11 @@ export default function AdminPage() {
   const [testEmail, setTestEmail] = useState('')
   const [testName, setTestName] = useState('')
   const [creatingTestUser, setCreatingTestUser] = useState(false)
+  // 마스터 확인이 끝나기 전에는 관리 화면을 그리지 않는다(마스터가 아닌 사람에게 잠깐이라도 보이지 않게)
+  const [checkingAccess, setCheckingAccess] = useState(true)
+  // 조회 중·실패를 "0명"·"공휴일 없음"과 구분한다
+  const [profilesStatus, setProfilesStatus] = useState<'loading' | 'error' | 'ready'>('loading')
+  const [holidaysStatus, setHolidaysStatus] = useState<'loading' | 'error' | 'ready'>('loading')
 
   useEffect(() => {
     const getUser = async () => {
@@ -51,6 +58,7 @@ export default function AdminPage() {
         router.push('/')
         return
       }
+      setCheckingAccess(false)
       fetchProfiles()
       fetchHolidays()
     }
@@ -58,22 +66,34 @@ export default function AdminPage() {
   }, [])
 
   const fetchProfiles = async () => {
-    const [{ data }, { data: generalAdminRows }] = await Promise.all([
+    const [{ data, error }, { data: generalAdminRows, error: adminError }] = await Promise.all([
       supabase
         .from('profiles')
         .select('id, email, name, is_master, total_vacation')
         .order('email', { ascending: true }),
       supabase.from('general_admins').select('user_id'),
     ])
+    if (error || adminError) {
+      console.error('회원 목록 조회 실패', error || adminError)
+      setProfilesStatus('error')
+      return
+    }
     setGeneralAdminIds(new Set((generalAdminRows || []).map((r: any) => r.user_id)))
-    if (data) setProfiles(data)
+    setProfiles(data || [])
+    setProfilesStatus('ready')
   }
   const fetchHolidays = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('substitute_holidays')
       .select('*')
       .order('date', { ascending: true })
-    if (data) setHolidays(data)
+    if (error) {
+      console.error('대체공휴일 조회 실패', error)
+      setHolidaysStatus('error')
+      return
+    }
+    setHolidays(data || [])
+    setHolidaysStatus('ready')
   }
   const handleDelete = async (profile: any) => {
     if (profile.is_master) {
@@ -120,12 +140,63 @@ export default function AdminPage() {
   }
 
   const handleToggleMaster = async (profile: any) => {
+    const { error } = await supabase.from('profiles').update({ is_master: !profile.is_master }).eq('id', profile.id)
+    if (error) {
+      console.error('마스터 권한 변경 실패', error)
+      setMessage('마스터 권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.')
+      return
+    }
+    setMessage(`${profile.name || profile.email} 님을 ${profile.is_master ? '마스터에서 해제했어요.' : '마스터로 지정했어요.'}`)
+    fetchProfiles()
+  }
+
+  // 마스터는 회원 탈퇴·비밀번호 초기화까지 할 수 있는 최고 권한이라, 한 번 잘못 눌러 바뀌지 않게 확인을 거친다
+  const confirmToggleMaster = (profile: any) => {
     if (profile.id === user?.id) {
       setMessage('본인의 마스터 권한은 변경할 수 없어요.')
       return
     }
-    await supabase.from('profiles').update({ is_master: !profile.is_master }).eq('id', profile.id)
-    fetchProfiles()
+    const name = profile.name || profile.email
+    setPendingConfirm(
+      profile.is_master
+        ? {
+            title: `${name} 님을 마스터에서 해제할까요?`,
+            description: '회원 관리와 대체공휴일 관리 화면을 더 이상 쓸 수 없게 돼요.',
+            confirmLabel: '마스터 해제',
+            tone: 'danger',
+            onConfirm: () => {
+              setPendingConfirm(null)
+              handleToggleMaster(profile)
+            },
+          }
+        : {
+            title: `${name} 님을 마스터로 지정할까요?`,
+            description: '회원 강제 탈퇴, 비밀번호 초기화, 권한 변경을 모두 할 수 있게 돼요.',
+            confirmLabel: '마스터로 지정',
+            onConfirm: () => {
+              setPendingConfirm(null)
+              handleToggleMaster(profile)
+            },
+          }
+    )
+  }
+
+  // 총괄 관리자는 전 조직의 결재·대시보드를 볼 수 있어 마스터와 같은 방식으로 확인한다
+  const confirmToggleGeneralAdmin = (profile: any) => {
+    const name = profile.name || profile.email
+    const isCurrent = generalAdminIds.has(profile.id)
+    setPendingConfirm({
+      title: isCurrent ? `${name} 님을 총괄 관리자에서 해제할까요?` : `${name} 님을 총괄 관리자로 지정할까요?`,
+      description: isCurrent
+        ? '전체 조직의 결재와 대시보드를 더 이상 볼 수 없게 돼요.'
+        : '전체 조직의 결재와 대시보드를 볼 수 있게 돼요.',
+      confirmLabel: isCurrent ? '총괄 관리자 해제' : '총괄 관리자로 지정',
+      tone: isCurrent ? 'danger' : 'normal',
+      onConfirm: () => {
+        setPendingConfirm(null)
+        handleToggleGeneralAdmin(profile)
+      },
+    })
   }
 
   const handleToggleGeneralAdmin = async (profile: any) => {
@@ -145,6 +216,9 @@ export default function AdminPage() {
         return
       }
     }
+    setMessage(
+      `${profile.name || profile.email} 님을 ${isCurrentlyGeneralAdmin ? '총괄 관리자에서 해제했어요.' : '총괄 관리자로 지정했어요.'}`
+    )
     fetchProfiles()
   }
 
@@ -221,6 +295,18 @@ export default function AdminPage() {
     await supabase.from('substitute_holidays').delete().eq('id', id)
     fetchHolidays()
   }
+  if (checkingAccess) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
+        <div className="max-w-2xl mx-auto">
+          <div className={`${PANEL_CLASS} p-4`}>
+            <SkeletonRows rows={4} label="관리 화면" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
@@ -272,8 +358,20 @@ export default function AdminPage() {
 
         {/* 회원 목록 */}
         <div className={`${PANEL_CLASS} p-4`}>
-          <h2 className="font-semibold mb-3 dark:text-white">전체 회원 ({profiles.length}명)</h2>
-          {profiles.map((profile) => (
+          <h2 className="font-semibold mb-3 dark:text-white">
+            전체 회원{profilesStatus === 'ready' && ` (${profiles.length}명)`}
+          </h2>
+          {profilesStatus === 'loading' && <SkeletonRows rows={4} label="회원 목록" />}
+          {profilesStatus === 'error' && (
+            <LoadError
+              message="회원 목록을 불러오지 못했어요."
+              onRetry={() => {
+                setProfilesStatus('loading')
+                fetchProfiles()
+              }}
+            />
+          )}
+          {profilesStatus === 'ready' && profiles.map((profile) => (
             <div
               key={profile.id}
               className="flex justify-between items-center py-3 border-b dark:border-zinc-700 last:border-0"
@@ -298,7 +396,7 @@ export default function AdminPage() {
               </div>
               <div className="flex gap-2 flex-wrap justify-end">
                 <button
-                  onClick={() => handleToggleMaster(profile)}
+                  onClick={() => confirmToggleMaster(profile)}
                   className={`text-xs px-2 py-1 rounded-lg ${
                     profile.is_master
                       ? 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200'
@@ -308,7 +406,7 @@ export default function AdminPage() {
                   {profile.is_master ? '마스터 해제' : '마스터 지정'}
                 </button>
                 <button
-                  onClick={() => handleToggleGeneralAdmin(profile)}
+                  onClick={() => confirmToggleGeneralAdmin(profile)}
                   className={`text-xs px-2 py-1 rounded-lg ${
                     generalAdminIds.has(profile.id)
                       ? 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200'
@@ -362,7 +460,17 @@ export default function AdminPage() {
             </div>
 
             {/* 목록 */}
-            {holidays.length === 0 ? (
+            {holidaysStatus === 'loading' ? (
+              <SkeletonRows rows={2} label="대체공휴일 목록" />
+            ) : holidaysStatus === 'error' ? (
+              <LoadError
+                message="대체공휴일 목록을 불러오지 못했어요."
+                onRetry={() => {
+                  setHolidaysStatus('loading')
+                  fetchHolidays()
+                }}
+              />
+            ) : holidays.length === 0 ? (
               <p className="text-sm text-gray-500 dark:text-zinc-400">
                 등록된 대체공휴일이 없어요.
               </p>

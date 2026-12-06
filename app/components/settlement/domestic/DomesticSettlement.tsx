@@ -133,11 +133,41 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
   const updateEntry = (date: DateStr, next: TripDayEntry) =>
     update((d) => ({ ...d, entries: { ...d.entries, [date]: next } }))
 
-  const clearEntry = (date: DateStr) =>
+  // "이 날 비우기"는 자동 저장으로 바로 확정되므로, 지운 값을 잠시 들고 있다가 되돌릴 수 있게 한다
+  const [lastCleared, setLastCleared] = useState<{ date: DateStr; entry: (typeof entries)[DateStr] } | null>(null)
+  useEffect(() => {
+    if (!lastCleared) return
+    const t = setTimeout(() => setLastCleared(null), 8000)
+    return () => clearTimeout(t)
+  }, [lastCleared])
+
+  // 요약 카드가 화면에 보이는지(모바일 하단 합계 바를 그 동안만 숨긴다)
+  const summaryRef = useRef<HTMLDivElement>(null)
+  const [summaryInView, setSummaryInView] = useState(false)
+  useEffect(() => {
+    const el = summaryRef.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setSummaryInView(e.isIntersecting), { rootMargin: '0px 0px -80px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+    // 요약 카드는 불러오기가 끝난 뒤에 생긴다
+  }, [loadStatus])
+
+  const clearEntry = (date: DateStr) => {
+    const entry = entries[date]
     update((d) => {
       const { [date]: _removed, ...rest } = d.entries
       return { ...d, entries: rest }
     })
+    if (entry) setLastCleared({ date, entry })
+  }
+
+  const undoClear = () => {
+    if (!lastCleared) return
+    const { date, entry } = lastCleared
+    update((d) => ({ ...d, entries: { ...d.entries, [date]: entry } }))
+    setLastCleared(null)
+  }
 
   const copyPrev = (date: DateStr) => {
     const prev = entries[dayjs(date).subtract(1, 'day').format('YYYY-MM-DD')]
@@ -306,7 +336,9 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
   }
 
   return (
-    <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-4 lg:items-start">
+    // 오른쪽 목록이 두 행에 걸쳐 있어서 행 높이를 자동으로 두면 첫 행이 목록만큼 늘어나 요약 카드가 한참 아래로
+    // 떨어졌다. 첫 행은 내용만큼(auto), 남는 높이는 둘째 행(1fr)이 받게 해 요약이 기본 정보 바로 아래에 붙는다.
+    <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-4 lg:items-start">
       {/* 왼쪽(데스크톱): 정산월 · 기본 정보 · 일괄 입력 */}
       <div className={`${CARD} space-y-4 lg:col-start-1 lg:row-start-1`}>
         {noteLine}
@@ -582,7 +614,8 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
       </div>
 
       {/* 왼쪽 아래: 정산 요약 · 출력 */}
-      <div className={`${CARD} space-y-4 lg:col-start-1 lg:row-start-2`}>
+      {/* 긴 목록을 내려가며 입력하는 동안에도 합계와 출력이 보이게 PC에서는 화면에 붙여 둔다 */}
+      <div id="settlement-summary" ref={summaryRef} className={`${CARD} space-y-4 lg:col-start-1 lg:row-start-2 lg:sticky lg:top-[3.75rem]`}>
           {/* 합계 */}
           <div className="rounded-lg bg-gray-50 dark:bg-zinc-900/40 border border-gray-200 dark:border-zinc-700 p-3">
             <p className="text-sm font-semibold text-gray-700 dark:text-zinc-200 mb-2">정산 요약</p>
@@ -652,6 +685,55 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
             {exportMsg && <p className="text-xs text-center text-brand-600 dark:text-brand-400">{exportMsg}</p>}
           </div>
       </div>
+
+      {/* 모바일: 날짜 목록이 길어 합계·저장 상태가 입력 위치에서 멀다. 요약 카드가 안 보일 때만 하단에 붙여 보여 준다. */}
+      {!summaryInView && (
+        <div className="fixed inset-x-0 bottom-20 md:bottom-4 z-30 px-2 lg:hidden">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-xl bg-white/95 px-4 py-2.5 shadow-lg ring-1 ring-gray-200 backdrop-blur dark:bg-zinc-800/95 dark:ring-zinc-700">
+            <div className="min-w-0 text-sm">
+              <span className="text-gray-600 dark:text-zinc-400">합계 </span>
+              <span className="font-semibold tabular-nums text-gray-900 dark:text-white">{fmt(totals.grand)}원</span>
+              <span className={`ml-2 text-xs ${saveStatus === 'error' ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-zinc-400'}`}>
+                {saveStatus === 'saving'
+                  ? '저장 중...'
+                  : saveStatus === 'pending'
+                    ? '저장 대기'
+                    : saveStatus === 'error'
+                      ? '저장 실패'
+                      : '저장됨'}
+              </span>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0"
+              onClick={() => summaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              요약·출력
+            </Button>
+          </div>
+        </div>
+      )}
+      {/* 하단 바가 마지막 줄을 가리지 않게 자리를 비워 둔다 */}
+      <div aria-hidden="true" className="h-16 lg:hidden" />
+
+      {lastCleared && (
+        <div
+          role="status"
+          className="fixed inset-x-0 bottom-36 md:bottom-20 z-40 flex justify-center px-2"
+        >
+          <div className="flex items-center gap-3 rounded-xl bg-gray-900 px-4 py-2.5 text-sm text-white shadow-lg dark:bg-zinc-700">
+            <span>{dayjs(lastCleared.date).format('M/D')} 입력을 비웠어요.</span>
+            <button
+              type="button"
+              onClick={undoClear}
+              className="font-semibold text-brand-200 underline-offset-2 hover:underline"
+            >
+              되돌리기
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

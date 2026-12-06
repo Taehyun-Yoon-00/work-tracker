@@ -5,6 +5,7 @@ import dayjs from 'dayjs'
 import { CalendarDays } from 'lucide-react'
 import SegmentedControl from '../../ui/SegmentedControl'
 import Button from '../../ui/Button'
+import ConfirmDialog from '../../ui/ConfirmDialog'
 import {
   emptyDay,
   isDayFilled,
@@ -161,10 +162,25 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
     if (target === 'stay') setTarget('site')
   }
 
-  const apply = () => {
+  // 이미 입력한 날을 덮어쓰면 자동 저장으로 바로 확정돼 되돌릴 수 없어서, 그 경우에만 한 번 더 묻는다
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false)
+  const overwrittenDates = preview
+    ? Object.keys(buildBulkEntries(form, entries, isOffDay)).filter((d) => isDayFilled(entries[d]))
+    : []
+
+  const runApply = () => {
     if (!preview) return
     onApply(buildBulkEntries(form, entries, isOffDay))
     setDone(`${preview.total}일에 적용했어요. 아래 목록에서 날짜별로 고칠 수 있어요.`)
+  }
+
+  const apply = () => {
+    if (!preview) return
+    if (preview.overwrite > 0) {
+      setConfirmOverwrite(true)
+      return
+    }
+    runApply()
   }
 
   const first = dates[0]
@@ -290,6 +306,21 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
         </Button>
       </div>
       {done && <p className="text-xs text-brand-600 dark:text-brand-400">{done}</p>}
+      <ConfirmDialog
+        open={confirmOverwrite}
+        title={`입력된 ${overwrittenDates.length}일을 덮어쓸까요?`}
+        description={`${overwrittenDates
+          .slice(0, 5)
+          .map((d) => dayjs(d).format('M/D'))
+          .join(', ')}${overwrittenDates.length > 5 ? ' 등' : ''}의 숙박·행선지·주행거리가 일괄 입력 내용으로 바뀌고 바로 저장돼요.`}
+        confirmLabel="덮어쓰기"
+        tone="danger"
+        onCancel={() => setConfirmOverwrite(false)}
+        onConfirm={() => {
+          setConfirmOverwrite(false)
+          runApply()
+        }}
+      />
     </div>
   )
 }

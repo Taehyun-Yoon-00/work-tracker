@@ -188,7 +188,7 @@ export default function TeamMonthCalendar({
                     // 모바일은 칸이 좁아 "홍길…"처럼 두 글자에서 잘렸다. 좌우 여백을 줄이고 말줄임표(…)
                     // 대신 그냥 잘라서(clip) 이름 세 글자가 보이게 한다. 뒤의 휴가 종류는 막대 색으로
                     // 구분된다. sm 이상(넓은 화면)은 기존처럼 말줄임표를 쓴다.
-                    className={`text-[11px] leading-[15px] text-white rounded px-0.5 sm:px-1 overflow-hidden whitespace-nowrap text-clip sm:text-ellipsis ${e.colorClass}`}
+                    className={`text-[11px] leading-[15px] rounded px-0.5 sm:px-1 overflow-hidden whitespace-nowrap text-clip sm:text-ellipsis ${e.colorClass}`}
                   >
                     {e.label}
                   </span>

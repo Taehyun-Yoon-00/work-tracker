@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
 import dayjs from 'dayjs'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useDialogA11y } from '../ui/useDialogA11y'
 
 interface DayScheduleModalProps {
   date: Date
@@ -29,13 +29,8 @@ export default function DayScheduleModal({
   onPrevDay,
   onNextDay,
 }: DayScheduleModalProps) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  // 열리면 창으로 포커스를 옮기고, Tab은 창 안에서만 돌고, Esc로 닫고, 닫히면 누른 날짜로 포커스를 돌려준다
+  const dialogRef = useDialogA11y(true, onClose)
 
   // 화살표 버튼은 모달 카드 안쪽 양 끝에, 카드 높이의 가운데에 둔다. 버튼 모양이 따로 보이지 않도록
   // 배경을 모달 배경색과 같게 하고, 폭이 좁은 직사각형으로 만들어 < > 모양만 보이게 한다.
@@ -46,12 +41,14 @@ export default function DayScheduleModal({
     <div
       className="fixed inset-0 bg-gray-950/70 backdrop-blur-[6px] z-50 flex items-center justify-center p-4"
       onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${dayjs(date).format('M월 D일')} 일정`}
     >
       <div
-        className="relative w-full max-w-md bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${dayjs(date).format('M월 D일')} 일정`}
+        tabIndex={-1}
+        className="relative w-full max-w-md bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <button onClick={onPrevDay} className={`${navButtonClass} left-1`} aria-label="전날">
@@ -71,7 +68,7 @@ export default function DayScheduleModal({
         {/* 좌우 화살표 자리를 비워 두려고 안쪽 여백(px-9)을 준다. 날짜는 가운데 정렬. */}
         <div className="max-h-[80vh] overflow-y-auto px-9 py-4">
           <p className="text-sm font-semibold text-center mb-3 dark:text-zinc-200">
-            {dayjs(date).format('MM월 DD일')}
+            {dayjs(date).format('M월 D일')}
           </p>
 
           {loading ? (

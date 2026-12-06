@@ -19,6 +19,8 @@ import { vacationLabel, vacationColorClass, REMOTE_COLOR_CLASS, REMOTE_LABEL } f
 import SegmentedControl from '../../components/ui/SegmentedControl'
 import TeamMonthCalendar, { type CalendarEntry } from '../../components/team/TeamMonthCalendar'
 import { PANEL_CLASS } from '../../components/ui/Card'
+import LoadError from '../../components/ui/LoadError'
+import SkeletonRows from '../../components/ui/SkeletonRows'
 
 type ScopeMember = OrgMember
 type FilterScope = 'department' | 'team'
@@ -44,11 +46,16 @@ export default function TeamDetailPage() {
     vacations,
     remoteWorks,
     isLoaded: scheduleLoaded,
+    error: scheduleError,
   } = useScheduleRange(scheduleUserIds, calendarMonth, scheduleToken)
   const [isMaster, setIsMaster] = useState(false)
   const [substituteHolidays, setSubstituteHolidays] = useState<string[]>([])
   // null = 확인 중, true = 열람 가능, false = 접근 불가(소속 인원 또는 상위 조직장이 아님)
   const [authorized, setAuthorized] = useState<boolean | null>(null)
+  // 팀·권한 조회 실패. 실패를 "소속 인원 0명"인 정상 팀처럼 그리지 않으려고 따로 둔다.
+  const [loadError, setLoadError] = useState(false)
+  // 없는(지워진) 팀 id로 들어온 경우
+  const [notFound, setNotFound] = useState(false)
 
   useEffect(() => {
     const getUser = async () => {
@@ -74,9 +81,10 @@ export default function TeamDetailPage() {
   }, [user])
 
   // 팀에 소속된 부서가 있으면 기본은 "부서 전체"가 보이도록 하고, 부서가 없으면 "내 팀만" 강제
+  // (팀 정보가 도착하기 전 첫 렌더에서 판정하면 항상 "내 팀만"으로 굳어 버려서, 팀을 받은 뒤에만 판정한다)
   useEffect(() => {
-    if (!team?.department_id) setFilterScope('team')
-  }, [team?.department_id])
+    if (team && !team.department_id) setFilterScope('team')
+  }, [team])
 
   const fetchTeamData = async (userId: string) => {
     // 서로 의존하지 않는 조회(내 권한, 팀 정보, 팀 구성원)는 동시에 시작하고, 부서 전체 스코프는
@@ -94,13 +102,30 @@ export default function TeamDetailPage() {
       data?.department_id ? fetchDepartmentScope(data.department_id) : null
     )
 
-    const [{ data: profileData }, { data: generalAdminRow }, { data: teamData }, teamMembersList] =
-      await Promise.all([
-        supabase.from('profiles').select('is_master').eq('id', userId).single(),
-        supabase.from('general_admins').select('user_id').eq('user_id', userId).maybeSingle(),
-        teamPromise,
-        membersPromise,
-      ])
+    const [
+      { data: profileData, error: profileError },
+      { data: generalAdminRow, error: adminError },
+      { data: teamData, error: teamError },
+      teamMembersList,
+    ] = await Promise.all([
+      supabase.from('profiles').select('is_master').eq('id', userId).single(),
+      supabase.from('general_admins').select('user_id').eq('user_id', userId).maybeSingle(),
+      teamPromise,
+      membersPromise,
+    ])
+    // single()은 행이 없으면 PGRST116 오류를 준다. 그건 조회 실패가 아니라 "없는 팀"이다.
+    if (teamError?.code === 'PGRST116') {
+      setNotFound(true)
+      setAuthorized(true)
+      return
+    }
+    if (profileError || adminError || teamError) {
+      console.error('팀 정보 조회 실패', profileError || adminError || teamError)
+      setLoadError(true)
+      setAuthorized((cur) => cur ?? true)
+      return
+    }
+    setLoadError(false)
     const masterFlag = !!profileData?.is_master
     if (masterFlag || generalAdminRow) {
       setIsMaster(true) // 마스터/총괄 관리자는 자동으로 팀장 권한
@@ -213,7 +238,33 @@ export default function TeamDetailPage() {
   if (authorized === null) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
-        <div className="max-w-2xl mx-auto" />
+        <div className="max-w-2xl mx-auto">
+          <div className={`${PANEL_CLASS} p-4`}>
+            <SkeletonRows rows={4} label="팀 정보" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (notFound || (loadError && !team)) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
+        <div className="max-w-2xl mx-auto">
+          {notFound ? (
+            <div className={`${PANEL_CLASS} p-8 text-center`}>
+              <p className="text-sm text-gray-600 dark:text-zinc-400">팀을 찾을 수 없어요. 삭제됐거나 주소가 바뀌었을 수 있어요.</p>
+              <button
+                onClick={() => router.push('/team')}
+                className="text-sm text-brand-700 dark:text-brand-300 hover:underline mt-3"
+              >
+                내 소속으로 돌아가기
+              </button>
+            </div>
+          ) : (
+            <LoadError message="팀 정보를 불러오지 못했어요." onRetry={() => user && fetchTeamData(user.id)} />
+          )}
+        </div>
       </div>
     )
   }
@@ -276,6 +327,10 @@ export default function TeamDetailPage() {
             )}
           </div>
           <div className="flex flex-col gap-3">
+            {/* 일정 조회가 실패하면 빈 캘린더가 "아무도 쉬지 않음"으로 읽히지 않게 알린다 */}
+            {scheduleError && (
+              <LoadError message="휴가·원격근무 일정을 불러오지 못했어요." onRetry={() => setScheduleToken((t) => t + 1)} />
+            )}
             <TeamMonthCalendar
               month={calendarMonth}
               onMonthChange={setCalendarMonth}

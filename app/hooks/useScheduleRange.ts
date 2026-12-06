@@ -52,6 +52,9 @@ export function useScheduleRange(
   const [remoteWorks, setRemoteWorks] = useState<any[]>([])
   // 어떤 사용자 목록에 대해 첫 로딩이 끝났는지 기억해 두고, 목록이 바뀐 렌더에서도 곧바로 "아직 준비 안 됨"으로 판단한다.
   const [readyKey, setReadyKey] = useState('')
+  // 조회가 실패하면 true. 빈 캘린더가 "일정 없음"으로 보이지 않게 호출부가 오류를 보여 주고,
+  // reloadToken을 올려 다시 불러온다.
+  const [error, setError] = useState(false)
   // 실제로 데이터가 도착해 있는 달들. 모달처럼 "특정 날짜의 일정이 비었다"고 단정해서 보여주는
   // 곳이 아직 불러오지 못한 달을 "없음"으로 오해하지 않도록 isLoaded로 확인한다.
   const [loaded, setLoaded] = useState<{ key: string; months: Set<string> } | null>(null)
@@ -106,6 +109,7 @@ export function useScheduleRange(
         rangeRef.current = { from, to }
         const [vac, rem] = await fetchRange(from, to)
         if (loadedKeyRef.current !== stateKey) return
+        setError(!!(vac.error || rem.error))
         // 이 조회가 끝나기 전에 사용자가 다른 달로 넘겨 추가 구간이 먼저 도착했을 수 있으므로,
         // 그런 경우(cancelled)에는 덮어쓰지 않고 합친다.
         if (vac.data) setVacations((cur) => (cancelled ? mergeById(cur, vac.data as any[]) : (vac.data as any[])))
@@ -136,6 +140,12 @@ export function useScheduleRange(
 
       const results = await Promise.all(parts.map((p) => fetchRange(p.from, p.to)))
       if (loadedKeyRef.current !== stateKey) return
+      if (results.some(([vac, rem]) => vac.error || rem.error)) {
+        // 실패한 구간은 다음 다시 불러오기(reloadToken)에서 전체 구간으로 다시 가져온다
+        loadedKeyRef.current = ''
+        setError(true)
+        return
+      }
       const vacAdd = results.flatMap(([vac]) => (vac.data as any[]) || [])
       const remAdd = results.flatMap(([, rem]) => (rem.data as any[]) || [])
       if (vacAdd.length) setVacations((cur) => mergeById(cur, vacAdd))
@@ -164,5 +174,6 @@ export function useScheduleRange(
     remoteWorks: empty ? NO_ROWS : remoteWorks,
     ready,
     isLoaded,
+    error: !empty && error,
   }
 }

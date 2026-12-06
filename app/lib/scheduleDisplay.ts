@@ -21,20 +21,22 @@ export function vacationLabel(type: VacationType): string {
   }
 }
 
-/** 막대 배경색 (text-white와 함께 쓰는 진한 색). 반차는 절반만 쉰다는 의미로 한 톤 옅은 색을 쓴다. */
+// 막대는 상태색 tint(옅은 바탕 + 같은 계열 테두리 + 진한 글자)로 칠한다. 예전의 500단계 채움 + 흰 11px 글자는
+// 대비가 2.1~3.7:1이라 읽기 어려웠고, DESIGN.md의 "상태는 tint로" 규칙과도 맞지 않았다.
+const VACATION_BAR = 'bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/40'
+// 반차는 절반만 쉰다는 뜻으로 한 톤 다른 앰버 계열을 쓴다
+const HALF_DAY_BAR = 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/40'
+
+/** 막대 색 클래스(바탕·글자·테두리). */
 export function vacationColorClass(type: VacationType): string {
   switch (type) {
-    case 'annual':
-      return 'bg-orange-500'
-    case 'special':
-      return 'bg-orange-500'
     case 'morning':
     case 'afternoon':
-      return 'bg-amber-500'
+      return HALF_DAY_BAR
     default:
-      return 'bg-orange-500'
+      return VACATION_BAR
   }
 }
 
-export const REMOTE_COLOR_CLASS = 'bg-blue-500'
+export const REMOTE_COLOR_CLASS = 'bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-200 dark:bg-blue-500/15 dark:text-blue-200 dark:ring-blue-500/40'
 export const REMOTE_LABEL = '원격'

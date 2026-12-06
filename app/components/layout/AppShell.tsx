@@ -63,6 +63,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => listener.subscription.unsubscribe()
   }, [checkName])
 
+  // 로그인 화면은 메뉴가 없다(로그인 전에 사이드바·하단 탭이 보이면 눌러도 다시 로그인으로 튕긴다).
+  // body가 상단 바·하단 탭 높이만큼 여백을 두므로 그만큼 되돌려 화면 가운데에 맞춘다.
+  if (pathname?.startsWith('/login')) {
+    return (
+      <main id="main-content" tabIndex={-1} className="flex-1 -mt-11 -mb-20 md:mb-0 outline-none">
+        {children}
+      </main>
+    )
+  }
+
   return (
     <>
       {/* 키보드 사용자가 메뉴를 Tab으로 다 지나지 않고 본문으로 바로 가는 링크. 포커스될 때만 보인다. */}
