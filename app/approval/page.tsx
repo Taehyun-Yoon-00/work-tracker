@@ -1,12 +1,14 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRouter, useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import dayjs from 'dayjs'
 import { usePushSubscription } from '../hooks/usePushSubscription'
 import ApprovalList from '../components/approval/ApprovalList'
+import Toast, { type ToastTone } from '../components/ui/Toast'
+import Button from '../components/ui/Button'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import OrgScopeSelect, { OrgScopeOption } from '../components/ui/OrgScopeSelect'
 import { fetchDivisionMembers, fetchDepartmentScope } from '../lib/orgOrder'
@@ -73,6 +75,15 @@ function ApprovalPageContent() {
   // 목록 최초 조회가 끝났는지 여부. 이게 없으면 fetch가 끝나기 전 requests=[] 상태를
   // "결재 요청이 없어요"로 그대로 렌더링해버려서, 로딩 중인지 실제로 빈 상태인지 구분이 안 된다.
   const [requestsLoading, setRequestsLoading] = useState(true)
+  // 목록 조회 실패. 실패를 "결재 요청이 없어요"로 보이지 않게 따로 둔다.
+  const [requestsError, setRequestsError] = useState(false)
+  // 결과 알림(요청·승인·반려·취소가 끝났는지, 실패했는지)
+  const [toast, setToast] = useState<{ text: string; tone: ToastTone } | null>(null)
+  const notify = (text: string, tone: ToastTone = 'success') => setToast({ text, tone })
+  // 승인·반려·취소 처리 중. 두 번 눌러 메일이 두 번 나가지 않게 잠근다.
+  const [actionBusy, setActionBusy] = useState(false)
+  // 마지막 목록 요청 번호. 범위를 빨리 바꿀 때 늦게 온 이전 응답이 덮어쓰지 않게 한다.
+  const requestsSeqRef = useRef(0)
   const [filterStatus, setFilterStatus] = useState<string>('all')
   const [filterType, setFilterType] = useState<string>('all')
   const [dateRangeStart, setDateRangeStart] = useState<string>(
@@ -332,14 +343,18 @@ function ApprovalPageContent() {
     divisionIds: string[] = [],
     includeApproverBypass: boolean = true
   ) => {
+    const seq = ++requestsSeqRef.current
     setRequestsLoading(true)
+    // 기간은 요청한 날 기준이지만, 아직 처리되지 않은 대기 건은 기간과 상관없이 늘 보인다.
+    // (지난달에 올라온 대기 건이 목록에서 빠져, 배지 숫자와 목록이 어긋났다)
+    const from = dayjs(rangeStart).startOf('day').toISOString()
+    const to = dayjs(rangeEnd).endOf('day').toISOString()
     let query = supabase
       .from('approval_requests')
       .select(
         `*, requester:profiles!approval_requests_requester_id_fkey(name,email), approver:profiles!approval_requests_approver_id_fkey(name,email), teams(name, department_id), departments(name), divisions(name)`
       )
-      .gte('created_at', dayjs(rangeStart).startOf('day').toISOString())
-      .lte('created_at', dayjs(rangeEnd).endOf('day').toISOString())
+      .or(`and(created_at.gte.${from},created_at.lte.${to}),status.eq.pending,cancel_requested.eq.true`)
       .order('created_at', { ascending: false })
 
     if (deptIds !== null) {
@@ -352,8 +367,15 @@ function ApprovalPageContent() {
     }
     // deptIds === null (회사 전체, 부문 필터 미선택)인 경우 별도 조건 없이 기간 내 전체 조회
 
-    const { data } = await query
-    if (data) setRequests(data)
+    const { data, error } = await query
+    if (seq !== requestsSeqRef.current) return
+    if (error) {
+      console.error('결재 목록 조회 실패', error)
+      setRequestsError(true)
+    } else {
+      setRequestsError(false)
+      setRequests(data || [])
+    }
     setRequestsLoading(false)
   }
 
@@ -725,10 +747,17 @@ function ApprovalPageContent() {
     }
   }
 
+  const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+  // 형식이 틀린 주소는 말없이 버리지 않고 알린다
+  const [ccError, setCcError] = useState('')
   const addCcEmail = (email: string) => {
     const trimmed = email.trim()
     if (!trimmed || ccList.includes(trimmed)) return
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return
+    if (!isEmail(trimmed)) {
+      setCcError('이메일 주소 형식을 확인해 주세요.')
+      return
+    }
+    setCcError('')
     setCcList([...ccList, trimmed])
     setCcInput('')
     setShowCcSuggestions(false)
@@ -738,27 +767,43 @@ function ApprovalPageContent() {
 
   const handleSubmitRequest = async () => {
     const selectedSource = mySources.find((s) => s.key === selectedSourceKey)
-    if (!requestType || !selectedApprover || !selectedSource) {
-      setMessage('모든 항목을 입력해주세요.')
+    // 무엇이 빠졌는지 하나씩 알려 준다(예전에는 "모든 항목을 입력해주세요" 한 줄이었다)
+    if (!selectedSource) {
+      setMessage(mySources.length === 0 ? '소속이 없어 결재를 요청할 수 없어요.' : '내 소속을 골라 주세요.')
       return
+    }
+    if (!selectedApprover) {
+      setMessage('결재권자를 골라 주세요.')
+      return
+    }
+    // 참조 칸에 적어 두고 Enter를 누르지 않은 주소도 함께 보낸다
+    let finalCc = ccList
+    const pendingCc = ccInput.trim()
+    if (pendingCc) {
+      if (!isEmail(pendingCc)) {
+        setCcError('이메일 주소 형식을 확인해 주세요.')
+        setMessage('참조 이메일 주소를 확인해 주세요.')
+        return
+      }
+      if (!ccList.includes(pendingCc)) finalCc = [...ccList, pendingCc]
     }
     // 부문 전용 소속(팀/부서 없이 부문장 역할만)은 departmentId를 빈 문자열로 표시하는데,
     // DB의 department_id 컬럼은 uuid 타입이라 빈 문자열을 그대로 넣으면 에러가 난다.
     const departmentIdForInsert = selectedSource.departmentId || null
     const divisionIdForInsert = selectedSource.divisionId || null
     if (dateGroups.length === 0) {
-      setMessage('날짜를 추가해주세요.')
+      setMessage('날짜를 추가해 주세요.')
       return
     }
     const flattenedEntries = dateGroups.flatMap((group) =>
       group.dates.map((date) => ({ date, vacationType: group.vacationType }))
     )
     if (flattenedEntries.length === 0) {
-      setMessage('날짜를 선택해주세요.')
+      setMessage('날짜를 골라 주세요.')
       return
     }
     if (requestType === 'holiday' && !memo.trim()) {
-      setMessage('출근 사유를 입력해주세요.')
+      setMessage('출근 사유를 입력해 주세요.')
       return
     }
 
@@ -779,16 +824,18 @@ function ApprovalPageContent() {
           dates: flattenedEntries.map((e) => e.date),
           date_entries: flattenedEntries,
           memo: requestType === 'vacation' || requestType === 'holiday' ? memo : null,
-          cc_emails: ccList.length > 0 ? ccList : null,
+          cc_emails: finalCc.length > 0 ? finalCc : null,
         })
         .eq('id', editingRequestId)
         .eq('requester_id', user.id)
         .eq('status', 'pending')
 
       if (error) {
-        setMessage('수정 실패: ' + error.message)
+        console.error('결재 요청 수정 실패', error)
+        setMessage('수정하지 못했어요. 잠시 후 다시 시도해 주세요.')
       } else {
         resetModal()
+        notify('요청을 수정했어요.')
         fetchRequests(user.id, dateRangeStart, dateRangeEnd)
       }
       setLoading(false)
@@ -808,13 +855,14 @@ function ApprovalPageContent() {
         dates: flattenedEntries.map((e) => e.date),
         date_entries: flattenedEntries,
         memo: requestType === 'vacation' || requestType === 'holiday' ? memo : null,
-        cc_emails: ccList.length > 0 ? ccList : null,
+        cc_emails: finalCc.length > 0 ? finalCc : null,
       })
       .select('id')
       .single()
 
     if (error) {
-      setMessage('요청 실패: ' + error.message)
+      console.error('결재 요청 실패', error)
+      setMessage('요청하지 못했어요. 잠시 후 다시 시도해 주세요.')
     } else {
       const approverInfo = approvers.find((a) => a.user_id === selectedApprover)
       if (approverInfo?.profiles?.email) {
@@ -835,19 +883,32 @@ function ApprovalPageContent() {
             type: requestType,
             dateEntries: flattenedEntries,
             memo: requestType === 'vacation' || requestType === 'holiday' ? memo : undefined,
-            ccEmails: ccList,
+            ccEmails: finalCc,
           }),
         }).catch((e) => console.error('알림 메일 발송 실패:', e))
 
-        if (ccList.length > 0) saveCcHistory(ccList)
+        if (finalCc.length > 0) saveCcHistory(finalCc)
       }
+      const approverName =
+        approverInfo?.profiles?.name || approverInfo?.profiles?.email?.split('@')[0] || '결재권자'
       resetModal()
+      notify(`${approverName} 님께 결재를 요청했어요.`)
       fetchRequests(user.id, dateRangeStart, dateRangeEnd)
     }
     setLoading(false)
   }
 
   const handleApprove = async (requestId: string, status: string) => {
+    if (actionBusy) return
+    setActionBusy(true)
+    try {
+      await handleApproveInner(requestId, status)
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  const handleApproveInner = async (requestId: string, status: string) => {
     const updateData: any = { status }
     if (status === 'approved') updateData.approved_at = new Date().toISOString()
     if (status === 'rejected') updateData.rejected_at = new Date().toISOString()
@@ -857,12 +918,18 @@ function ApprovalPageContent() {
     }
 
     // DB에 저장 후 실제 저장된 시간값을 가져옴 → 앱과 메일이 동일한 값 사용
-    const { data: updated } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from('approval_requests')
       .update(updateData)
       .eq('id', requestId)
       .select('approved_at, rejected_at')
       .single()
+    // 저장이 안 됐으면(권한·네트워크) 결과 메일을 보내지 않고 창을 연 채로 알린다
+    if (updateError) {
+      console.error('결재 처리 실패', updateError)
+      notify('처리하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+      return
+    }
 
     if (status === 'approved' || status === 'rejected') {
       const req = selectedRequest
@@ -899,6 +966,13 @@ function ApprovalPageContent() {
       }
     }
 
+    notify(
+      status === 'approved'
+        ? '승인했어요.'
+        : status === 'rejected'
+          ? '반려했어요.'
+          : '처리를 취소하고 대기로 되돌렸어요.'
+    )
     setSelectedRequest(null)
     setCcList([])
     setCcInput('')
@@ -937,27 +1011,37 @@ function ApprovalPageContent() {
       if (req.division_id) return s.divisionId === req.division_id
       return false
     })
+    let editMessage = ''
     if (matched) {
       await fetchApproversForSource(matched, req.type)
+      setSelectedApprover(req.approver_id)
     } else {
+      // 요청 뒤 소속이 바뀌어 예전 결재권자를 고를 수 없으면, 빈 선택으로 두고 이유를 알린다
       setSelectedSourceKey('')
       setApprovers([])
+      setSelectedApprover('')
+      editMessage = '요청한 뒤 소속이 바뀌었어요. 내 소속과 결재권자를 다시 골라 주세요.'
     }
-    setSelectedApprover(req.approver_id)
 
     setStep(2)
-    setMessage('')
+    setMessage(editMessage)
     setShowRequestModal(true)
   }
 
   const handleCancelRequest = async (requestId: string) => {
     // 취소는 알림/메일 없이 상태만 변경 (이력은 남김)
-    await supabase
+    const { error } = await supabase
       .from('approval_requests')
       .update({ status: 'cancelled' })
       .eq('id', requestId)
       .eq('requester_id', user.id)
       .eq('status', 'pending')
+    if (error) {
+      console.error('요청 취소 실패', error)
+      notify('요청을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+      return
+    }
+    notify('요청을 취소했어요.')
 
     setSelectedRequest(null)
     setCcList([])
@@ -980,12 +1064,17 @@ function ApprovalPageContent() {
 
   // 요청자: 이미 승인된 건에 대한 취소 요청
   const handleRequestCancelApproval = async (requestId: string) => {
-    await supabase
+    const { error } = await supabase
       .from('approval_requests')
       .update({ cancel_requested: true, cancel_requested_at: new Date().toISOString() })
       .eq('id', requestId)
       .eq('requester_id', user.id)
       .eq('status', 'approved')
+    if (error) {
+      console.error('승인 취소 요청 실패', error)
+      notify('취소를 요청하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+      return
+    }
 
     const req = selectedRequest
     const approverEmail = req?.approver?.email
@@ -1009,6 +1098,7 @@ function ApprovalPageContent() {
         }),
       }).catch((e) => console.error('취소 요청 메일 발송 실패:', e))
     }
+    notify('결재권자에게 취소를 요청했어요.')
 
     setSelectedRequest(null)
     setCcList([])
@@ -1036,12 +1126,17 @@ function ApprovalPageContent() {
       updateData.cancelled_at = new Date().toISOString()
     }
 
-    await supabase
+    const { error } = await supabase
       .from('approval_requests')
       .update(updateData)
       .eq('id', requestId)
       .eq('approver_id', user.id)
       .eq('status', 'approved')
+    if (error) {
+      console.error('취소 요청 처리 실패', error)
+      notify('처리하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+      return
+    }
 
     const req = selectedRequest
     const requesterEmail = req?.requester?.email
@@ -1066,6 +1161,7 @@ function ApprovalPageContent() {
         }),
       }).catch((e) => console.error('취소 요청 결과 메일 발송 실패:', e))
     }
+    notify(approve ? '취소 요청을 승인했어요. 이 건은 취소됐어요.' : '취소 요청을 거절했어요.')
 
     setSelectedRequest(null)
     setCcList([])
@@ -1099,7 +1195,15 @@ function ApprovalPageContent() {
     setMessage('')
     setCcList([])
     setCcInput('')
+    setCcError('')
     setEditingRequestId(null)
+  }
+
+  const openNewRequest = () => {
+    setEditingRequestId(null)
+    setShowRequestModal(true)
+    setStep(1)
+    setMessage('')
   }
 
   const handleCardClick = (req: any) => {
@@ -1139,13 +1243,19 @@ function ApprovalPageContent() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">결재</h1>
+        <div className="flex justify-between items-center mb-3 sm:mb-6">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight dark:text-white">결재</h1>
+          {/* PC는 제목 옆에 둔다(화면 오른쪽 아래 구석의 둥근 버튼은 내용 열에서 멀었다) */}
+          <Button className="hidden md:inline-flex" onClick={openNewRequest}>
+            + 결재 요청
+          </Button>
         </div>
 
         <ApprovalList
           requests={requests}
           loading={requestsLoading}
+          error={requestsError}
+          onRetry={() => user && fetchRequests(user.id, dateRangeStart, dateRangeEnd)}
           userId={user?.id ?? ''}
           filterStatus={filterStatus}
           filterType={filterType}
@@ -1177,7 +1287,24 @@ function ApprovalPageContent() {
             onRemoveExistingCc={(email) =>
               setExistingCcList(existingCcList.filter((e) => e !== email))
             }
-            onApprove={handleApprove}
+            onApprove={(id, status) => {
+              // 반려는 되돌리기 어려워(요청자에게 메일이 바로 간다) 한 번 더 묻는다
+              if (status === 'rejected') {
+                setPendingConfirm({
+                  title: '이 요청을 반려할까요?',
+                  description: '요청자에게 반려 메일이 바로 가요.',
+                  confirmLabel: '반려',
+                  tone: 'danger',
+                  onConfirm: () => {
+                    setPendingConfirm(null)
+                    handleApprove(id, status)
+                  },
+                })
+                return
+              }
+              handleApprove(id, status)
+            }}
+            busy={actionBusy}
             onEdit={handleEditRequest}
             onCancel={confirmCancelRequest}
             onRequestCancelApproval={confirmRequestCancelApproval}
@@ -1203,6 +1330,7 @@ function ApprovalPageContent() {
             showCcSuggestions={showCcSuggestions}
             loading={loading}
             message={message}
+            ccError={ccError}
             onSelectType={(type) => {
               setRequestType(type)
               // 날짜 그룹이 하나도 없으면 기본으로 빈 그룹 1개를 미리 띄워둔다
@@ -1230,17 +1358,15 @@ function ApprovalPageContent() {
         )}
       </div>
 
-      <button
-        onClick={() => {
-          setEditingRequestId(null)
-          setShowRequestModal(true)
-          setStep(1)
-          setMessage('')
-        }}
-        className="fixed bottom-24 right-4 bg-brand-600 text-white px-4 py-3 rounded-full shadow-lg z-40 text-sm font-medium"
+      {/* 모바일: 하단 탭 위에 떠 있는 요청 버튼(공통 버튼 모양·포커스 링) */}
+      <Button
+        onClick={openNewRequest}
+        className="md:hidden fixed bottom-24 right-4 z-40 rounded-full shadow-lg"
       >
         + 결재 요청
-      </button>
+      </Button>
+
+      <Toast message={toast?.text ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
 
       <ConfirmDialog
         open={!!pendingConfirm}

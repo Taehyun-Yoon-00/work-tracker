@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 // isoWeek 플러그인은 lib/dates가 한 번만 등록한다. side-effect import로 이 파일에서도 적용된다.
@@ -21,6 +21,10 @@ import {
   type DashboardMemberRow,
 } from '../lib/dashboardStats'
 import OrgScopeSelect, { OrgScopeOption } from '../components/ui/OrgScopeSelect'
+import LoadError from '../components/ui/LoadError'
+import SkeletonRows from '../components/ui/SkeletonRows'
+import { ICON_BUTTON_CLASS } from '../components/ui/Button'
+import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react'
 import SectionHeader from '../components/ui/SectionHeader'
 import SegmentedControl from '../components/ui/SegmentedControl'
 import UnitStatBarRow from '../components/ui/UnitStatBarRow'
@@ -104,6 +108,8 @@ export default function DashboardPage() {
   const [logs, setLogs] = useState<any[]>([])
   const [substituteHolidays, setSubstituteHolidays] = useState<string[]>([])
   const [loadingStats, setLoadingStats] = useState(false)
+  const [statsError, setStatsError] = useState(false)
+  const statsSeqRef = useRef(0)
 
   useEffect(() => {
     const init = async () => {
@@ -359,21 +365,35 @@ export default function DashboardPage() {
   // 조직 조회 자체(정렬 규칙, 직속 인원 처리 등)는 lib/dashboardStats.getDashboardUnits로
   // 옮겼다. 이 페이지는 그 결과(units, allMembers)를 가지고 화면을 그리는 데만 집중한다.
   const fetchStats = async (level: ScopeLevel, entityId: string, start: string, end: string) => {
+    // 조직·월을 빨리 바꿀 때 늦게 온 이전 응답이 새 선택을 덮지 않게 마지막 요청만 반영한다
+    const seq = ++statsSeqRef.current
     setLoadingStats(true)
+    try {
+      await fetchStatsInner(seq, level, entityId, start, end)
+    } catch (e) {
+      if (seq !== statsSeqRef.current) return
+      console.error('대시보드 조회 실패', e)
+      setStatsError(true)
+      setLoadingStats(false)
+    }
+  }
 
+  const fetchStatsInner = async (seq: number, level: ScopeLevel, entityId: string, start: string, end: string) => {
     const result = await getDashboardUnits(level, entityId)
+    if (seq !== statsSeqRef.current) return
     setUnitLevel(result.unitLevel)
     setUnits(result.units)
     setAllMembers(result.allMembers)
 
     if (result.allMembers.length === 0) {
       setLogs([])
+      setStatsError(false)
       setLoadingStats(false)
       return
     }
 
     // 월간 통계 기간뿐 아니라, 그 달에 걸친 주(週) 전체 범위까지 포함해서 조회한다.
-    const { data: logData } = await supabase
+    const { data: logData, error: logError } = await supabase
       .from('work_logs')
       .select('user_id, date, start_time, end_time, break_minutes, is_next_day')
       .in(
@@ -383,8 +403,22 @@ export default function DashboardPage() {
       .gte('date', start)
       .lte('date', end)
 
+    if (seq !== statsSeqRef.current) return
+    // 조회 실패를 "0h"로 보이지 않게 따로 표시한다
+    if (logError) {
+      console.error('근무기록 조회 실패', logError)
+      setStatsError(true)
+      setLoadingStats(false)
+      return
+    }
+    setStatsError(false)
     setLogs(logData || [])
     setLoadingStats(false)
+  }
+
+  const retryStats = () => {
+    if (!selectedScope) return
+    fetchStats(selectedScope.level as ScopeLevel, selectedScope.entityId, fetchRangeStart, fetchRangeEnd)
   }
 
   useEffect(() => {
@@ -510,16 +544,25 @@ export default function DashboardPage() {
   if (checking) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
-        <div className="max-w-2xl mx-auto" />
+        <div className="max-w-2xl mx-auto">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight mb-3 sm:mb-6 dark:text-white">대시보드</h1>
+          <div className={`${PANEL_CLASS} p-4`}>
+            <SkeletonRows rows={5} label="대시보드" />
+          </div>
+        </div>
       </div>
     )
   }
 
+  // 시간 표시는 한 형식으로 맞춘다(총합만 천 단위 쉼표가 붙어 1,234h와 1234h가 섞였다)
+  const fmtH = (h: number) => `${h.toLocaleString('ko-KR')}h`
+  const isCurrentMonth = targetYear === today.year() && targetMonth === today.month() + 1
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">대시보드</h1>
+        <div className="flex justify-between items-center mb-3 sm:mb-6">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight dark:text-white">대시보드</h1>
         </div>
 
         {/* 조직 단위 필터 — 통계 기간과 독립된, 가장 상단의 별도 섹션 */}
@@ -541,18 +584,14 @@ export default function DashboardPage() {
           {/* 좁은 화면에서는 한 줄에 다 들어가지 않아 화면 밖으로 밀리므로, 토글을 다음 줄 오른쪽으로 내린다 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => moveMonth(-1)}
-                aria-label="이전 달"
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
-              >
-                ‹
+              <button onClick={() => moveMonth(-1)} aria-label="이전 달" className={ICON_BUTTON_CLASS}>
+                <ChevronLeft size={18} aria-hidden="true" />
               </button>
               <select
                 aria-label="연도"
                 value={targetYear}
                 onChange={(e) => setTargetYear(Number(e.target.value))}
-                className={`min-h-9 px-2.5 py-1.5 text-sm ${FIELD_SKIN}`}
+                className={`min-h-10 px-2.5 py-1.5 text-base sm:text-sm ${FIELD_SKIN}`}
               >
                 {yearOptions.map((y) => (
                   <option key={y} value={y}>
@@ -564,7 +603,7 @@ export default function DashboardPage() {
                 aria-label="월"
                 value={targetMonth}
                 onChange={(e) => setTargetMonth(Number(e.target.value))}
-                className={`min-h-9 px-2.5 py-1.5 text-sm ${FIELD_SKIN}`}
+                className={`min-h-10 px-2.5 py-1.5 text-base sm:text-sm ${FIELD_SKIN}`}
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>
@@ -572,13 +611,21 @@ export default function DashboardPage() {
                   </option>
                 ))}
               </select>
-              <button
-                onClick={() => moveMonth(1)}
-                aria-label="다음 달"
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
-              >
-                ›
+              <button onClick={() => moveMonth(1)} aria-label="다음 달" className={ICON_BUTTON_CLASS}>
+                <ChevronRight size={18} aria-hidden="true" />
               </button>
+              {/* 다른 달을 볼 때만 이번 달로 돌아오는 버튼을 보인다 */}
+              {!isCurrentMonth && (
+                <button
+                  onClick={() => {
+                    setTargetYear(today.year())
+                    setTargetMonth(today.month() + 1)
+                  }}
+                  className="inline-flex h-7 items-center rounded-md px-2 text-xs font-semibold text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  이번 달
+                </button>
+              )}
             </div>
 
             <SegmentedControl
@@ -586,25 +633,32 @@ export default function DashboardPage() {
               value={periodMode}
               onChange={setPeriodMode}
               options={[
-                { value: 'calendar' as const, label: '1~말일' },
-                { value: 'settlement' as const, label: '16~15일' },
+                { value: 'calendar' as const, label: '달력 기준' },
+                { value: 'settlement' as const, label: '정산 기준' },
               ]}
             />
           </div>
-          <p className="text-right text-[11px] text-gray-500 dark:text-zinc-400 mt-1 pr-2">
-            {periodMode === 'calendar'
-              ? `${dayjs(periodStart).format('M/D')} ~ ${dayjs(periodEnd).format('M/D')}`
-              : `${dayjs(periodStart).format('YY.M/D')} ~ ${dayjs(periodEnd).format('M/D')}`}
+          <p className="text-right text-xs text-gray-600 dark:text-zinc-400 mt-1 pr-2">
+            {periodMode === 'calendar' ? '1일~말일' : '전월 16일~당월 15일'} ·{' '}
+            {dayjs(periodStart).format('YYYY.M.D')} ~ {dayjs(periodEnd).format('YYYY.M.D')}
           </p>
         </div>
 
         {/* 전체 요약 — 선택한 조직 "전체" 기준 총합을 하나의 통계 영역으로 묶어서 보여준다
            (요구사항 2~5, 7: 상세 단위와는 분리된 값). 항목마다 독립된 카드로 나누지 않고
            총 근무시간을 중심 지표로, 인원/평일/휴일을 보조 지표 행으로 배치한다. */}
+        {/* 요약도 아래 상세와 같은 로딩·실패 상태를 따른다(바뀌는 동안 이전 범위 숫자가 남아 아래와 어긋났다) */}
+        {statsError ? (
+          <LoadError className="mb-4" message="근무 통계를 불러오지 못했어요." onRetry={retryStats} />
+        ) : loadingStats ? (
+          <div className={`${PANEL_CLASS} p-4 mb-4`}>
+            <SkeletonRows rows={3} label="근무 통계" />
+          </div>
+        ) : (
         <div className={`${PANEL_CLASS} p-4 mb-4`}>
           <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">총 근무시간</p>
           <p className="text-2xl font-semibold dark:text-white mb-4">
-            {(totalStats?.totalHours ?? 0).toLocaleString()}h
+            {fmtH(totalStats?.totalHours ?? 0)}
           </p>
           <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-zinc-700 border-t border-gray-100 dark:border-zinc-700 pt-3">
             <div className="text-center">
@@ -616,23 +670,28 @@ export default function DashboardPage() {
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">평일 근무</p>
               <p className="text-sm font-semibold text-brand-700 dark:text-brand-400">
-                {(totalStats?.weekdayHours ?? 0).toLocaleString()}h
+                {fmtH(totalStats?.weekdayHours ?? 0)}
               </p>
             </div>
             <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-zinc-400 mb-1">휴일 근무</p>
               <p className="text-sm font-semibold text-orange-700 dark:text-orange-300">
-                {(totalStats?.holidayHours ?? 0).toLocaleString()}h
+                {fmtH(totalStats?.holidayHours ?? 0)}
               </p>
             </div>
           </div>
+          {/* 0h가 "기록 없음"인지 알 수 있게 알려 준다 */}
+          {(totalStats?.totalHours ?? 0) === 0 && (
+            <p className="mt-3 text-sm text-gray-600 dark:text-zinc-400">이 기간에 기록된 근무가 아직 없어요.</p>
+          )}
+          {/* 평균·휴일이 무엇을 뜻하는지 짧게 밝힌다 */}
+          <p className="mt-3 text-xs text-gray-500 dark:text-zinc-400 break-keep">
+            평균은 총 근무시간 ÷ 인원(기록이 없는 인원 포함)이고, 휴일은 토·일·공휴일·대체공휴일이에요.
+          </p>
         </div>
+        )}
 
-        {loadingStats ? (
-          <div className={`${PANEL_CLASS} p-4 mb-4 text-center text-sm text-gray-500 dark:text-zinc-400`}>
-            불러오는 중...
-          </div>
-        ) : (
+        {loadingStats || statsError ? null : (
           <>
             {/* 상세 통계 — scope에 따라 개인/팀/부서/부문 중 한 단계 아래 단위를 보여준다(요구사항 6, 11) */}
             <div className={`${PANEL_CLASS} p-4 mb-4`}>
@@ -640,7 +699,7 @@ export default function DashboardPage() {
                 <h3 className="font-semibold dark:text-white">
                   {DETAIL_UNIT_NOUN[unitLevel]}별 근무시간
                 </h3>
-                <span className="flex items-center gap-3 text-[11px] text-gray-500 dark:text-zinc-400">
+                <span className="flex items-center gap-3 text-xs text-gray-500 dark:text-zinc-400">
                   <span className="flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-brand-500 inline-block" />
                     평일
@@ -689,18 +748,12 @@ export default function DashboardPage() {
                     const groupMax = Math.max(1, ...memberRows.map((r) => r.totalHours))
                     return (
                       <div key={row.id}>
-                        <div
-                          role="button"
-                          tabIndex={0}
+                        <button
+                          type="button"
                           aria-expanded={expanded}
+                          aria-label={`${row.name} 직속 인원별 근무시간 ${expanded ? '접기' : '펼치기'}`}
                           onClick={() => toggleExpand(row.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault()
-                              toggleExpand(row.id)
-                            }
-                          }}
-                          className="cursor-pointer rounded-md hover:bg-gray-50 dark:hover:bg-zinc-700/40"
+                          className="block w-full text-left rounded-md hover:bg-gray-50 dark:hover:bg-zinc-700/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
                         >
                           <UnitStatBarRow
                             unitLevel={unitLevel}
@@ -713,7 +766,7 @@ export default function DashboardPage() {
                             memberCount={row.memberCount}
                             averageHours={row.averageHours}
                           />
-                        </div>
+                        </button>
                         {expanded && (
                           <div className="mt-2 ml-3 pl-3 border-l-2 border-gray-100 dark:border-zinc-700 space-y-3 sm:space-y-2.5">
                             {memberRows.map((m) => {
@@ -754,12 +807,12 @@ export default function DashboardPage() {
 
             {/* 주차별 근무시간 — 1주(월~일) 단위. 월 경계에 걸친 주는 실제 날짜 범위로 표시하고,
                양쪽 달의 근무 기록을 합산해서 보여준다. */}
-            <div className={`${PANEL_CLASS} p-4 overflow-x-auto`}>
+            <div className={`${PANEL_CLASS} p-4`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-semibold dark:text-white">
                   {WEEKLY_UNIT_NOUN[unitLevel]}별 주차별 근무시간
                 </h3>
-                <span className="flex items-center gap-3 text-[11px] text-gray-500 dark:text-zinc-400">
+                <span className="flex items-center gap-3 text-xs text-gray-500 dark:text-zinc-400">
                   <span className="flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-brand-500 inline-block" />
                     평일
@@ -775,6 +828,8 @@ export default function DashboardPage() {
                   표시할 데이터가 없어요.
                 </p>
               ) : (
+                // 표만 가로로 스크롤하고(제목·범례는 그대로), 이름 열은 고정해 어떤 행인지 잃지 않게 한다
+                <div className="overflow-x-auto -mx-4 px-4">
                 <table className="w-full table-fixed text-sm min-w-[420px]">
                   {/* 이름 열은 고정폭, 나머지 주차 열은 남은 폭을 똑같이 나눠 가진다(등간격). */}
                   <colgroup>
@@ -785,7 +840,9 @@ export default function DashboardPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b dark:border-zinc-700 text-gray-500 dark:text-zinc-400">
-                      <th className="py-2 text-left font-medium">{UNIT_NAME_HEADER[unitLevel]}</th>
+                      <th className="sticky left-0 z-10 bg-white py-2 text-left font-medium dark:bg-zinc-800">
+                        {UNIT_NAME_HEADER[unitLevel]}
+                      </th>
                       {weeks.map((w) => (
                         <th key={w.start} className="py-2 text-right font-medium whitespace-nowrap">
                           {/* 모바일에서는 "1/1\n~1/7"처럼 두 줄로 나눠 옆 주차와 붙어 보이지 않게 한다. */}
@@ -803,44 +860,46 @@ export default function DashboardPage() {
                       const expanded = expandable && weeklyExpandedIds.has(row.id)
                       return (
                         <Fragment key={row.id}>
-                          <tr
-                            className={`border-b last:border-0 dark:border-zinc-700 ${
-                              expandable
-                                ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-700/40'
-                                : ''
-                            }`}
-                            {...(expandable
-                              ? {
-                                  role: 'button',
-                                  tabIndex: 0,
-                                  'aria-expanded': expanded,
-                                  onClick: () => toggleWeeklyExpand(row.id),
-                                  onKeyDown: (e: KeyboardEvent) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault()
-                                      toggleWeeklyExpand(row.id)
-                                    }
-                                  },
-                                }
-                              : {})}
-                          >
+                          {/* 행 역할은 표 그대로 두고, 펼치기는 이름 칸 안의 실제 버튼으로 한다(tr을 버튼으로 바꾸면 표 구조가 깨진다) */}
+                          <tr className="border-b last:border-0 dark:border-zinc-700">
                             <td
-                              className="py-2 dark:text-zinc-200 whitespace-nowrap max-w-[7rem] truncate"
+                              className="sticky left-0 z-10 bg-white py-2 dark:bg-zinc-800 dark:text-zinc-200 whitespace-nowrap max-w-[7rem] truncate"
                               title={row.name}
                             >
-                              {expandable ? `${expanded ? '▾' : '▸'} ${row.name}` : row.name}
+                              {expandable ? (
+                                <button
+                                  type="button"
+                                  aria-expanded={expanded}
+                                  onClick={() => toggleWeeklyExpand(row.id)}
+                                  className="inline-flex max-w-full items-center gap-0.5 rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
+                                >
+                                  <ChevronDown
+                                    size={14}
+                                    aria-hidden="true"
+                                    className={`shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`}
+                                  />
+                                  <span className="truncate">{row.name}</span>
+                                </button>
+                              ) : (
+                                row.name
+                              )}
                             </td>
                             {row.weekStats.map((stat, i) => (
                               <td
                                 key={i}
                                 className="py-2 text-right dark:text-zinc-200 whitespace-nowrap"
                               >
-                                <div className="font-medium">{stat.total}h</div>
-                                <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                  <span className="text-brand-700 dark:text-brand-400">{stat.weekday}</span>
-                                  <span> · </span>
-                                  <span className="text-orange-700 dark:text-orange-300">{stat.holiday}</span>
+                                <div className="font-medium" aria-label={`${stat.total}시간 (평일 ${stat.weekday}, 휴일 ${stat.holiday})`}>
+                                  {fmtH(stat.total)}
                                 </div>
+                                {/* 색만으로 구분하지 않게 "평·휴" 글자를 붙이고, 둘 다 0이면 줄을 숨긴다 */}
+                                {stat.total > 0 && (
+                                  <div className="text-xs text-gray-500 dark:text-zinc-400" aria-hidden="true">
+                                    <span className="text-brand-700 dark:text-brand-400">평 {stat.weekday}</span>
+                                    <span> · </span>
+                                    <span className="text-orange-700 dark:text-orange-300">휴 {stat.holiday}</span>
+                                  </div>
+                                )}
                               </td>
                             ))}
                           </tr>
@@ -851,7 +910,7 @@ export default function DashboardPage() {
                                 className="border-b last:border-0 dark:border-zinc-700 bg-gray-50/60 dark:bg-zinc-900/30"
                               >
                                 <td
-                                  className="py-2 pl-4 text-gray-600 dark:text-zinc-300 whitespace-nowrap max-w-[7rem] truncate"
+                                  className="sticky left-0 z-10 bg-gray-50 py-2 pl-4 text-gray-700 dark:bg-zinc-900 dark:text-zinc-300 whitespace-nowrap max-w-[7rem] truncate"
                                   title={m.name}
                                 >
                                   {m.name}
@@ -861,12 +920,16 @@ export default function DashboardPage() {
                                     key={i}
                                     className="py-2 text-right dark:text-zinc-200 whitespace-nowrap"
                                   >
-                                    <div className="font-medium">{stat.total}h</div>
-                                    <div className="text-[11px] text-gray-500 dark:text-zinc-400">
-                                      <span className="text-brand-700 dark:text-brand-400">{stat.weekday}</span>
-                                      <span> · </span>
-                                      <span className="text-orange-700 dark:text-orange-300">{stat.holiday}</span>
+                                    <div className="font-medium" aria-label={`${stat.total}시간 (평일 ${stat.weekday}, 휴일 ${stat.holiday})`}>
+                                      {fmtH(stat.total)}
                                     </div>
+                                    {stat.total > 0 && (
+                                      <div className="text-xs text-gray-500 dark:text-zinc-400" aria-hidden="true">
+                                        <span className="text-brand-700 dark:text-brand-400">평 {stat.weekday}</span>
+                                        <span> · </span>
+                                        <span className="text-orange-700 dark:text-orange-300">휴 {stat.holiday}</span>
+                                      </div>
+                                    )}
                                   </td>
                                 ))}
                               </tr>
@@ -876,6 +939,7 @@ export default function DashboardPage() {
                     })}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           </>

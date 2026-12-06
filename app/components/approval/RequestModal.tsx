@@ -8,14 +8,7 @@ import { useDialogA11y } from '../ui/useDialogA11y'
 import { weekendClassName } from '@/app/lib/dates'
 import { koCalendarProps } from '@/app/lib/koDatePicker'
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
-
-// ApprovalCard/ApprovalDetailModal과 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 유지한다.
-function typeLabel(type: string): { text: string; colorClassName: string } {
-  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' }
-  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' }
-  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-300' }
-  return { text: type, colorClassName: 'bg-gray-100 text-gray-600 dark:bg-zinc-700 dark:text-zinc-300' }
-}
+import { approvalTypeLabel as typeLabel } from '../../lib/approvalLabels'
 
 interface DateGroup {
   dates: string[]
@@ -60,6 +53,8 @@ interface RequestModalProps {
   onRemoveCc: (email: string) => void
   onSubmit: () => void
   onClose: () => void
+  /** 참조 이메일 형식 오류 */
+  ccError?: string
 }
 
 export default function RequestModal({
@@ -92,7 +87,10 @@ export default function RequestModal({
   onRemoveCc,
   onSubmit,
   onClose,
+  ccError = '',
 }: RequestModalProps) {
+  // 소속이 없으면 결재권자를 고를 수 없어 요청할 수 없다. 끝까지 채운 뒤에 막지 않고 처음부터 이유를 알린다.
+  const noSource = mySources.length === 0
   const currentTypeLabel = typeLabel(requestType)
   const dialogRef = useDialogA11y(true, onClose)
   const titleId = useId()
@@ -134,31 +132,36 @@ export default function RequestModal({
         </div>
 
         <div className="overflow-y-auto flex-1 p-4 sm:p-6">
+          {/* 두 단계 모두에서 보이게 맨 위에 둔다(근무기록에서 바로 2단계로 들어오는 경우도 있다) */}
+          {noSource && (
+            <p role="alert" className="mb-3 rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:bg-orange-500/10 dark:text-orange-200">
+              아직 소속이 없어 결재권자를 고를 수 없어요. 조직 관리자에게 소속 배정을 요청해 주세요.
+            </p>
+          )}
           {/* Step 1: 유형 선택 */}
           {step === 1 && (
             <div>
               <p className="text-sm text-gray-500 dark:text-zinc-400 mb-3">
-                요청 유형을 선택해주세요
+                요청 유형을 골라 주세요
               </p>
+
               <div className="flex flex-col gap-2">
-                <button
-                  onClick={() => onSelectType('vacation')}
-                  className="w-full py-3 border-2 dark:border-zinc-600 rounded-lg text-sm font-medium dark:text-zinc-300 hover:border-orange-400 hover:text-orange-500 transition text-left px-4 flex items-center gap-2"
-                >
-                  <Palmtree size={16} strokeWidth={1.75} /> 휴가
-                </button>
-                <button
-                  onClick={() => onSelectType('remote')}
-                  className="w-full py-3 border-2 dark:border-zinc-600 rounded-lg text-sm font-medium dark:text-zinc-300 hover:border-blue-400 hover:text-blue-500 transition text-left px-4 flex items-center gap-2"
-                >
-                  <Laptop size={16} strokeWidth={1.75} /> 원격근무
-                </button>
-                <button
-                  onClick={() => onSelectType('holiday')}
-                  className="w-full py-3 border-2 dark:border-zinc-600 rounded-lg text-sm font-medium dark:text-zinc-300 hover:border-red-400 hover:text-red-500 transition text-left px-4 flex items-center gap-2"
-                >
-                  <Building2 size={16} strokeWidth={1.75} /> 휴일근무
-                </button>
+                {[
+                  { type: 'vacation', label: '휴가', desc: '연차·반차·특휴/대휴를 결재받아요.', Icon: Palmtree, hover: 'hover:ring-orange-300' },
+                  { type: 'remote', label: '원격근무', desc: '사무실 밖에서 일하는 날을 결재받아요.', Icon: Laptop, hover: 'hover:ring-blue-300' },
+                  { type: 'holiday', label: '휴일근무', desc: '주말·공휴일에 출근하는 날을 결재받아요. 출근 사유가 필요해요.', Icon: Building2, hover: 'hover:ring-red-300' },
+                ].map(({ type, label, desc, Icon, hover }) => (
+                  <button
+                    key={type}
+                    onClick={() => onSelectType(type)}
+                    className={`w-full rounded-lg bg-white px-4 py-3 text-left ring-1 ring-inset ring-gray-300 transition duration-100 ease-linear hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-zinc-900 dark:ring-zinc-700 dark:hover:bg-zinc-800 ${hover}`}
+                  >
+                    <span className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-zinc-100">
+                      <Icon size={16} strokeWidth={1.75} aria-hidden="true" /> {label}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-gray-600 dark:text-zinc-400">{desc}</span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -238,6 +241,11 @@ export default function RequestModal({
                     </option>
                   ))}
                 </select>
+                {selectedSourceKey && approvers.length === 0 && (
+                  <p className="mt-1 text-sm text-orange-700 dark:text-orange-300">
+                    이 소속에는 결재권자가 지정돼 있지 않아요. 조직 관리자에게 문의해 주세요.
+                  </p>
+                )}
               </div>
 
               {/* 날짜 선택 */}
@@ -380,12 +388,9 @@ export default function RequestModal({
                       placeholder="이메일 입력 후 Enter"
                       className={`flex-1 min-w-0 ${FIELD_CLASS}`}
                     />
-                    <button
-                      onClick={() => onAddCcEmail(ccInput)}
-                      className="text-xs bg-gray-100 dark:bg-zinc-700 px-3 py-2 rounded-lg dark:text-zinc-300"
-                    >
+                    <Button size="sm" variant="secondary" className="shrink-0 self-center" onClick={() => onAddCcEmail(ccInput)}>
                       추가
-                    </button>
+                    </Button>
                   </div>
                   {showCcSuggestions && (
                     <div className="absolute top-full left-0 right-0 bg-white dark:bg-zinc-700 border dark:border-zinc-600 rounded-lg shadow-lg animate-pop-in z-10 mt-1">
@@ -419,14 +424,22 @@ export default function RequestModal({
                 )}
               </div>
 
-              {message && <p className="text-xs text-red-600 dark:text-red-400 mb-3">{message}</p>}
+              {ccError && (
+                <p className="-mt-2 mb-3 text-sm text-red-600 dark:text-red-400">{ccError}</p>
+              )}
             </div>
           )}
         </div>
 
         {step === 2 && (
           <div className="p-4 border-t dark:border-zinc-700 bg-white dark:bg-zinc-800 rounded-b-xl">
-            <Button onClick={onSubmit} disabled={loading} fullWidth>
+            {/* 무엇이 빠졌는지는 버튼 바로 위에 보이게 두고 화면 낭독기에도 바로 읽힌다(긴 창의 맨 아래에 숨어 있었다) */}
+            {message && (
+              <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">
+                {message}
+              </p>
+            )}
+            <Button onClick={onSubmit} disabled={loading || noSource} fullWidth>
               {loading
                 ? isEditing
                   ? '저장 중...'

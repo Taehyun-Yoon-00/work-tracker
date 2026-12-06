@@ -3,15 +3,10 @@ import dayjs from 'dayjs'
 import { useDialogA11y } from '../ui/useDialogA11y'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
-import { FIELD_CLASS } from '../ui/field'
-
-// ApprovalCard와 같은 기준: 신청 타입은 서로 구분이 필요해 기존 색을 그대로 유지한다.
-function typeLabel(type: string): { text: string; colorClassName: string } {
-  if (type === 'vacation') return { text: '휴가', colorClassName: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' }
-  if (type === 'remote') return { text: '원격근무', colorClassName: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' }
-  if (type === 'holiday') return { text: '휴일근무', colorClassName: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' }
-  return { text: type, colorClassName: 'bg-gray-100 text-gray-500' }
-}
+import { X } from 'lucide-react'
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
+import { approvalTypeLabel } from '../../lib/approvalLabels'
+import 'dayjs/locale/ko'
 
 function vacationTypeLabel(type: string) {
   if (type === 'annual') return '연차'
@@ -39,6 +34,8 @@ interface ApprovalDetailModalProps {
   onRequestCancelApproval: (requestId: string) => void
   onResolveCancelRequest: (requestId: string, approve: boolean) => void
   onClose: () => void
+  /** 승인·반려 처리 중이면 버튼을 잠근다(두 번 눌러 메일이 두 번 나가지 않게) */
+  busy?: boolean
 }
 
 export default function ApprovalDetailModal({
@@ -59,8 +56,10 @@ export default function ApprovalDetailModal({
   onRequestCancelApproval,
   onResolveCancelRequest,
   onClose,
+  busy = false,
 }: ApprovalDetailModalProps) {
-  const type = typeLabel(selectedRequest.type)
+  const type = approvalTypeLabel(selectedRequest.type)
+  const ccInputId = useId()
   const isApprover = selectedRequest.approver_id === user?.id
   const isRequester = selectedRequest.requester_id === user?.id
   const canEditOrCancel = isRequester && selectedRequest.status === 'pending'
@@ -78,9 +77,24 @@ export default function ApprovalDetailModal({
         tabIndex={-1}
         className="bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto outline-none"
       >
-        <h3 id={titleId} className="font-semibold mb-3 dark:text-white">
-          결재 처리
-        </h3>
+        {/* 제목은 보는 사람의 역할에 맞춘다. 닫기는 다른 창처럼 머리의 X로 둔다. */}
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <h2 id={titleId} className="text-lg font-semibold text-gray-900 dark:text-white">
+            {isApprover && (selectedRequest.status === 'pending' || cancelRequested)
+              ? '결재 처리'
+              : isRequester
+                ? '내 요청'
+                : '결재 요청 상세'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="relative -mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-zinc-400 dark:hover:bg-zinc-700"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
 
         <div className="mb-4 text-sm text-gray-600 dark:text-zinc-300 space-y-2">
           <p>
@@ -96,7 +110,7 @@ export default function ApprovalDetailModal({
             <ul className="mt-2 space-y-1">
               {selectedRequest.date_entries?.map((entry: any, i: number) => (
                 <li key={i} className="text-xs">
-                  {dayjs(entry.date).format('MM월 DD일')}
+                  {dayjs(entry.date).locale('ko').format('M월 D일 (ddd)')}
                   {selectedRequest.type === 'vacation' && (
                     <span className="ml-1 text-orange-700 dark:text-orange-300">
                       ({vacationTypeLabel(entry.vacationType)})
@@ -115,13 +129,13 @@ export default function ApprovalDetailModal({
             </p>
           )}
           {selectedRequest.status === 'approved' && selectedRequest.approved_at && (
-            <p className="text-green-500 text-xs">
-              승인일: {dayjs(selectedRequest.approved_at).format('YYYY-MM-DD HH:mm')}
+            <p className="text-green-700 dark:text-green-400 text-xs">
+              {dayjs(selectedRequest.approved_at).format('M월 D일 HH:mm')} 승인
             </p>
           )}
           {selectedRequest.status === 'rejected' && selectedRequest.rejected_at && (
-            <p className="text-red-400 text-xs">
-              반려일: {dayjs(selectedRequest.rejected_at).format('YYYY-MM-DD HH:mm')}
+            <p className="text-red-600 dark:text-red-400 text-xs">
+              {dayjs(selectedRequest.rejected_at).format('M월 D일 HH:mm')} 반려
             </p>
           )}
           {selectedRequest.status === 'cancelled' && (
@@ -138,10 +152,14 @@ export default function ApprovalDetailModal({
           {/* CC 입력 (결재권자 + pending 상태일 때만) */}
           {isApprover && selectedRequest.status === 'pending' && (
             <div className="mt-3">
-              <p className="font-medium mb-1">참조 (CC)</p>
+              <label htmlFor={ccInputId} className={`block mb-1 ${FIELD_LABEL_CLASS}`}>
+                참조 (CC)
+                <span className="ml-1 font-normal text-gray-500 dark:text-zinc-400">(선택)</span>
+              </label>
               <div className="relative">
                 <div className="flex gap-1">
                   <input
+                    id={ccInputId}
                     type="email"
                     value={ccInput}
                     onChange={(e) => onCcInputChange(e.target.value)}
@@ -197,7 +215,8 @@ export default function ApprovalDetailModal({
                         {email}
                         <button
                           onClick={() => onRemoveExistingCc(email)}
-                          className="text-gray-500 hover:text-red-400 ml-0.5"
+                          aria-label={`${email} 이전 참조 삭제`}
+                          className="text-gray-500 hover:text-red-700 ml-0.5"
                         >
                           ×
                         </button>
@@ -210,6 +229,7 @@ export default function ApprovalDetailModal({
           )}
         </div>
 
+        {/* 주 행동 하나만 채움 버튼으로 두고, 되돌리기 어려운 쪽은 옅은 위험 버튼으로 둔다 */}
         <div className="flex flex-col gap-2">
           <div className="flex gap-2">
             {canEditOrCancel && (
@@ -217,12 +237,8 @@ export default function ApprovalDetailModal({
                 <Button className="flex-1" onClick={() => onEdit(selectedRequest)}>
                   수정
                 </Button>
-                <Button
-                  variant="warning"
-                  className="flex-1"
-                  onClick={() => onCancel(selectedRequest.id)}
-                >
-                  취소
+                <Button variant="danger-tint" className="flex-1" onClick={() => onCancel(selectedRequest.id)}>
+                  요청 취소
                 </Button>
               </>
             )}
@@ -230,11 +246,11 @@ export default function ApprovalDetailModal({
             {/* 요청자: 이미 승인된 건에 대한 취소 요청 */}
             {isRequester && selectedRequest.status === 'approved' && !cancelRequested && (
               <Button
-                variant="warning"
+                variant="danger-tint"
                 className="flex-1"
                 onClick={() => onRequestCancelApproval(selectedRequest.id)}
               >
-                취소 요청
+                승인 취소 요청
               </Button>
             )}
 
@@ -243,35 +259,38 @@ export default function ApprovalDetailModal({
                 {selectedRequest.status === 'pending' && (
                   <>
                     <Button
-                      variant="success"
                       className="flex-1"
+                      disabled={busy}
                       onClick={() => onApprove(selectedRequest.id, 'approved')}
                     >
-                      승인
+                      {busy ? '처리 중...' : '승인'}
                     </Button>
                     <Button
-                      variant="danger"
+                      variant="danger-tint"
                       className="flex-1"
+                      disabled={busy}
                       onClick={() => onApprove(selectedRequest.id, 'rejected')}
                     >
                       반려
                     </Button>
                   </>
                 )}
-                {selectedRequest.status === 'approved' && (
+                {/* 승인 취소는 요청자가 취소를 요청했을 때만 보인다(예전에는 이유 없이 비활성 버튼으로 보였다) */}
+                {selectedRequest.status === 'approved' && cancelRequested && (
                   <Button
-                    variant="pending"
+                    variant="danger-tint"
                     className="flex-1"
+                    disabled={busy}
                     onClick={() => onResolveCancelRequest(selectedRequest.id, true)}
-                    disabled={!cancelRequested}
                   >
-                    승인 취소
+                    취소 요청 승인
                   </Button>
                 )}
                 {selectedRequest.status === 'rejected' && (
                   <Button
-                    variant="pending"
+                    variant="secondary"
                     className="flex-1"
+                    disabled={busy}
                     onClick={() => onApprove(selectedRequest.id, 'pending')}
                   >
                     반려 취소
@@ -279,9 +298,6 @@ export default function ApprovalDetailModal({
                 )}
               </>
             )}
-            <Button variant="secondary" className="flex-1" onClick={onClose}>
-              닫기
-            </Button>
           </div>
 
           {/* 결재권자: 취소 요청이 들어온 경우 거절 옵션 제공 */}

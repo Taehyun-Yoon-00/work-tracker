@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Search, ChevronDown, Check } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Search, ChevronDown, Check, Building2 } from 'lucide-react'
 import { FIELD_SKIN } from './field'
 
 export interface OrgScopeOption {
@@ -39,6 +39,10 @@ export default function OrgScopeSelect({
   const [query, setQuery] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  // 키보드로 옮겨 다니는 중인 선택지 위치(↑↓). Enter로 고른다.
+  const [activeIndex, setActiveIndex] = useState(0)
+  const listId = useId()
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -64,13 +68,43 @@ export default function OrgScopeSelect({
 
   const selectable = options.length > 1
 
+  const close = (focusTrigger = true) => {
+    setOpen(false)
+    setQuery('')
+    setActiveIndex(0)
+    if (focusTrigger) triggerRef.current?.focus()
+  }
+  const choose = (o: OrgScopeOption) => {
+    onChange(o)
+    close()
+  }
+  // 콤보박스 표준 키보드 동작: ↑↓로 옮기고 Enter로 고르고 Esc로 닫는다
+  const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setActiveIndex((i) => Math.min(i + 1, filtered.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActiveIndex((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const o = filtered[activeIndex]
+      if (o) choose(o)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      close()
+    }
+  }
+
   if (!selectable) {
     // 선택지가 하나뿐이면 굳이 드롭다운을 열 필요가 없다 — 조작 없이 바로 보여준다.
     return (
+      // 고를 것이 없으니 검색 아이콘 대신 조직 아이콘으로 "조회 범위"임만 보인다
       <div className="flex items-center gap-2 pl-8 pr-3 py-1.5 text-sm rounded-lg border border-transparent text-gray-700 dark:text-zinc-200 relative min-w-[160px]">
-        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400">
-          <Search size={14} strokeWidth={1.75} />
+        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400" aria-hidden="true">
+          <Building2 size={14} strokeWidth={1.75} />
         </span>
+        <span className="sr-only">조회 범위: </span>
         {value?.label || placeholder}
       </div>
     )
@@ -79,8 +113,15 @@ export default function OrgScopeSelect({
   return (
     <div ref={containerRef} className="relative min-w-[220px]">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? close(false) : setOpen(true))}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && open) close()
+        }}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`조회 범위: ${value?.label || placeholder}`}
         className={`relative flex w-full min-h-10 items-center gap-2 pl-8 pr-3 py-2 text-sm text-left ${FIELD_SKIN}`}
       >
         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400 pointer-events-none">
@@ -105,31 +146,40 @@ export default function OrgScopeSelect({
             <input
               ref={inputRef}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActiveIndex(0)
+              }}
+              onKeyDown={onInputKeyDown}
               placeholder="조직 검색"
-              className="w-full pl-8 pr-3 py-2 text-sm outline-none bg-transparent dark:text-zinc-200"
+              role="combobox"
+              aria-label="조직 검색"
+              aria-expanded={true}
+              aria-controls={listId}
+              aria-activedescendant={filtered[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+              className="w-full pl-8 pr-3 py-2.5 text-base sm:text-sm bg-transparent dark:text-zinc-200 outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-zinc-700/50"
             />
           </div>
-          <ul className="max-h-64 overflow-y-auto py-1">
+          <ul id={listId} role="listbox" aria-label="조직" className="max-h-64 overflow-y-auto py-1">
             {filtered.length === 0 ? (
               <li className="px-3 py-3 text-xs text-gray-500 dark:text-zinc-400 text-center">
                 검색 결과가 없어요.
               </li>
             ) : (
-              filtered.map((o) => {
+              filtered.map((o, i) => {
                 const isSelected = value ? optionKey(value) === optionKey(o) : false
                 return (
-                  <li key={optionKey(o)}>
+                  <li key={optionKey(o)} id={`${listId}-${i}`} role="option" aria-selected={isSelected}>
                     <button
                       type="button"
-                      onClick={() => {
-                        onChange(o)
-                        setOpen(false)
-                        setQuery('')
-                      }}
+                      tabIndex={-1}
+                      onClick={() => choose(o)}
+                      onMouseEnter={() => setActiveIndex(i)}
                       className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-gray-50 dark:hover:bg-zinc-700 ${
+                        i === activeIndex ? 'bg-gray-50 dark:bg-zinc-700' : ''
+                      } ${
                         isSelected
-                          ? 'text-brand-600 dark:text-brand-400 font-medium'
+                          ? 'text-brand-700 dark:text-brand-300 font-medium'
                           : 'text-gray-700 dark:text-zinc-200'
                       }`}
                     >

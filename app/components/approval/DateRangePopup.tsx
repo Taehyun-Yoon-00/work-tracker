@@ -63,7 +63,8 @@ export default function DateRangePopup({
           onChange={(dates: any) => setRange(dates)}
           {...koCalendarProps}
           range
-          numberOfMonths={2}
+          // 좁은 화면에서는 두 달 달력이 가로로 넘쳐 한 달만 보인다
+          numberOfMonths={typeof window !== 'undefined' && window.innerWidth < 640 ? 1 : 2}
           shadow={false}
           weekStartDayIndex={1}
           mapDays={({ date }) => ({ className: weekendClassName(date.toDate()) })}
