@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { supabase } from '../../../lib/supabase'
 import DepartmentAffiliationView from '../../../components/team/DepartmentAffiliationView'
+import Button from '../../../components/ui/Button'
 import { PANEL_CLASS } from '../../../components/ui/Card'
 
 export default function DepartmentDetailPage() {
@@ -67,10 +68,20 @@ export default function DepartmentDetailPage() {
     checkAccess()
   }, [departmentId])
 
+  // 권한 확인 중에도 부서 화면과 같은 뼈대를 보여 빈 화면 → 뼈대로 두 번 깜빡이지 않게 한다
   if (authorized === null) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
-        <div className="max-w-2xl mx-auto" />
+        <div className="max-w-2xl lg:max-w-4xl mx-auto">
+          <div className="mb-6">
+            <div className="h-6 w-32 rounded bg-gray-200 dark:bg-zinc-700 animate-pulse motion-reduce:animate-none mb-2" aria-hidden="true" />
+            <div className="h-4 w-40 rounded bg-gray-200 dark:bg-zinc-700 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+          </div>
+          <div className={`${PANEL_CLASS} p-3 mb-4`}>
+            <div className="h-80 rounded bg-gray-100 dark:bg-zinc-700/60 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+            <p className="sr-only" role="status">부서 정보를 불러오는 중입니다</p>
+          </div>
+        </div>
       </div>
     )
   }
@@ -83,12 +94,9 @@ export default function DepartmentDetailPage() {
             <p className="text-sm text-gray-500 dark:text-zinc-400">
               이 부서의 정보를 볼 수 있는 권한이 없어요.
             </p>
-            <button
-              onClick={() => router.push('/team')}
-              className="text-sm text-brand-600 dark:text-brand-400 hover:underline mt-3"
-            >
-              내 소속으로 돌아가기
-            </button>
+            <Button variant="secondary" size="sm" className="mt-4" onClick={() => router.push('/')}>
+              근무기록으로 돌아가기
+            </Button>
           </div>
         </div>
       </div>

@@ -1,11 +1,13 @@
 import { useId, type ReactNode } from 'react'
-import { FIELD_CLASS } from '../ui/field'
+import { Check } from 'lucide-react'
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../ui/field'
 
 // 출장 정산 입력 UI에서 공통으로 쓰는 작은 조각들.
 
 export const INPUT_CLS = `w-full ${FIELD_CLASS}`
 
-export const LABEL_CLS = 'block text-xs text-gray-500 dark:text-zinc-400 mb-1'
+// 입력칸 레이블은 다른 화면과 같은 크기·색(14px·500·gray-700)을 쓴다
+export const LABEL_CLS = `block mb-1.5 ${FIELD_LABEL_CLASS}`
 
 export const fmt = (n: number) => n.toLocaleString('ko-KR')
 
@@ -16,7 +18,7 @@ export function toNum(v: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 
-/** 토글형 칩(교통수단, 장소 선택 등). selected면 파란색. */
+/** 토글형 칩(교통수단, 장소 선택 등). 근무기록의 미니 버튼처럼 켜지면 옅은 보라 바탕 + 체크로 표시한다. */
 export function Chip({
   selected = false,
   onClick,
@@ -34,12 +36,13 @@ export function Chip({
       title={title}
       aria-pressed={selected}
       onClick={onClick}
-      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition active:scale-95 ${
+      className={`inline-flex min-h-8 items-center gap-1 px-2.5 py-1.5 rounded-lg ring-1 ring-inset text-sm font-medium transition duration-100 ease-linear active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
         selected
-          ? 'bg-brand-600 text-white border-brand-600'
-          : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 border-gray-300 dark:border-zinc-500 hover:bg-gray-50 dark:hover:bg-zinc-600'
+          ? 'bg-brand-50 text-brand-700 ring-brand-300 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/50'
+          : 'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
       }`}
     >
+      {selected && <Check size={14} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />}
       {children}
     </button>
   )
@@ -90,9 +93,9 @@ export function SheetTitle({ no, name, hint }: { no: string; name: string; hint?
   return (
     <div className="flex items-baseline gap-1.5 mb-2">
       <span className="text-sm font-semibold text-gray-700 dark:text-zinc-200">
-        {no} {name}
+        {no ? `${no} ${name}` : name}
       </span>
-      {hint && <span className="text-[11px] text-gray-500 dark:text-zinc-400">{hint}</span>}
+      {hint && <span className="text-xs text-gray-500 dark:text-zinc-400">{hint}</span>}
     </div>
   )
 }

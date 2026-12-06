@@ -9,10 +9,11 @@ import { fetchSubstituteHolidays } from '../../lib/holidays'
 import { fetchDepartmentScope } from '../../lib/orgOrder'
 import { useScheduleRange } from '../../hooks/useScheduleRange'
 import DayScheduleModal from './DayScheduleModal'
-import { vacationLabel, vacationColorClass, REMOTE_COLOR_CLASS, REMOTE_LABEL } from '../../lib/scheduleDisplay'
+import { vacationLabel, vacationShortLabel, vacationColorClass, REMOTE_COLOR_CLASS, REMOTE_LABEL } from '../../lib/scheduleDisplay'
 import SegmentedControl from '../ui/SegmentedControl'
 import SkeletonRows from '../ui/SkeletonRows'
 import TeamMonthCalendar, { type CalendarEntry } from './TeamMonthCalendar'
+import Badge from '../ui/Badge'
 import { PANEL_CLASS } from '../ui/Card'
 import LoadError from '../ui/LoadError'
 
@@ -176,12 +177,12 @@ export default function DepartmentAffiliationView({ departmentId }: { department
   const getEntriesForDate = (date: Date): CalendarEntry[] => {
     const vacEntries: CalendarEntry[] = getVacationsOnDate(date).map((v) => ({
       id: `v-${v.id}`,
-      label: `${getMemberName(v.user_id)} · ${vacationLabel(v.type)}`,
+      label: `${getMemberName(v.user_id)} ${vacationShortLabel(v.type)}`,
       colorClass: vacationColorClass(v.type),
     }))
     const remEntries: CalendarEntry[] = getRemoteOnDate(date).map((r) => ({
       id: `r-${r.id}`,
-      label: `${getMemberName(r.user_id)} · ${REMOTE_LABEL}`,
+      label: `${getMemberName(r.user_id)} ${REMOTE_LABEL}`,
       colorClass: REMOTE_COLOR_CLASS,
     }))
     return [...vacEntries, ...remEntries]
@@ -219,7 +220,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
             />
           </div>
           <div className={`${PANEL_CLASS} p-4`}>
-            <h2 className="font-semibold dark:text-white mb-2">소속 인원</h2>
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100 mb-2">소속 인원</h2>
             <SkeletonRows rows={4} label="소속 인원" />
           </div>
         </div>
@@ -228,11 +229,12 @@ export default function DepartmentAffiliationView({ departmentId }: { department
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 pb-28">
-      <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
+      {/* PC에서는 막대 이름이 잘리지 않게 넓게 쓴다 */}
+      <div className="max-w-2xl lg:max-w-4xl mx-auto">
         {/* 헤더 */}
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">{department?.name}</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight dark:text-white">{department?.name}</h1>
           <p className="text-sm text-gray-500 dark:text-zinc-400 mt-0.5">
             {headName ? `부장 ${headName}` : '부장 미지정'} · 소속 {allMembers.length}명
           </p>
@@ -241,7 +243,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
         {/* 달력 */}
         <div className={`${PANEL_CLASS} p-3 mb-4`}>
           <div className="flex justify-between items-center mb-3">
-            <h2 className="font-semibold dark:text-white">부서 캘린더</h2>
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">부서 캘린더</h2>
             {hasTeams && (
               <SegmentedControl
                 value={filterScope}
@@ -298,7 +300,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
             직속/팀별로 묶어서 보여주고, "부서 직속"이면 팀(부서 직속) 화면과 같은 스타일로
             이름만 같은 행 스타일로 나열한다. */}
         <div className={`${PANEL_CLASS} p-4 space-y-4`}>
-          <h2 className="font-semibold dark:text-white">소속 인원</h2>
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">소속 인원</h2>
           {showFullMemberList ? (
             allMembers.length === 0 ? (
               <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-4">
@@ -322,14 +324,14 @@ export default function DepartmentAffiliationView({ departmentId }: { department
                     <div className="divide-y divide-gray-50 dark:divide-zinc-900/60">
                       {directMembers.map((m) => (
                         <div key={m.user_id} className="flex items-center gap-1.5 py-1">
-                          <span className="text-sm text-gray-600 dark:text-zinc-300">{m.name}</span>
+                          <span className="text-sm text-gray-900 dark:text-zinc-100">{m.name}</span>
                           {m.position && (
                             <span className="text-xs text-gray-500 dark:text-zinc-400">
                               {m.position}
                             </span>
                           )}
                           {m.isHead && (
-                            <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">부장</span>
+                            <Badge tone="info" className="shrink-0">부장</Badge>
                           )}
                         </div>
                       ))}
@@ -351,7 +353,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
                       <div className="divide-y divide-gray-50 dark:divide-zinc-900/60">
                         {g.members.map((m) => (
                           <div key={m.user_id} className="flex items-center gap-1.5 py-1">
-                            <span className="text-sm text-gray-600 dark:text-zinc-300">
+                            <span className="text-sm text-gray-900 dark:text-zinc-100">
                               {m.name}
                             </span>
                             {m.position && (
@@ -360,7 +362,7 @@ export default function DepartmentAffiliationView({ departmentId }: { department
                               </span>
                             )}
                             {m.isTeamLead && (
-                              <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">팀장</span>
+                              <Badge tone="info" className="shrink-0">팀장</Badge>
                             )}
                           </div>
                         ))}
@@ -378,11 +380,11 @@ export default function DepartmentAffiliationView({ departmentId }: { department
             <div className="divide-y divide-gray-50 dark:divide-zinc-900/60">
               {directMembers.map((m) => (
                 <div key={m.user_id} className="flex items-center gap-1.5 py-1">
-                  <span className="text-sm text-gray-600 dark:text-zinc-300">{m.name}</span>
+                  <span className="text-sm text-gray-900 dark:text-zinc-100">{m.name}</span>
                   {m.position && (
                     <span className="text-xs text-gray-500 dark:text-zinc-400">{m.position}</span>
                   )}
-                  {m.isHead && <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">부장</span>}
+                  {m.isHead && <Badge tone="info" className="shrink-0">부장</Badge>}
                 </div>
               ))}
             </div>

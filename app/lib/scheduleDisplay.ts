@@ -27,6 +27,22 @@ const VACATION_BAR = 'bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange
 // 반차는 절반만 쉰다는 뜻으로 한 톤 다른 앰버 계열을 쓴다
 const HALF_DAY_BAR = 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/40'
 
+/** 캘린더 막대처럼 좁은 칸에 쓰는 짧은 이름 (반차 종류가 잘려 색으로만 구분되던 문제) */
+export function vacationShortLabel(type: VacationType): string {
+  switch (type) {
+    case 'annual':
+      return '연차'
+    case 'special':
+      return '특휴'
+    case 'morning':
+      return '오전'
+    case 'afternoon':
+      return '오후'
+    default:
+      return '휴가'
+  }
+}
+
 /** 막대 색 클래스(바탕·글자·테두리). */
 export function vacationColorClass(type: VacationType): string {
   switch (type) {

@@ -4,9 +4,12 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
-import { Search, X, ArrowUp, ArrowDown } from 'lucide-react'
+import { Search, X, ArrowUp, ArrowDown, ChevronDown, ChevronRight } from 'lucide-react'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
+import Badge from '../components/ui/Badge'
+import Toast from '../components/ui/Toast'
+import SkeletonRows from '../components/ui/SkeletonRows'
 import { useDialogA11y } from '../components/ui/useDialogA11y'
 import ApproverRow from '../components/org/ApproverRow'
 import {
@@ -19,7 +22,7 @@ import {
   hasTopOrgAccess,
 } from '../lib/orgPermissions'
 import { pinHeadFirst } from '../lib/orgOrder'
-import { FIELD_CLASS, FIELD_SKIN } from '../components/ui/field'
+import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_SKIN } from '../components/ui/field'
 import { PANEL_CLASS } from '../components/ui/Card'
 import LoadError from '../components/ui/LoadError'
 
@@ -138,6 +141,8 @@ export default function OrgPage() {
   const [loadError, setLoadError] = useState(false)
   // 모달 밖에서 한 조작(내보내기·이동·배정·권한 해제·순서 저장)이 실패했을 때 화면 아래에 띄우는 알림
   const [actionError, setActionError] = useState<string | null>(null)
+  // 조작이 끝났다는 알림. 예전에는 확인을 눌러도 목록만 조용히 바뀌어 "됐나?" 하고 다시 확인해야 했다.
+  const [doneMessage, setDoneMessage] = useState<string | null>(null)
   // 저장 중에는 버튼을 잠가 연타로 같은 조직·소속이 두 번 생기지 않게 한다
   const [submitting, setSubmitting] = useState(false)
   const [approverDelegates, setApproverDelegates] = useState<ApproverDelegateRow[]>([])
@@ -165,6 +170,17 @@ export default function OrgPage() {
   // 메뉴 항목은 메뉴가 닫히며 사라지므로, 메뉴에서 연 모달은 닫힐 때 이 ⋮ 버튼으로 포커스를 돌려준다
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null)
   const focusMenuTrigger = () => menuTriggerRef.current?.focus()
+  // 조직 구조 메뉴는 Esc로 닫고, 연 버튼으로 포커스를 돌려준다
+  useEffect(() => {
+    if (!menuOpenId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setMenuOpenId(null)
+      focusMenuTrigger()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpenId])
 
   const [modal, setModal] = useState<ModalState>(null)
   const [modalInput, setModalInput] = useState('')
@@ -412,6 +428,13 @@ export default function OrgPage() {
     setActionError(`${what} 잠시 후 다시 시도해 주세요.`)
     fetchAll()
   }
+  // DB 원문 오류(영문)를 그대로 보이지 않고, 원인별로 사용자가 이해할 말로 바꾼다
+  const friendlyError = (what: string, error: { code?: string } | null | undefined) => {
+    console.error(what, error)
+    if (error?.code === '23505') return `${what} 같은 이름이나 같은 사람이 이미 있어요.`
+    if (error?.code === '42501') return `${what} 권한이 없어요.`
+    return `${what} 잠시 후 다시 시도해 주세요.`
+  }
   // 여러 쓰기 결과 중 첫 오류
   const firstError = (...results: { error: unknown }[]) => results.find((r) => r.error)?.error ?? null
 
@@ -641,6 +664,62 @@ export default function OrgPage() {
     matchesTerm(division.name) || departmentsOfDivision(division.id).some(departmentMatchesSearch)
   const visibleDivisions = divisions.filter(divisionMatchesSearch)
 
+  // 사람 이름으로도 찾는다("이 사람 어디 소속이지?"). 결과마다 소속 경로를 보여 주고, 누르면 그 소속으로 간다.
+  type PersonResult = { key: string; name: string; path: string; go: () => void }
+  const peopleResults: PersonResult[] = []
+  if (searchTerm) {
+    allProfiles
+      .filter((p) => p.name.toLowerCase().includes(searchTerm))
+      .forEach((p) => {
+        const teamRows = teamMembers.filter((m) => m.user_id === p.id)
+        const deptRows = directMembers.filter((m) => m.user_id === p.id)
+        teamRows.forEach((m) => {
+          const team = teams.find((t) => t.id === m.team_id)
+          const dept = team ? departments.find((d) => d.id === team.department_id) : null
+          const div = dept ? divisions.find((d) => d.id === dept.division_id) : null
+          if (!team) return
+          peopleResults.push({
+            key: `t-${p.id}-${team.id}`,
+            name: p.name,
+            path: [div?.name, dept?.name, team.name].filter(Boolean).join(' › '),
+            go: () => selectTeam(team.id),
+          })
+        })
+        deptRows.forEach((m) => {
+          const dept = departments.find((d) => d.id === m.department_id)
+          const div = dept ? divisions.find((d) => d.id === dept.division_id) : null
+          if (!dept) return
+          peopleResults.push({
+            key: `d-${p.id}-${dept.id}`,
+            name: p.name,
+            path: [div?.name, dept.name, '부서 직속'].filter(Boolean).join(' › '),
+            go: () => selectDepartment(dept.id),
+          })
+        })
+        if (teamRows.length === 0 && deptRows.length === 0) {
+          peopleResults.push({ key: `u-${p.id}`, name: p.name, path: '미지정 인원', go: selectUnassigned })
+        }
+      })
+  }
+  const peopleResultList = (
+    <ul aria-label="사람 검색 결과" className="divide-y divide-gray-100 dark:divide-zinc-700">
+      {peopleResults.map((r) => (
+        <li key={r.key}>
+          <button
+            onClick={() => {
+              r.go()
+              setSearch('')
+            }}
+            className="w-full px-4 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-zinc-700/50"
+          >
+            <span className="block text-sm font-medium text-gray-900 dark:text-zinc-100">{r.name}</span>
+            <span className="block text-xs text-gray-600 dark:text-zinc-400 truncate">{r.path}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+
   // 모바일은 트리 사이드바 대신 부문 select + 드릴다운 방식이라, 검색어가 있을 때는
   // 부문/부서/팀을 한 번에 훑어 탭 한 번으로 바로 이동할 수 있는 평탄화된 결과 목록을 보여준다.
   type MobileSearchResult =
@@ -703,7 +782,7 @@ export default function OrgPage() {
         .from('divisions')
         .insert({ name: modalInput.trim(), display_order: divisions.length })
       if (error) {
-        setMessage('부문 생성 실패: ' + error.message)
+        setMessage(friendlyError('부문을 만들지 못했어요.', error))
         return
       }
     }
@@ -714,7 +793,7 @@ export default function OrgPage() {
         .from('departments')
         .insert({ division_id: modal.divisionId, name: modalInput.trim() })
       if (error) {
-        setMessage('부서 생성 실패: ' + error.message)
+        setMessage(friendlyError('부서를 만들지 못했어요.', error))
         return
       }
     }
@@ -726,7 +805,7 @@ export default function OrgPage() {
         .from('teams')
         .insert({ name: modalInput.trim(), department_id: modal.departmentId, created_by: user.id })
       if (error) {
-        setMessage('팀 생성 실패: ' + error.message)
+        setMessage(friendlyError('팀을 만들지 못했어요.', error))
         return
       }
     }
@@ -755,7 +834,7 @@ export default function OrgPage() {
         .eq('id', target.id)
         .select('id')
       if (error) {
-        setMessage(`${target.label} 이름 변경 실패: ` + error.message)
+        setMessage(friendlyError(`${target.label} 이름을 바꾸지 못했어요.`, error))
         return
       }
       // 권한 정책(RLS)에 막히면 에러 없이 0행만 수정되므로, 성공으로 착각하지 않도록 따로 확인한다.
@@ -771,7 +850,7 @@ export default function OrgPage() {
         .update({ head_user_id: modalUserId || null, updated_at: new Date().toISOString() })
         .eq('id', modal.divisionId)
       if (error) {
-        setMessage('부문장 지정 실패: ' + error.message)
+        setMessage(friendlyError('부문장을 바꾸지 못했어요.', error))
         return
       }
     }
@@ -786,7 +865,7 @@ export default function OrgPage() {
         .update({ head_user_id: modalUserId || null, updated_at: new Date().toISOString() })
         .eq('id', modal.departmentId)
       if (error) {
-        setMessage('부장 지정 실패: ' + error.message)
+        setMessage(friendlyError('부장을 바꾸지 못했어요.', error))
         return
       }
 
@@ -877,11 +956,22 @@ export default function OrgPage() {
         { onConflict: `${idField},user_id` }
       )
       if (error) {
-        setMessage('권한 위임 실패: ' + error.message)
+        setMessage(friendlyError('권한을 위임하지 못했어요.', error))
         return
       }
     }
 
+    setDoneMessage(
+      modal.kind.startsWith('create')
+        ? `${modalInput.trim()}을(를) 만들었어요.`
+        : modal.kind.startsWith('rename')
+          ? `이름을 ${modalInput.trim()}(으)로 바꿨어요.`
+          : modal.kind === 'addApprover'
+            ? '권한을 위임했어요.'
+            : modalUserId
+              ? `${profileName(modalUserId)} 님으로 바꿨어요.`
+              : '공석으로 바꿨어요.'
+    )
     closeModal()
     fetchAll()
   }
@@ -898,6 +988,7 @@ export default function OrgPage() {
   const handleRemoveApprover = async (scope: ApproverScope, id: string) => {
     const { error } = await supabase.from(approverTableOf(scope)).delete().eq('id', id)
     if (error) return failAction('권한 위임을 해제하지 못했어요.', error)
+    setDoneMessage('권한 위임을 해제했어요.')
     fetchAll()
   }
 
@@ -1021,6 +1112,7 @@ export default function OrgPage() {
       : await supabase.from('department_memberships').insert({ department_id: assignTargetDept, user_id: userId })
     setSubmitting(false)
     if (error) return failAction('소속을 배정하지 못했어요.', error)
+    setDoneMessage(`${profileName(userId)} 님을 배정했어요.`)
     closeAssign()
     fetchAll()
   }
@@ -1035,6 +1127,7 @@ export default function OrgPage() {
   const handleUnassignFromTeam = async (teamId: string, userId: string) => {
     const { error } = await supabase.from('team_members').delete().eq('team_id', teamId).eq('user_id', userId)
     if (error) return failAction('팀에서 내보내지 못했어요.', error)
+    setDoneMessage(`${profileName(userId)} 님을 팀에서 내보냈어요.`)
     fetchAll()
   }
 
@@ -1073,6 +1166,7 @@ export default function OrgPage() {
     ])
     const error = firstError(...results)
     if (error) return failAction('부서에서 내보내지 못했어요. 일부만 반영됐을 수 있어요.', error)
+    setDoneMessage(`${profileName(userId)} 님을 부서에서 내보냈어요.`)
     fetchAll()
   }
 
@@ -1111,6 +1205,7 @@ export default function OrgPage() {
             .eq('department_id', fromDepartmentId)
             .eq('user_id', userId)
       if (deleteError) return failAction('새 소속에는 넣었지만 예전 소속을 정리하지 못했어요.', deleteError)
+      setDoneMessage(`${profileName(userId)} 님을 옮겼어요.`)
       closeMove()
       fetchAll()
     } finally {
@@ -1126,7 +1221,7 @@ export default function OrgPage() {
   const handleDeleteDivision = async (division: DivisionRow) => {
     const { error } = await supabase.from('divisions').delete().eq('id', division.id)
     if (error) {
-      setMessage('부문 삭제 실패: ' + error.message)
+      setActionError(friendlyError('부문을 삭제하지 못했어요.', error))
       return
     }
     setSelected((prev) => (prev?.type === 'division' && prev.id === division.id ? null : prev))
@@ -1159,7 +1254,7 @@ export default function OrgPage() {
   const handleDeleteTeam = async (team: TeamRow) => {
     const { error } = await supabase.from('teams').delete().eq('id', team.id)
     if (error) {
-      setMessage('팀 삭제 실패: ' + error.message)
+      setActionError(friendlyError('팀을 삭제하지 못했어요.', error))
       return
     }
     setOpenStructureItem((prev) => (prev === `team-${team.id}` ? null : prev))
@@ -1196,7 +1291,7 @@ export default function OrgPage() {
   const handleDeleteDepartment = async (department: DepartmentRow) => {
     const { error } = await supabase.from('departments').delete().eq('id', department.id)
     if (error) {
-      setMessage('부서 삭제 실패: ' + error.message)
+      setActionError(friendlyError('부서를 삭제하지 못했어요.', error))
       return
     }
     setSelected((prev) =>
@@ -1343,10 +1438,16 @@ export default function OrgPage() {
   const dimClass = (active: boolean) =>
     active ? '' : 'opacity-40 pointer-events-none select-none transition-opacity'
 
+  // 권한 확인 중에도 빈 화면 대신 제목과 뼈대를 보여 준다
   if (checking) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
-        <div className="max-w-2xl mx-auto" />
+        <div className="max-w-5xl mx-auto">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight mb-4 dark:text-white">조직 관리</h1>
+          <div className={`${PANEL_CLASS} p-4`}>
+            <SkeletonRows rows={5} label="조직 정보" />
+          </div>
+        </div>
       </div>
     )
   }
@@ -1397,7 +1498,7 @@ export default function OrgPage() {
             >
               <span className="text-sm font-medium dark:text-white truncate">{p.name}</span>
               {myDepts.length === 0 && leadTeams.length === 0 ? (
-                <span className="text-[11px] text-gray-500 dark:text-zinc-400 shrink-0">
+                <span className="text-xs text-gray-500 dark:text-zinc-400 shrink-0">
                   배정 권한 없음
                 </span>
               ) : assigningId === p.id ? (
@@ -1488,7 +1589,7 @@ export default function OrgPage() {
                 {menuOpenId === `div-${division.id}` && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-36 z-10"
+                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-44 z-10"
                   >
                     {hasTopAccess && (
                       <button
@@ -1498,7 +1599,7 @@ export default function OrgPage() {
                           // openModal이 입력값을 비우므로, 현재 이름을 채워서 바로 고칠 수 있게 한다.
                           setModalInput(division.name)
                         }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                       >
                         부문 이름 변경
                       </button>
@@ -1509,7 +1610,7 @@ export default function OrgPage() {
                           setMenuOpenId(null)
                           openModal({ kind: 'assignDivisionHead', divisionId: division.id })
                         }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                       >
                         부문장 변경
                       </button>
@@ -1517,7 +1618,7 @@ export default function OrgPage() {
                     {canManageThisDivision && deptList.length > 1 && (
                       <button
                         onClick={() => startReorderDepartments(division.id)}
-                        className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                       >
                         순서 변경
                       </button>
@@ -1528,7 +1629,7 @@ export default function OrgPage() {
                           setMenuOpenId(null)
                           confirmDeleteDivision(division)
                         }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 border-t border-gray-100 dark:border-zinc-700 mt-1"
                       >
                         부문 삭제
                       </button>
@@ -1624,12 +1725,14 @@ export default function OrgPage() {
               />
             </div>
             {canManageThisDivision && !reorder && (
-              <button
+              <Button
+                variant="tint"
+                fullWidth
+                className="mt-3"
                 onClick={() => openModal({ kind: 'createDepartment', divisionId: division.id })}
-                className="w-full mt-3 border border-dashed border-gray-200 dark:border-zinc-700 text-gray-500 dark:text-zinc-400 py-2.5 rounded-lg text-sm font-medium"
-              >
-                + 부서 생성
-              </button>
+                >
+                  + 부서 생성
+              </Button>
             )}
           </div>
         )}
@@ -1648,6 +1751,7 @@ export default function OrgPage() {
                   </span>
                   <MemberActionMenu
                     rowKey={headKey}
+                    name={profileName(division.head_user_id) ?? undefined}
                     openKey={openActionKey}
                     setOpenKey={setOpenActionKey}
                     movingKey={movingKey}
@@ -1737,10 +1841,11 @@ export default function OrgPage() {
                           <span className="text-sm font-medium dark:text-white truncate">
                             {headEntry.name}
                           </span>
-                          <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">부장</span>
+                          <Badge tone="info" className="shrink-0">부장</Badge>
                         </div>
                         <MemberActionMenu
                           rowKey={`div-direct-${department.id}-${headEntry.user_id}`}
+                          name={headEntry.name}
                           openKey={openActionKey}
                           setOpenKey={setOpenActionKey}
                           movingKey={movingKey}
@@ -1781,6 +1886,7 @@ export default function OrgPage() {
                         </span>
                         <MemberActionMenu
                           rowKey={`div-direct-${department.id}-${m.user_id}`}
+                          name={m.name}
                           openKey={openActionKey}
                           setOpenKey={setOpenActionKey}
                           movingKey={movingKey}
@@ -1816,11 +1922,12 @@ export default function OrgPage() {
                             {m.name}
                           </span>
                           {m.role === 'admin' && (
-                            <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">팀장</span>
+                            <Badge tone="info" className="shrink-0">팀장</Badge>
                           )}
                         </div>
                         <MemberActionMenu
                           rowKey={`div-team-${m.team_id}-${m.user_id}`}
+                          name={m.name}
                           openKey={openActionKey}
                           setOpenKey={setOpenActionKey}
                           movingKey={movingKey}
@@ -1849,7 +1956,7 @@ export default function OrgPage() {
                       </div>
                     ))}
                     {!headEntry && directs.length === 0 && teamMembersFlat.length === 0 && (
-                      <p className="text-[11px] text-gray-500 dark:text-zinc-400 py-2">
+                      <p className="text-xs text-gray-500 dark:text-zinc-400 py-2">
                         소속 인원 없음
                       </p>
                     )}
@@ -1866,18 +1973,15 @@ export default function OrgPage() {
                 부장과 같은 패턴으로 부문장도 결재권자를 위임할 수 있다. */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs text-gray-500 dark:text-zinc-400">
-                  권한 위임
-                </p>
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">권한 위임</h3>
                 {canManageThisDivision && (
-                  <button
-                    onClick={() =>
-                      openModal({ kind: 'addApprover', scope: 'division', targetId: division.id })
-                    }
-                    className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium"
-                  >
-                    + 권한 위임
-                  </button>
+                  <Button
+                    size="sm"
+                    variant="tint"
+                    onClick={() => openModal({ kind: 'addApprover', scope: 'division', targetId: division.id })}
+                    >
+                      + 권한 위임
+                  </Button>
                 )}
               </div>
               <div className="space-y-0.5">
@@ -1973,7 +2077,7 @@ export default function OrgPage() {
                 {menuOpenId === `dept-${department.id}` && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-36 z-10"
+                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-44 z-10"
                   >
                     {canManageThisDivision && (
                       <button
@@ -1982,7 +2086,7 @@ export default function OrgPage() {
                           openModal({ kind: 'renameDepartment', departmentId: department.id })
                           setModalInput(department.name)
                         }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                       >
                         부서 이름 변경
                       </button>
@@ -1993,7 +2097,7 @@ export default function OrgPage() {
                           setMenuOpenId(null)
                           openModal({ kind: 'assignDepartmentHead', departmentId: department.id })
                         }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                       >
                         부장 변경
                       </button>
@@ -2001,7 +2105,7 @@ export default function OrgPage() {
                     {canManageThisDept && deptTeams.length > 1 && (
                       <button
                         onClick={() => startReorderTeams(department.id)}
-                        className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                       >
                         팀 순서 변경
                       </button>
@@ -2012,7 +2116,7 @@ export default function OrgPage() {
                         1 && (
                         <button
                           onClick={() => startReorderDeptMembers(department.id)}
-                          className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                          className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                         >
                           구성원 순서 변경
                         </button>
@@ -2023,7 +2127,7 @@ export default function OrgPage() {
                           setMenuOpenId(null)
                           confirmDeleteDepartment(department)
                         }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                        className="w-full text-left min-h-9 px-3 py-2 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 border-t border-gray-100 dark:border-zinc-700 mt-1"
                       >
                         부서 삭제
                       </button>
@@ -2105,7 +2209,7 @@ export default function OrgPage() {
                           >
                             <span>{d.name}</span>
                             {d.user_id === department.head_user_id && (
-                              <span className="text-[11px] text-brand-600 dark:text-brand-400">부장</span>
+                              <Badge tone="info" className="shrink-0">부장</Badge>
                             )}
                           </div>
                         )
@@ -2167,12 +2271,14 @@ export default function OrgPage() {
             </div>
 
             {canManageThisDept && !reorder && (
-              <button
+              <Button
+                variant="tint"
+                fullWidth
+                className="mt-4"
                 onClick={() => openModal({ kind: 'createTeam', departmentId: department.id })}
-                className="w-full mt-4 border border-dashed border-gray-200 dark:border-zinc-700 text-gray-500 dark:text-zinc-400 py-2.5 rounded-lg text-sm font-medium"
-              >
-                + 팀 생성
-              </button>
+                >
+                  + 팀 생성
+              </Button>
             )}
           </div>
         )}
@@ -2244,11 +2350,12 @@ export default function OrgPage() {
                         >
                           {d.name}
                         </span>
-                        {isHead && <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">부장</span>}
+                        {isHead && <Badge tone="info" className="shrink-0">부장</Badge>}
                       </div>
                       {!isReorderingMembers && (
                         <MemberActionMenu
                           rowKey={rowKey}
+                          name={d.name}
                           openKey={openActionKey}
                           setOpenKey={setOpenActionKey}
                           movingKey={movingKey}
@@ -2354,12 +2461,13 @@ export default function OrgPage() {
                                 {m.name}
                               </span>
                               {m.role === 'admin' && (
-                                <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">팀장</span>
+                                <Badge tone="info" className="shrink-0">팀장</Badge>
                               )}
                             </div>
                             {!isReorderingMembers && (
                               <MemberActionMenu
                                 rowKey={rowKey}
+                                name={m.name}
                                 openKey={openActionKey}
                                 setOpenKey={setOpenActionKey}
                                 movingKey={movingKey}
@@ -2404,16 +2512,15 @@ export default function OrgPage() {
         {activeTab === 'permissions' && (
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-gray-500 dark:text-zinc-400">권한 위임</p>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">권한 위임</h3>
               {canManageThisDept && (
-                <button
-                  onClick={() =>
-                    openModal({ kind: 'addApprover', scope: 'department', targetId: department.id })
-                  }
-                  className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium"
-                >
-                  + 권한 위임
-                </button>
+                <Button
+                  size="sm"
+                  variant="tint"
+                  onClick={() => openModal({ kind: 'addApprover', scope: 'department', targetId: department.id })}
+                  >
+                    + 권한 위임
+                </Button>
               )}
             </div>
             <div className="space-y-0.5">
@@ -2507,7 +2614,7 @@ export default function OrgPage() {
                 {menuOpenId === `team-${team.id}` && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-36 z-10"
+                    className="absolute right-0 top-9 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 w-44 z-10"
                   >
                     <button
                       onClick={() => {
@@ -2516,7 +2623,7 @@ export default function OrgPage() {
                         // openModal이 입력값을 비우므로, 현재 이름을 채워서 바로 고칠 수 있게 한다.
                         setModalInput(team.name)
                       }}
-                      className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                      className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                     >
                       팀 이름 변경
                     </button>
@@ -2529,7 +2636,7 @@ export default function OrgPage() {
                           departmentId: department.id,
                         })
                       }}
-                      className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                      className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                     >
                       팀장 변경
                     </button>
@@ -2538,7 +2645,7 @@ export default function OrgPage() {
                         setMenuOpenId(null)
                         confirmDeleteTeam(team)
                       }}
-                      className="w-full text-left px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                      className="w-full text-left min-h-9 px-3 py-2 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 border-t border-gray-100 dark:border-zinc-700 mt-1"
                     >
                       팀 삭제
                     </button>
@@ -2574,12 +2681,13 @@ export default function OrgPage() {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-sm text-gray-600 dark:text-zinc-300 truncate">{m.name}</span>
                     {m.role === 'admin' && (
-                      <span className="text-[11px] text-brand-600 dark:text-brand-400 shrink-0">팀장</span>
+                      <Badge tone="info" className="shrink-0">팀장</Badge>
                     )}
                   </div>
                   {canManageThisTeam && (
                     <MemberActionMenu
                       rowKey={key}
+                      name={m.name}
                       openKey={openActionKey}
                       setOpenKey={setOpenActionKey}
                       movingKey={movingKey}
@@ -2614,16 +2722,15 @@ export default function OrgPage() {
                 팀원들이 결재를 올릴 때 결재권자로 팀장을 선택할 수 있는 것과 짝이 되는 관리 화면. */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs text-gray-500 dark:text-zinc-400">권한 위임</p>
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">권한 위임</h3>
                 {canManageThisTeam && (
-                  <button
-                    onClick={() =>
-                      openModal({ kind: 'addApprover', scope: 'team', targetId: team.id })
-                    }
-                    className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium"
-                  >
-                    + 권한 위임
-                  </button>
+                  <Button
+                    size="sm"
+                    variant="tint"
+                    onClick={() => openModal({ kind: 'addApprover', scope: 'team', targetId: team.id })}
+                    >
+                      + 권한 위임
+                  </Button>
                 )}
               </div>
               <div className="space-y-0.5">
@@ -2660,7 +2767,7 @@ export default function OrgPage() {
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2 mb-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight dark:text-white">조직 관리</h1>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight dark:text-white">조직 관리</h1>
             </div>
             {hasTopAccess && (
               <Button
@@ -2683,8 +2790,8 @@ export default function OrgPage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="부문, 부서, 팀 검색"
-                aria-label="부문, 부서, 팀 검색"
+                placeholder="부문, 부서, 팀, 이름 검색"
+                aria-label="부문, 부서, 팀, 이름 검색"
                 className={`w-full min-h-10 pl-8 pr-3 py-2 text-base sm:text-sm ${FIELD_SKIN}`}
               />
             </div>
@@ -2715,7 +2822,7 @@ export default function OrgPage() {
                         setMenuOpenId(menuOpenId === 'org-tree' ? null : 'org-tree')
                       }}
                       className="text-gray-500 dark:text-zinc-400 px-1.5 py-0.5"
-                      aria-label="더보기"
+                      aria-label="조직 구조 메뉴"
                     >
                       ⋮
                     </button>
@@ -2726,7 +2833,7 @@ export default function OrgPage() {
                       >
                         <button
                           onClick={startReorderDivisions}
-                          className="w-full text-left px-3 py-1.5 text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                          className="w-full text-left min-h-9 px-3 py-2 text-sm text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
                         >
                           순서 변경
                         </button>
@@ -2764,7 +2871,7 @@ export default function OrgPage() {
                         <span className="text-sm font-medium dark:text-white truncate">
                           {division.name}
                         </span>
-                        <span className="text-[11px] text-gray-500 dark:text-zinc-400 shrink-0">
+                        <span className="text-xs text-gray-500 dark:text-zinc-400 shrink-0">
                           {headcountOfDivision(division.id)}
                         </span>
                       </div>
@@ -2777,6 +2884,12 @@ export default function OrgPage() {
                     <p className="px-4 py-6 text-center text-xs text-gray-500 dark:text-zinc-400">
                       등록된 부문이 없어요.
                     </p>
+                  )}
+                  {peopleResults.length > 0 && (
+                    <div className="mb-2 border-b border-gray-100 pb-2 dark:border-zinc-700">
+                      <p className="px-4 pb-1 text-xs font-medium text-gray-600 dark:text-zinc-400">사람</p>
+                      {peopleResultList}
+                    </div>
                   )}
                   {visibleDivisions.map((division) => {
                     const isSelected = selected?.type === 'division' && selected.id === division.id
@@ -2845,7 +2958,7 @@ export default function OrgPage() {
                     )
                   })}
               {/* 검색어가 있을 때만 "검색 결과 없음"이다(조직이 비었거나 조회가 실패했을 때 함께 뜨지 않게) */}
-              {searchTerm && visibleDivisions.length === 0 && (
+              {searchTerm && visibleDivisions.length === 0 && peopleResults.length === 0 && (
                 <p className="px-4 py-6 text-center text-xs text-gray-500 dark:text-zinc-400">
                   검색 결과가 없어요.
                 </p>
@@ -2907,10 +3020,13 @@ export default function OrgPage() {
             /* 검색 중에는 select+드릴다운 대신, 부문/부서/팀을 가리지 않고 매칭된 항목을
                평탄한 목록으로 보여준다. 탭하면 바로 해당 상세로 이동한다. */
             <div className={`${PANEL_CLASS} divide-y divide-gray-100 dark:divide-zinc-700 overflow-hidden`}>
+              {peopleResults.length > 0 && peopleResultList}
               {mobileSearchResults.length === 0 ? (
+                peopleResults.length > 0 ? null : (
                 <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-8">
                   검색 결과가 없어요.
                 </p>
+                )
               ) : (
                 mobileSearchResults.map((r, i) => (
                   <button
@@ -3028,16 +3144,16 @@ export default function OrgPage() {
             className="bg-white dark:bg-zinc-800 rounded-xl shadow-xl animate-dialog-in p-6 sm:p-7 w-full max-w-md outline-none"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 id={modalTitleId} className="font-semibold text-base mb-5 dark:text-white">
+            <h3 id={modalTitleId} className="font-semibold text-lg mb-5 text-gray-900 dark:text-white">
               {modal.kind === 'createDivision' && '부문 생성'}
               {modal.kind === 'createDepartment' && '부서 생성'}
               {modal.kind === 'createTeam' && '팀 생성'}
               {modal.kind === 'renameDivision' && '부문 이름 변경'}
               {modal.kind === 'renameDepartment' && '부서 이름 변경'}
               {modal.kind === 'renameTeam' && '팀 이름 변경'}
-              {modal.kind === 'assignDivisionHead' && '부문장 지정'}
-              {modal.kind === 'assignDepartmentHead' && '부장 지정'}
-              {modal.kind === 'assignTeamHead' && '팀장 지정'}
+              {modal.kind === 'assignDivisionHead' && '부문장 변경'}
+              {modal.kind === 'assignDepartmentHead' && '부장 변경'}
+              {modal.kind === 'assignTeamHead' && '팀장 변경'}
               {modal.kind === 'addApprover' && '권한 위임'}
             </h3>
 
@@ -3048,16 +3164,23 @@ export default function OrgPage() {
                 modal.kind === 'renameDivision' ||
                 modal.kind === 'renameDepartment' ||
                 modal.kind === 'renameTeam') && (
-                <input
-                  autoFocus
-                  value={modalInput}
-                  onChange={(e) => setModalInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) submitModal()
-                  }}
-                  placeholder="이름 입력"
-                  className={`w-full ${FIELD_CLASS}`}
-                />
+                <div>
+                  <label htmlFor="org-modal-name" className={FIELD_LABEL_CLASS}>
+                    {modal.kind.endsWith('Division') ? '부문 이름' : modal.kind.endsWith('Department') ? '부서 이름' : '팀 이름'}
+                  </label>
+                  <input
+                    id="org-modal-name"
+                    autoFocus
+                    value={modalInput}
+                    onChange={(e) => setModalInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) submitModal()
+                    }}
+                    aria-invalid={message ? true : undefined}
+                    aria-describedby={message ? 'org-modal-error' : undefined}
+                    className={`mt-1.5 w-full ${FIELD_CLASS}`}
+                  />
+                </div>
               )}
 
               {(modal.kind === 'assignDivisionHead' ||
@@ -3066,6 +3189,7 @@ export default function OrgPage() {
                 <select
                   value={modalUserId}
                   onChange={(e) => setModalUserId(e.target.value)}
+                  aria-label={modal.kind === 'assignDivisionHead' ? '새 부문장' : modal.kind === 'assignDepartmentHead' ? '새 부장' : '새 팀장'}
                   className={`w-full ${FIELD_CLASS}`}
                 >
                   <option value="">공석으로</option>
@@ -3124,6 +3248,7 @@ export default function OrgPage() {
                             }
                       )
                     }}
+                    aria-label="위임할 사람"
                     className={`w-full ${FIELD_CLASS}`}
                   >
                     <option value="">위임할 사람 선택</option>
@@ -3163,7 +3288,11 @@ export default function OrgPage() {
                 </>
               )}
 
-              {message && <p className="text-xs text-red-600 dark:text-red-400">{message}</p>}
+              {message && (
+                <p id="org-modal-error" role="alert" className="text-sm text-red-600 dark:text-red-400">
+                  {message}
+                </p>
+              )}
             </div>
 
             <div className="flex gap-3 mt-7">
@@ -3176,6 +3305,16 @@ export default function OrgPage() {
                   modal.kind === 'assignDepartmentHead' ||
                   modal.kind === 'assignTeamHead'
                 const unchanged = isHeadModal && modalUserId === currentHeadOf(modal)
+                const isNameModal = /^(create|rename)/.test(modal.kind)
+                // 이름을 비운 채 누르면 아무 반응이 없었다. 비어 있으면 버튼을 잠근다.
+                const emptyName = isNameModal && !modalInput.trim()
+                const actionLabel = modal.kind.startsWith('create')
+                  ? '만들기'
+                  : modal.kind.startsWith('rename')
+                    ? '이름 바꾸기'
+                    : modal.kind === 'addApprover'
+                      ? '위임하기'
+                      : '변경하기'
                 // 공석으로 바꾸는 건 지금 조직장을 해임하는 일이라 위험 버튼으로 구분한다
                 const vacating = isHeadModal && !modalUserId && !unchanged
                 return (
@@ -3183,9 +3322,9 @@ export default function OrgPage() {
                     className="flex-1"
                     variant={vacating ? 'danger' : 'primary'}
                     onClick={submitModal}
-                    disabled={unchanged || submitting}
+                    disabled={unchanged || emptyName || submitting}
                   >
-                    {submitting ? '처리 중...' : vacating ? '공석으로 두기' : unchanged ? '변경 없음' : '확인'}
+                    {submitting ? '처리 중...' : vacating ? '공석으로 두기' : unchanged ? '변경 없음' : actionLabel}
                   </Button>
                 )
               })()}
@@ -3194,21 +3333,8 @@ export default function OrgPage() {
         </div>
       )}
 
-      {actionError && (
-        <div role="alert" className="fixed inset-x-0 bottom-24 md:bottom-6 z-40 flex justify-center px-2">
-          <div className="flex max-w-md items-start gap-3 rounded-xl bg-gray-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-zinc-700">
-            <span className="break-keep">{actionError}</span>
-            <button
-              type="button"
-              onClick={() => setActionError(null)}
-              aria-label="알림 닫기"
-              className="relative shrink-0 rounded text-gray-300 hover:text-white before:absolute before:-inset-2.5 before:content-['']"
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
+      <Toast message={actionError} tone="error" onClose={() => setActionError(null)} />
+      <Toast message={actionError ? null : doneMessage} tone="success" onClose={() => setDoneMessage(null)} />
 
       <ConfirmDialog
         open={!!pendingConfirm}
@@ -3238,16 +3364,17 @@ const TREE_LEVEL_STYLE: Record<
     idle: 'text-gray-700 dark:text-zinc-200 font-medium',
     selected: 'text-brand-600 dark:text-brand-400 font-semibold',
   },
+  // 아래 단계도 14px를 유지하고 들여쓰기·굵기로만 단계를 나눈다(예전 13·12px 회색은 부서가 흐리게 읽혔다)
   1: {
     row: 'py-1.5',
-    text: 'text-[13px]',
-    idle: 'text-gray-500 dark:text-zinc-400',
+    text: 'text-sm',
+    idle: 'text-gray-700 dark:text-zinc-300',
     selected: 'text-brand-600 dark:text-brand-400 font-medium',
   },
   2: {
     row: 'py-1',
-    text: 'text-[12px]',
-    idle: 'text-gray-500 dark:text-zinc-400',
+    text: 'text-sm',
+    idle: 'text-gray-600 dark:text-zinc-400',
     selected: 'text-brand-600 dark:text-brand-400 font-medium',
   },
 }
@@ -3277,15 +3404,14 @@ function TreeRow({
   return (
     <button
       onClick={onClick}
+      aria-expanded={hasChildren ? open : undefined}
+      aria-current={selected ? 'true' : undefined}
       className={`w-full flex items-center gap-1 px-2 rounded-lg text-left min-w-0 ${style.row} ${
         selected ? 'bg-brand-50 dark:bg-brand-500/10' : 'hover:bg-gray-50 dark:hover:bg-zinc-700/50'
       }`}
     >
-      <span
-        className="w-4 shrink-0 text-center text-[11px] text-gray-500 dark:text-zinc-400"
-        aria-hidden
-      >
-        {hasChildren ? (open ? '▾' : '▸') : ''}
+      <span className="w-4 shrink-0 flex justify-center text-gray-500 dark:text-zinc-400" aria-hidden>
+        {hasChildren && (open ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
       </span>
       <span
         className={`flex-1 min-w-0 truncate ${style.text} ${selected ? style.selected : style.idle}`}
@@ -3293,7 +3419,10 @@ function TreeRow({
         {label}
       </span>
       {count !== undefined && (
-        <span className="text-[11px] text-gray-600 dark:text-zinc-400 shrink-0">{count}</span>
+        <span className="text-xs tabular-nums text-gray-600 dark:text-zinc-400 shrink-0">
+          {count}
+          <span className="sr-only">명</span>
+        </span>
       )}
     </button>
   )
@@ -3308,11 +3437,26 @@ function TabBar({
   active: string
   onChange: (key: string) => void
 }) {
+  // 탭 목록 표준 동작: 선택된 탭만 Tab으로 들어오고 좌우 화살표로 옮긴다
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = tabs.findIndex((t) => t.key === active)
+    const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : -1
+    if (next < 0) return
+    e.preventDefault()
+    const list = e.currentTarget
+    const key = tabs[next].key
+    onChange(key)
+    requestAnimationFrame(() => (list.querySelector(`[data-tab="${key}"]`) as HTMLElement | null)?.focus())
+  }
   return (
-    <div className="flex gap-4 border-b border-gray-200 dark:border-zinc-700 mb-4">
+    <div role="tablist" onKeyDown={onKeyDown} className="flex gap-4 border-b border-gray-200 dark:border-zinc-700 mt-4 mb-4">
       {tabs.map((t) => (
         <button
           key={t.key}
+          role="tab"
+          data-tab={t.key}
+          aria-selected={active === t.key}
+          tabIndex={active === t.key ? 0 : -1}
           onClick={() => onChange(t.key)}
           className={`pb-2 text-sm font-medium border-b-2 -mb-px transition ${
             active === t.key
@@ -3342,7 +3486,10 @@ function MemberActionMenu({
   onRemoveClick,
   canMove,
   canRemove,
+  name,
 }: {
+  /** 이 행 사람 이름. 메뉴 버튼 이름에 넣어 화면 낭독기가 "더보기"만 반복해 읽지 않게 한다. */
+  name?: string
   rowKey: string
   openKey: string | null
   setOpenKey: (v: string | null) => void
@@ -3360,24 +3507,37 @@ function MemberActionMenu({
   const isOpen = openKey === rowKey
   return (
     <div className="relative shrink-0">
+      {/* 보이는 크기는 작게 두고 누르는 영역만 넓힌다 */}
       <button
         onClick={() => setOpenKey(isOpen ? null : rowKey)}
-        className="w-6 h-6 flex items-center justify-center rounded text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-600 dark:hover:text-zinc-300 leading-none text-base"
-        aria-label="더보기"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && isOpen) setOpenKey(null)
+        }}
+        className="relative w-7 h-7 flex items-center justify-center rounded text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-600 dark:hover:text-zinc-300 leading-none text-base before:absolute before:-inset-1.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
+        aria-label={name ? `${name} 메뉴` : '구성원 메뉴'}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
       >
         ⋮
       </button>
       {isOpen && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpenKey(null)} />
-          <div className="absolute right-0 top-full mt-1 z-20 min-w-[92px] bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 flex flex-col">
+          <div
+            role="menu"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setOpenKey(null)
+            }}
+            className="absolute right-0 top-full mt-1 z-20 min-w-[112px] bg-white dark:bg-zinc-800 ring-1 ring-gray-200 dark:ring-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 flex flex-col"
+          >
             {canMove && (
               <button
                 onClick={() => {
                   setOpenKey(null)
                   onMoveClick?.()
                 }}
-                className="px-3 py-1.5 text-xs text-left text-brand-600 dark:text-brand-400 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                role="menuitem"
+                className="min-h-9 px-3 py-2 text-sm text-left text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700"
               >
                 이동
               </button>
@@ -3388,7 +3548,8 @@ function MemberActionMenu({
                   setOpenKey(null)
                   onRemoveClick?.()
                 }}
-                className="px-3 py-1.5 text-xs text-left text-red-600 dark:text-red-400 hover:bg-gray-50 dark:hover:bg-zinc-700"
+                role="menuitem"
+                className="min-h-9 px-3 py-2 text-sm text-left text-red-700 dark:text-red-400 hover:bg-gray-50 dark:hover:bg-zinc-700"
               >
                 내보내기
               </button>

@@ -189,7 +189,7 @@ export default function MyOrgEntryPage() {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
         <div className="max-w-2xl mx-auto">
-          <h1 className="text-2xl font-semibold tracking-tight mb-1 dark:text-white">내 소속</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight mb-1 dark:text-white">내 소속</h1>
           <p className="text-sm text-gray-500 dark:text-zinc-400 mb-6">
             총괄하시는 부문의 부서를 선택하면 해당 부서의 캘린더를 볼 수 있어요.
           </p>
@@ -218,7 +218,7 @@ export default function MyOrgEntryPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
-        <h1 className="text-2xl font-semibold tracking-tight mb-6 dark:text-white">내 소속</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight mb-3 sm:mb-6 dark:text-white">내 소속</h1>
         <div className={`${PANEL_CLASS} p-8 text-center`}>
           <p className="text-sm text-gray-500 dark:text-zinc-400">
             소속된 조직이 없어요.

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useConfirm } from '../../ui/useConfirm'
 import dayjs from 'dayjs'
 import Button from '../../ui/Button'
 import { RANK_LABELS, settlementMonthOf } from '../../../lib/settlement/domestic'
@@ -20,6 +21,8 @@ const keyOf = (v: { year: number; month: number }) => `${v.year}-${String(v.mont
 
 /** 직급별 숙박비(A/B)·일당. 적용 시작월 단위로 버전을 쌓아서, 단가를 바꿔도 지난 달 정산은 그대로 둔다. */
 export default function AdminRatesCard({ pricing, onChanged }: Props) {
+  // 브라우저 기본 확인창 대신 앱 확인창을 쓴다(다크 모드·문구·포커스가 다른 화면과 같게)
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const versions = useMemo(() => listRateVersions(pricing.rates), [pricing.rates])
   const current = useMemo(
     () => pickRateVersion(pricing.rates, settlementMonthOf(new Date())),
@@ -83,8 +86,17 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
   const setCell = (rank: number, field: 'a' | 'b' | 'allowance', value: string) =>
     setEdits((cur) => ({ ...cur, [`${rank}.${field}`]: value }))
 
-  const changeSelected = (value: string) => {
-    if (dirty && !window.confirm('저장하지 않은 변경이 있어요. 다른 단가표로 바꾸면 사라져요. 바꿀까요?')) return
+  const changeSelected = async (value: string) => {
+    if (
+      dirty &&
+      !(await confirm({
+        title: '저장하지 않은 변경이 있어요',
+        description: '다른 단가표로 바꾸면 입력한 값이 사라져요.',
+        confirmLabel: '바꾸기',
+        tone: 'danger',
+      }))
+    )
+      return
     setEdits({})
     setSelected(value)
   }
@@ -121,7 +133,15 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
 
   const remove = async () => {
     if (isNew) return
-    if (!window.confirm(`${target.year}년 ${target.month}월부터 적용하던 단가표를 삭제할까요?\n이 단가표가 적용되던 달은 이전 단가표로 계산돼요.`)) return
+    if (
+      !(await confirm({
+        title: `${target.year}년 ${target.month}월부터 적용하던 단가표를 삭제할까요?`,
+        description: '이 단가표가 적용되던 달은 이전 단가표로 계산돼요.',
+        confirmLabel: '삭제',
+        tone: 'danger',
+      }))
+    )
+      return
     setBusy(true)
     const result = await postPricingAction('deleteRates', target)
     setBusy(false)
@@ -178,7 +198,7 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
         )}
       </div>
       {isNew && (
-        <p className="text-[11px] text-gray-500 dark:text-zinc-400 -mt-1">
+        <p className="text-xs text-gray-500 dark:text-zinc-400 -mt-1">
           정산월 기준이에요. 예) 2027년 1월 = 2026.12.16~2027.1.15 정산분부터 적용. 값은 가장 최근
           단가표를 복사해서 시작해요.
         </p>
@@ -200,7 +220,7 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
               return (
                 <tr key={label}>
                   <td className="pr-2 py-1 whitespace-nowrap dark:text-zinc-200">
-                    {label} <span className="text-[10px] text-gray-500">({rank})</span>
+                    {label} <span className="text-xs text-gray-500">({rank})</span>
                   </td>
                   {(['a', 'b', 'allowance'] as const).map((field) => (
                     <td key={field} className="px-1 py-1">
@@ -210,6 +230,7 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
                         min={0}
                         value={cell(rank, field)}
                         onChange={(e) => setCell(rank, field, e.target.value)}
+                        aria-label={`${label} ${field === 'a' ? '숙박비 A' : field === 'b' ? '숙박비 B' : '일당'}`}
                         className={`${INPUT_CLS} min-w-[5.5rem]`}
                       />
                     </td>
@@ -220,12 +241,13 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+      <p className="text-xs text-gray-500 dark:text-zinc-400">
         일당은 숙박(A/B)이 있는 날에만 붙어요. 금액 단위는 원이에요.
       </p>
 
       <div className="flex items-center gap-2">
-        <Button size="sm" disabled={busy} onClick={save}>
+        {/* 바꾼 값이 있을 때만 주 버튼으로 강조한다(한 화면에 진한 버튼이 여러 개 서지 않게) */}
+        <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={busy} onClick={save}>
           {busy ? '저장 중...' : isNew ? '새 단가표 저장' : '변경 저장'}
         </Button>
         {!isNew && versions.length > 1 && (
@@ -238,16 +260,18 @@ export default function AdminRatesCard({ pricing, onChanged }: Props) {
             이 단가표 삭제
           </button>
         )}
+        {dirty && <span className="text-xs text-orange-700 dark:text-orange-400">저장하지 않은 변경이 있어요</span>}
       </div>
       {!isNew && (
-        <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+        <p className="text-xs text-gray-500 dark:text-zinc-400">
           기존 단가표를 고쳐 저장하면 그 단가표가 적용되는 모든 달의 금액이 바뀌어요. 지난 달은 그대로
           두려면 &lsquo;새 단가표 추가&rsquo;를 쓰세요.
         </p>
       )}
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-brand-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
+        <p role={message.ok ? 'status' : 'alert'} className={`text-xs ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
+      {confirmDialog}
     </section>
   )
 }

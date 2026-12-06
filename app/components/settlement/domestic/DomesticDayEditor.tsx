@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ArrowLeftRight } from 'lucide-react'
 import SegmentedControl from '../../ui/SegmentedControl'
+import Button from '../../ui/Button'
 import {
   TRANSPORT_MODES,
   allowanceAmount,
@@ -48,6 +49,7 @@ export default function DomesticDayEditor({
   onCopyPrev,
   onClear,
 }: Props) {
+  const copyHintId = useId()
   // 장소 칩을 눌렀을 때 채울 칸. 출발지를 채우면 자동으로 도착지로 넘어간다.
   const [target, setTarget] = useState<'from' | 'to'>('from')
   const set = (patch: Partial<TripDayEntry>) => onChange({ ...entry, ...patch })
@@ -76,7 +78,7 @@ export default function DomesticDayEditor({
     <div className="mt-2 rounded-lg bg-gray-50 dark:bg-zinc-900/40 border border-gray-200 dark:border-zinc-700 p-3 space-y-4">
       {/* 행선지 — 세 시트 공통 */}
       <div>
-        <SheetTitle no="📍" name="행선지" hint="세 시트 공통 · 한 번만 입력" />
+        <SheetTitle no="" name="행선지" hint="세 시트 공통 · 한 번만 입력" />
         <div className="flex items-end gap-2">
           <div className="flex-1 min-w-0">
             <label className={LABEL_CLS}>출발지</label>
@@ -120,7 +122,7 @@ export default function DomesticDayEditor({
         </datalist>
         {places.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 mt-2">
-            <span className="text-[11px] text-gray-500 dark:text-zinc-400">
+            <span className="text-xs text-gray-500 dark:text-zinc-400">
               {target === 'from' ? '출발지로' : '도착지로'}
             </span>
             {places.map((p) => (
@@ -171,7 +173,6 @@ export default function DomesticDayEditor({
                 })
               }
             >
-              {entry.modes.includes(m.key) ? '■ ' : '□ '}
               {m.label}
             </Chip>
           ))}
@@ -231,7 +232,7 @@ export default function DomesticDayEditor({
             }
           />
         </div>
-        <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1">
+        <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
           비워 두면 앞선 기록에서 이어서 계산해요. 운전주보에 적지 않은 주행 때문에 계기판이
           달라졌다면 그 다음 운행일에 새 값을 입력하세요. 그 날부터 다시 계산해요.
         </p>
@@ -261,34 +262,37 @@ export default function DomesticDayEditor({
               />
               {s.label}
               {entry.showRoute[s.key] === undefined && (
-                <span className="text-[10px] text-gray-500 dark:text-zinc-400">자동</span>
+                <span className="text-xs text-gray-500 dark:text-zinc-400">자동</span>
               )}
             </label>
           ))}
         </div>
-        <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1.5">
+        <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1.5">
           숙박이 있으면 출장여비, 교통비가 있으면 교통비, 주행거리가 있으면 운전주보에 자동으로 적혀요.
           {!hasRoute && ' (출발지/도착지가 비어 있으면 어느 시트에도 적히지 않아요)'}
         </p>
       </div>
 
       <div className="flex gap-2">
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="secondary"
           disabled={!canCopyPrev}
           onClick={onCopyPrev}
-          className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 dark:border-zinc-600 text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 disabled:opacity-40"
+          aria-describedby={canCopyPrev ? undefined : copyHintId}
         >
           전날 내용 복사
-        </button>
-        <button
-          type="button"
-          onClick={onClear}
-          className="text-xs px-3 py-1.5 rounded-lg text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/60"
-        >
+        </Button>
+        <Button size="sm" variant="danger-tint" onClick={onClear}>
           이 날 비우기
-        </button>
+        </Button>
       </div>
+      {/* 비활성일 때 왜 못 쓰는지 알려 준다 */}
+      {!canCopyPrev && (
+        <p id={copyHintId} className="text-xs text-gray-500 dark:text-zinc-400">
+          전날 입력이 없어 복사할 내용이 없어요.
+        </p>
+      )}
     </div>
   )
 }

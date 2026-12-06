@@ -1,12 +1,15 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Download, FileSpreadsheet, Loader2, UploadCloud } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, Loader2, UploadCloud } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 import { supabase } from '../lib/supabase'
 import { getSettlementPeriod } from '../lib/dates'
-import Button from '../components/ui/Button'
+import Button, { ICON_BUTTON_CLASS } from '../components/ui/Button'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import SectionHeader from '../components/ui/SectionHeader'
+import SkeletonRows from '../components/ui/SkeletonRows'
 import { FIELD_SKIN } from '../components/ui/field'
 import { PANEL_CLASS } from '../components/ui/Card'
 import LoadError from '../components/ui/LoadError'
@@ -69,6 +72,12 @@ export default function ReportPage() {
   // 엑셀 출력(서포트리스트/근무관리표) 관련 상태 — 한 번에 하나만 출력한다.
   const [exporting, setExporting] = useState<ExportKind | null>(null)
   const [exportMessage, setExportMessage] = useState('')
+  // 출력 성공 알림. 모바일 앱에서는 내려받기 표시가 잘 안 보여 여러 번 누르게 된다.
+  const [exportDone, setExportDone] = useState('')
+  // 이미 양식이 있을 때 새 파일로 교체하기 전에 묻는다(전 직원이 쓰는 양식이 끌어다 놓는 순간 바뀌었다)
+  const [pendingUpload, setPendingUpload] = useState<{ kind: ExportKind; file: File } | null>(null)
+  // 월을 빠르게 넘길 때 늦게 도착한 이전 달 응답이 현재 달 표를 덮지 않게 마지막 요청만 반영한다
+  const summaryRequestRef = useRef(0)
 
   // 출력 양식 업로드는 총괄 관리자/마스터만 볼 수 있다. (일반 사용자는 본인 데이터가 채워진 결과물만 받는다)
   const [canManageTemplate, setCanManageTemplate] = useState(false)
@@ -149,6 +158,7 @@ export default function ReportPage() {
     const config = EXPORT_CONFIG[kind]
     setExporting(kind)
     setExportMessage('')
+    setExportDone('')
     // 네트워크가 끊겨 fetch·blob이 예외를 던져도 버튼이 "만드는 중..."에 멈추지 않게 finally에서 푼다
     try {
       const res = await fetch(config.endpoint, {
@@ -176,6 +186,7 @@ export default function ReportPage() {
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
+      setExportDone(`${config.label} 파일을 내려받았어요.`)
     } catch (e) {
       console.error('엑셀 출력 실패', e)
       setExportMessage('출력하지 못했어요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.')
@@ -197,6 +208,7 @@ export default function ReportPage() {
   }, [user, periodStart, periodEnd])
 
   const fetchSummary = async () => {
+    const requestId = ++summaryRequestRef.current
     setLoading(true)
     const { data, error } = await supabase
       .from('work_log_matters')
@@ -207,6 +219,7 @@ export default function ReportPage() {
       .gte('work_logs.date', periodStart)
       .lte('work_logs.date', periodEnd)
 
+    if (requestId !== summaryRequestRef.current) return
     if (error) {
       console.error('리포트 조회 실패:', error.message)
       setSummary([])
@@ -237,8 +250,30 @@ export default function ReportPage() {
       diff,
       'month'
     )
-    setTargetYear(next.year())
-    setTargetMonth(next.month() + 1)
+    changePeriod(next.year(), next.month() + 1)
+  }
+
+  // 달을 바꾸면 이전 달의 출력 결과·오류 문구는 지운다
+  const changePeriod = (year: number, month: number) => {
+    setTargetYear(year)
+    setTargetMonth(month)
+    setExportMessage('')
+    setExportDone('')
+  }
+
+
+  // 이미 양식이 있으면 교체 확인을 거치고, 없으면 바로 올린다. 확장자는 끌어다 놓을 때도 검사한다.
+  const requestUpload = (kind: ExportKind, file: File) => {
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      setTemplateMessage({
+        kind,
+        text: '.xlsx 파일만 올릴 수 있어요. .xls는 Excel에서 "다른 이름으로 저장 → Excel 통합 문서(.xlsx)"로 바꿔 주세요.',
+        ok: false,
+      })
+      return
+    }
+    if (templateInfo[kind]) setPendingUpload({ kind, file })
+    else handleTemplateUpload(kind, file)
   }
 
   // 연도 선택지: 5년 전 ~ 내년. 12월에서 다음 달(내년 1월)로 넘길 수 있고, 그때 select에 해당 연도가
@@ -256,25 +291,21 @@ export default function ReportPage() {
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">리포트</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight dark:text-white">리포트</h1>
         </div>
 
         {/* 년/월 선택 */}
         <div className={`${PANEL_CLASS} p-4 mb-4`}>
           <div className="flex items-center justify-center gap-2">
-            <button
-              onClick={() => moveMonth(-1)}
-              aria-label="이전 달"
-              className="w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
-            >
-              ‹
+            <button onClick={() => moveMonth(-1)} aria-label="이전 달" className={ICON_BUTTON_CLASS}>
+              <ChevronLeft size={18} aria-hidden="true" />
             </button>
 
             <select
               aria-label="연도"
               value={targetYear}
-              onChange={(e) => setTargetYear(Number(e.target.value))}
-              className={`min-h-9 px-2.5 py-1.5 text-sm ${FIELD_SKIN}`}
+              onChange={(e) => changePeriod(Number(e.target.value), targetMonth)}
+              className={`min-h-10 px-2.5 py-1.5 text-base sm:text-sm ${FIELD_SKIN}`}
             >
               {yearOptions.map((y) => (
                 <option key={y} value={y}>
@@ -286,8 +317,8 @@ export default function ReportPage() {
             <select
               aria-label="월"
               value={targetMonth}
-              onChange={(e) => setTargetMonth(Number(e.target.value))}
-              className={`min-h-9 px-2.5 py-1.5 text-sm ${FIELD_SKIN}`}
+              onChange={(e) => changePeriod(targetYear, Number(e.target.value))}
+              className={`min-h-10 px-2.5 py-1.5 text-base sm:text-sm ${FIELD_SKIN}`}
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
@@ -296,16 +327,14 @@ export default function ReportPage() {
               ))}
             </select>
 
-            <button
-              onClick={() => moveMonth(1)}
-              aria-label="다음 달"
-              className="w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
-            >
-              ›
+            <button onClick={() => moveMonth(1)} aria-label="다음 달" className={ICON_BUTTON_CLASS}>
+              <ChevronRight size={18} aria-hidden="true" />
             </button>
           </div>
-          <p className="text-center text-xs text-gray-500 dark:text-zinc-400 mt-2">
-            {dayjs(periodStart).format('YYYY.MM.DD')} ~ {dayjs(periodEnd).format('YYYY.MM.DD')}
+          {/* "12월"은 달력의 12월이 아니라 정산월(전월 16일~당월 15일)이다. 출장 정산과 같은 "○월분"으로 부른다. */}
+          <p className="text-center text-xs text-gray-600 dark:text-zinc-400 mt-2">
+            <span className="font-medium">{targetMonth}월분</span> · {dayjs(periodStart).format('YYYY.M.D')} ~{' '}
+            {dayjs(periodEnd).format('YYYY.M.D')}
           </p>
 
           {/* 엑셀 출력 — 총괄 관리자가 올려둔 양식에 본인의 이 기간 기록을 채워 넣는다 */}
@@ -327,6 +356,11 @@ export default function ReportPage() {
               </Button>
             ))}
           </div>
+          {exportDone && (
+            <p role="status" className="text-xs text-green-700 dark:text-green-400 text-center mt-2">
+              {exportDone}
+            </p>
+          )}
           {exportMessage && (
             <p role="alert" className="text-xs text-red-600 dark:text-red-400 text-center mt-2">
               {exportMessage}
@@ -334,62 +368,11 @@ export default function ReportPage() {
           )}
         </div>
 
-        {/* 출력 양식 관리 (총괄 관리자/마스터 전용) */}
-        {canManageTemplate && (
-          <div className={`${PANEL_CLASS} p-4 mb-4`}>
-            <h2 className="font-semibold mb-1 dark:text-white">출력 양식 관리</h2>
-            <p className="text-xs text-gray-500 dark:text-zinc-400 mb-3">
-              출력에 쓰는 엑셀 양식(.xlsx)이에요. 새로 업로드하면 그 다음 출력부터 바로 최신 양식이
-              적용돼요.
-            </p>
-            <div className="divide-y dark:divide-zinc-700">
-              {EXPORT_KINDS.map((kind) => {
-                const info = templateInfo[kind]
-                return (
-                  <div key={kind} className="py-3 first:pt-0 last:pb-0">
-                    <p className="text-sm font-medium dark:text-zinc-200 mb-1">
-                      {EXPORT_CONFIG[kind].label} 양식
-                    </p>
-                    {info ? (
-                      <p className="text-xs text-gray-500 dark:text-zinc-400 mb-2">
-                        현재 양식: <span className="font-medium">{info.filename}</span>
-                        <br />
-                        {dayjs(info.uploadedAt).format('YYYY.MM.DD HH:mm')} · {info.uploadedBy} 업로드
-                      </p>
-                    ) : (
-                      <p className="text-xs text-gray-500 dark:text-zinc-400 mb-2">
-                        아직 업로드된 양식이 없어요.
-                      </p>
-                    )}
-                    <TemplateDropzone
-                      label={`${EXPORT_CONFIG[kind].label} 양식 파일 업로드`}
-                      uploading={uploadingTemplate === kind}
-                      disabled={uploadingTemplate !== null}
-                      onFile={(file) => handleTemplateUpload(kind, file)}
-                    />
-                    {templateMessage?.kind === kind && (
-                      <p
-                        role={templateMessage.ok ? 'status' : 'alert'}
-                        className={`text-xs mt-2 ${
-                          templateMessage.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                        }`}
-                      >
-                        {templateMessage.text}
-                      </p>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* 안건별 합계시간 */}
+        {/* 안건별 합계시간 — 화면의 핵심 데이터라 출력 바로 아래에 두고, 관리자용 양식 관리는 맨 아래로 내린다 */}
         <div className={`${PANEL_CLASS} p-4`}>
+          <SectionHeader className="mb-2">내 안건별 근무시간</SectionHeader>
           {loading ? (
-            <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-6">
-              불러오는 중...
-            </p>
+            <SkeletonRows rows={4} label="안건별 근무시간" />
           ) : summaryError ? (
             <LoadError message="안건별 시간을 불러오지 못했어요." onRetry={fetchSummary} />
           ) : summary.length === 0 ? (
@@ -398,6 +381,7 @@ export default function ReportPage() {
             </p>
           ) : (
             <table className="w-full text-sm">
+              <caption className="sr-only">{targetMonth}월분 내 안건별 근무시간</caption>
               <thead>
                 <tr className="border-b dark:border-zinc-700 text-left text-gray-500 dark:text-zinc-400">
                   <th className="py-2 font-medium">안건명</th>
@@ -425,7 +409,74 @@ export default function ReportPage() {
             </table>
           )}
         </div>
+
+        {/* 출력 양식 관리 (총괄 관리자/마스터 전용) */}
+        {canManageTemplate && (
+          <div className={`${PANEL_CLASS} p-4 mt-4`}>
+            <SectionHeader className="mb-1">출력 양식 관리</SectionHeader>
+            <p className="text-xs text-gray-500 dark:text-zinc-400 mb-3">
+              출력에 쓰는 엑셀 양식(.xlsx)이에요. 새로 업로드하면 그 다음 출력부터 바로 최신 양식이
+              적용돼요.
+            </p>
+            <div className="divide-y dark:divide-zinc-700">
+              {EXPORT_KINDS.map((kind) => {
+                const info = templateInfo[kind]
+                return (
+                  <div key={kind} className="py-3 first:pt-0 last:pb-0">
+                    <p className="text-sm font-medium dark:text-zinc-200 mb-1">
+                      {EXPORT_CONFIG[kind].label} 양식
+                    </p>
+                    {info ? (
+                      <p className="text-xs text-gray-500 dark:text-zinc-400 mb-2">
+                        현재 양식: <span className="font-medium">{info.filename}</span>
+                        <br />
+                        {dayjs(info.uploadedAt).format('YYYY.MM.DD HH:mm')} · {info.uploadedBy} 업로드
+                      </p>
+                    ) : (
+                      <p className="text-xs text-orange-700 dark:text-orange-400 mb-2">
+                        아직 업로드된 양식이 없어요. 업로드 전에는 이 엑셀을 출력할 수 없어요.
+                      </p>
+                    )}
+                    <TemplateDropzone
+                      label={`${EXPORT_CONFIG[kind].label} 양식 파일 업로드`}
+                      uploading={uploadingTemplate === kind}
+                      disabled={uploadingTemplate !== null}
+                      onFile={(file) => requestUpload(kind, file)}
+                    />
+                    {templateMessage?.kind === kind && (
+                      <p
+                        role={templateMessage.ok ? 'status' : 'alert'}
+                        className={`text-xs mt-2 ${
+                          templateMessage.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+                        }`}
+                      >
+                        {templateMessage.text}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
       </div>
+
+      <ConfirmDialog
+        open={!!pendingUpload}
+        title={pendingUpload ? `${EXPORT_CONFIG[pendingUpload.kind].label} 양식을 바꿀까요?` : ''}
+        description={
+          pendingUpload
+            ? `지금 양식(${templateInfo[pendingUpload.kind]?.filename ?? ''})이 ${pendingUpload.file.name}로 바뀌고, 다음 출력부터 모든 직원에게 적용돼요.`
+            : undefined
+        }
+        confirmLabel="양식 바꾸기"
+        onCancel={() => setPendingUpload(null)}
+        onConfirm={() => {
+          if (pendingUpload) handleTemplateUpload(pendingUpload.kind, pendingUpload.file)
+          setPendingUpload(null)
+        }}
+      />
     </div>
   )
 }

@@ -11,19 +11,39 @@ interface Props {
 
 /** 출장 정산 탭 (국내 / 해외 / 관리). 비활성 탭은 눌러도 반응하지 않고, 관리 탭은 관리자에게만 보인다. */
 export default function SettlementTabs({ value, onChange, isAdmin }: Props) {
+  const types = visibleSettlementTypes(isAdmin)
+  const enabled = types.filter((t) => t.enabled)
+  // 탭 목록 표준 키보드 동작: 선택된 탭만 Tab으로 들어오고, 좌우 화살표·Home·End로 옮긴다
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = enabled.findIndex((t) => t.key === value)
+    let next = -1
+    if (e.key === 'ArrowRight') next = (i + 1) % enabled.length
+    else if (e.key === 'ArrowLeft') next = (i - 1 + enabled.length) % enabled.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = enabled.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    const list = e.currentTarget
+    const key = enabled[next].key
+    onChange(key)
+    requestAnimationFrame(() => (list.querySelector(`[data-tab="${key}"]`) as HTMLElement | null)?.focus())
+  }
   return (
     <div
       role="tablist"
       aria-label="출장 정산 유형"
+      onKeyDown={onKeyDown}
       className="flex border-b border-gray-200 dark:border-zinc-700 mb-4"
     >
-      {visibleSettlementTypes(isAdmin).map((t) => {
+      {types.map((t) => {
         const active = value === t.key
         return (
           <button
             key={t.key}
             type="button"
             role="tab"
+            data-tab={t.key}
+            tabIndex={active ? 0 : -1}
             aria-selected={active}
             aria-disabled={!t.enabled}
             disabled={!t.enabled}
@@ -38,7 +58,7 @@ export default function SettlementTabs({ value, onChange, isAdmin }: Props) {
           >
             {t.label}
             {!t.enabled && (
-              <span className="ml-1.5 text-[10px] font-normal align-middle">준비 중</span>
+              <span className="ml-1.5 text-xs font-normal align-middle">준비 중</span>
             )}
           </button>
         )

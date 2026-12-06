@@ -110,10 +110,10 @@ export default function AdminTemplateCard() {
         {uploading ? '업로드 중...' : '새 양식 업로드 (.xlsx)'}
       </Button>
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-brand-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
+        <p role={message.ok ? 'status' : 'alert'} className={`text-xs ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
 
-      <ul className="text-[11px] text-gray-500 dark:text-zinc-400 space-y-0.5 list-disc pl-4">
+      <ul className="text-xs text-gray-500 dark:text-zinc-400 space-y-0.5 list-disc pl-4">
         <li>
           .xls 양식은 Excel에서 &lsquo;다른 이름으로 저장 → Excel 통합 문서(.xlsx)&rsquo;로 저장한 뒤 올려
           주세요.

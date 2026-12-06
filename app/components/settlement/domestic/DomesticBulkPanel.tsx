@@ -252,7 +252,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
       </div>
       {places.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-gray-500 dark:text-zinc-400">
+          <span className="text-xs text-gray-500 dark:text-zinc-400">
             {target === 'stay' ? '출발지로' : '도착지로'}
           </span>
           {places.map((p) => (

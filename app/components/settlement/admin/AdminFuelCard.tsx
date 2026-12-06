@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useConfirm } from '../../ui/useConfirm'
 import { X } from 'lucide-react'
 import Button from '../../ui/Button'
 import { settlementMonthOf } from '../../../lib/settlement/domestic'
@@ -26,6 +27,8 @@ const keyOf = (v: { year: number; month: number }) => `${v.year}-${String(v.mont
  * 추가한다. 각 정산월에는 그 달 이전에 시작한 가장 최근 단가가 적용되므로 지난 달 정산은 바뀌지 않는다.
  */
 export default function AdminFuelCard({ pricing, onChanged }: Props) {
+  // 브라우저 기본 확인창 대신 앱 확인창을 쓴다(다크 모드·문구·포커스가 다른 화면과 같게)
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const versions = useMemo(() => listFuelVersions(pricing.fuelPrices), [pricing.fuelPrices])
   const thisMonth = useMemo(() => settlementMonthOf(new Date()), [])
   const current = useMemo(
@@ -88,8 +91,17 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
     setSelected(fallback ? keyOf(fallback) : 'new')
   }, [versions, current, selected])
 
-  const changeSelected = (value: string) => {
-    if (dirty && !window.confirm('저장하지 않은 변경이 있어요. 다른 단가표로 바꾸면 사라져요. 바꿀까요?')) return
+  const changeSelected = async (value: string) => {
+    if (
+      dirty &&
+      !(await confirm({
+        title: '저장하지 않은 변경이 있어요',
+        description: '다른 단가표로 바꾸면 입력한 값이 사라져요.',
+        confirmLabel: '바꾸기',
+        tone: 'danger',
+      }))
+    )
+      return
     setEdits({})
     setSelected(value)
   }
@@ -142,9 +154,12 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
   const removeVersion = async () => {
     if (isNew) return
     if (
-      !window.confirm(
-        `${target.year}년 ${target.month}월부터 적용하던 유류 단가표를 삭제할까요?\n이 단가표가 적용되던 달은 이전 단가표로 계산돼요.`
-      )
+      !(await confirm({
+        title: `${target.year}년 ${target.month}월부터 적용하던 유류 단가표를 삭제할까요?`,
+        description: '이 단가표가 적용되던 달은 이전 단가표로 계산돼요.',
+        confirmLabel: '삭제',
+        tone: 'danger',
+      }))
     )
       return
     setBusy(true)
@@ -179,9 +194,13 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
 
   const removeType = async (id: string, label: string) => {
     if (
-      !window.confirm(
-        `"${label}" 차종을 삭제할까요?\n이 차종의 유류 단가도 함께 삭제돼요. 이미 이 차종으로 저장된 정산은 당시 단가가 직접 입력 값으로 남아서 금액은 그대로예요.`
-      )
+      !(await confirm({
+        title: `"${label}" 차종을 삭제할까요?`,
+        description:
+          '이 차종의 유류 단가도 함께 삭제돼요. 이미 이 차종으로 저장된 정산은 당시 단가가 직접 입력 값으로 남아서 금액은 그대로예요.',
+        confirmLabel: '삭제',
+        tone: 'danger',
+      }))
     )
       return
     setBusy(true)
@@ -258,7 +277,7 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
         )}
       </div>
       {isNew && (
-        <p className="text-[11px] text-gray-500 dark:text-zinc-400 -mt-1">
+        <p className="text-xs text-gray-500 dark:text-zinc-400 -mt-1">
           정산월 기준이에요. 예) 2027년 1월 = 2026.12.16~2027.1.15 정산분부터 적용. 값은 그 시점에
           적용되던 단가를 복사해서 시작해요.
         </p>
@@ -281,13 +300,14 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
                     min={0}
                     value={valueOf(v.id)}
                     placeholder="미입력"
+                    aria-label={`${v.label} km당 유류 단가`}
                     onChange={(e) => {
                       const value = e.target.value
                       setEdits((cur) => ({ ...cur, [v.id]: value }))
                     }}
                     className={`${INPUT_CLS} pr-9`}
                   />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-500 pointer-events-none">
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none">
                     원/km
                   </span>
                 </div>
@@ -308,7 +328,12 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
       )}
 
       <div className="flex items-center gap-2">
-        <Button size="sm" disabled={busy || pricing.vehicleTypes.length === 0} onClick={save}>
+        <Button
+          size="sm"
+          variant={dirty ? 'primary' : 'secondary'}
+          disabled={busy || pricing.vehicleTypes.length === 0}
+          onClick={save}
+        >
           {busy ? '저장 중...' : isNew ? '새 단가표 저장' : '변경 저장'}
         </Button>
         {!isNew && versions.length > 1 && (
@@ -321,19 +346,20 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
             이 단가표 삭제
           </button>
         )}
-        {dirty && <span className="text-[11px] text-orange-700 dark:text-orange-400">저장하지 않은 변경이 있어요</span>}
+        {dirty && <span className="text-xs text-orange-700 dark:text-orange-400">저장하지 않은 변경이 있어요</span>}
       </div>
       {!isNew && (
-        <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+        <p className="text-xs text-gray-500 dark:text-zinc-400">
           기존 단가표를 고쳐 저장하면 그 단가표가 적용되는 모든 달의 금액이 바뀌어요. 지난 달은
           그대로 두려면 &lsquo;새 단가표 추가&rsquo;를 쓰세요.
         </p>
       )}
 
       <div className="border-t border-gray-100 dark:border-zinc-700 pt-3">
-        <label className={LABEL_CLS}>차종 추가</label>
+        <label htmlFor="new-vehicle-type" className={LABEL_CLS}>차종 추가</label>
         <div className="flex gap-2">
           <input
+            id="new-vehicle-type"
             type="text"
             value={newLabel}
             maxLength={50}
@@ -341,15 +367,16 @@ export default function AdminFuelCard({ pricing, onChanged }: Props) {
             placeholder="예) 하이브리드 1990cc 미만"
             className={INPUT_CLS}
           />
-          <Button size="sm" variant="tint" disabled={busy || !newLabel.trim()} onClick={addType}>
+          <Button size="sm" variant="tint" disabled={busy || !newLabel.trim()} onClick={addType} className="shrink-0 whitespace-nowrap">
             추가
           </Button>
         </div>
       </div>
 
       {message && (
-        <p className={`text-xs ${message.ok ? 'text-brand-600' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
+        <p role={message.ok ? 'status' : 'alert'} className={`text-xs ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{message.text}</p>
       )}
+      {confirmDialog}
     </section>
   )
 }

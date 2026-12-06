@@ -3,12 +3,21 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRouter } from 'next/navigation'
+import dayjs from 'dayjs'
+import 'dayjs/locale/ko'
+import { Copy } from 'lucide-react'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
+import Badge from '../components/ui/Badge'
+import Toast, { type ToastTone } from '../components/ui/Toast'
 import { FIELD_CLASS } from '../components/ui/field'
 import { PANEL_CLASS } from '../components/ui/Card'
 import LoadError from '../components/ui/LoadError'
 import SkeletonRows from '../components/ui/SkeletonRows'
+import { useDialogA11y } from '../components/ui/useDialogA11y'
+
+// 화면에 보이는 이름. 이름이 없으면 이메일을 쓴다.
+const displayName = (profile: any) => profile.name || profile.email
 
 export default function AdminPage() {
   const router = useRouter()
@@ -23,11 +32,22 @@ export default function AdminPage() {
   } | null>(null)
   const [profiles, setProfiles] = useState<any[]>([])
   const [generalAdminIds, setGeneralAdminIds] = useState<Set<string>>(new Set())
-  const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState('')
+  // 처리 중인 회원 id. 그 회원의 버튼을 잠가 연타로 두 번 실행되지 않게 한다(비밀번호 초기화가 두 번 되면
+  // 처음 받은 임시 비밀번호가 무효가 된다).
+  const [busyId, setBusyId] = useState<string | null>(null)
+  // 결과 알림. 예전에는 화면 맨 위의 보라 배너 하나로 성공과 실패를 같은 색으로 보여 줘서, 아래쪽에서 한 일의
+  // 결과가 화면 밖에 떴고 화면 낭독기에도 읽히지 않았다.
+  const [toast, setToast] = useState<{ text: string; tone: ToastTone } | null>(null)
+  const notify = (text: string, tone: ToastTone = 'success') => setToast({ text, tone })
+  // 비밀번호 초기화 결과. 누구의 임시 비밀번호인지와 복사 버튼을 함께 보여 주고, 닫으면 지운다.
+  const [tempPassword, setTempPassword] = useState<{ name: string; password: string } | null>(null)
+  const [copied, setCopied] = useState(false)
   const [holidays, setHolidays] = useState<any[]>([])
   const [newHolidayDate, setNewHolidayDate] = useState('')
   const [newHolidayName, setNewHolidayName] = useState('')
+  // 공휴일 입력 검증 문구는 입력칸 바로 아래에 둔다(예전에는 화면 맨 위에 떠서 모바일에서 보이지 않았다)
+  const [holidayError, setHolidayError] = useState('')
+  const [addingHoliday, setAddingHoliday] = useState(false)
   const [testEmail, setTestEmail] = useState('')
   const [testName, setTestName] = useState('')
   const [creatingTestUser, setCreatingTestUser] = useState(false)
@@ -36,6 +56,12 @@ export default function AdminPage() {
   // 조회 중·실패를 "0명"·"공휴일 없음"과 구분한다
   const [profilesStatus, setProfilesStatus] = useState<'loading' | 'error' | 'ready'>('loading')
   const [holidaysStatus, setHolidaysStatus] = useState<'loading' | 'error' | 'ready'>('loading')
+
+  const closeTempPassword = () => {
+    setTempPassword(null)
+    setCopied(false)
+  }
+  const tempPasswordRef = useDialogA11y(!!tempPassword, closeTempPassword)
 
   useEffect(() => {
     const getUser = async () => {
@@ -67,10 +93,7 @@ export default function AdminPage() {
 
   const fetchProfiles = async () => {
     const [{ data, error }, { data: generalAdminRows, error: adminError }] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('id, email, name, is_master, total_vacation')
-        .order('email', { ascending: true }),
+      supabase.from('profiles').select('id, email, name, is_master, total_vacation'),
       supabase.from('general_admins').select('user_id'),
     ])
     if (error || adminError) {
@@ -79,7 +102,8 @@ export default function AdminPage() {
       return
     }
     setGeneralAdminIds(new Set((generalAdminRows || []).map((r: any) => r.user_id)))
-    setProfiles(data || [])
+    // 사람을 찾을 때는 이메일보다 이름으로 찾으므로 이름순으로 둔다
+    setProfiles([...(data || [])].sort((a, b) => displayName(a).localeCompare(displayName(b), 'ko')))
     setProfilesStatus('ready')
   }
   const fetchHolidays = async () => {
@@ -95,41 +119,44 @@ export default function AdminPage() {
     setHolidays(data || [])
     setHolidaysStatus('ready')
   }
-  const handleDelete = async (profile: any) => {
-    if (profile.is_master) {
-      setMessage('마스터 계정은 삭제할 수 없어요.')
-      return
-    }
-    setLoading(true)
 
+  // 관리자 API 호출. 서버 오류는 JSON이 아닐 수 있어(HTML 500 등) 파싱 실패도 받아 낸다.
+  const postAdmin = async (path: string, body: unknown) => {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`)
+    return data
+  }
+
+  const handleDelete = async (profile: any) => {
+    setBusyId(profile.id)
     // work_logs/vacations/remote_works/commute_plans/team_members/team_requests는
     // profiles(id)를 ON DELETE CASCADE로 참조하므로 /api/admin/delete-user가
     // profiles를 지우면 함께 정리된다. 여기서 미리 하나씩 지울 필요가 없다.
-    const res = await fetch('/api/admin/delete-user', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: profile.id }),
-    })
-    const data = await res.json()
-
-    if (!res.ok || data.error) {
-      setMessage('삭제 실패: ' + (data.error || '알 수 없는 오류'))
-    } else {
-      setMessage(`${profile.name || profile.email} 회원이 탈퇴됐어요.`)
+    try {
+      await postAdmin('/api/admin/delete-user', { userId: profile.id })
+      notify(`${displayName(profile)} 님을 탈퇴시켰어요.`)
       fetchProfiles()
+    } catch (e) {
+      console.error('회원 탈퇴 실패', e)
+      notify('탈퇴시키지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+    } finally {
+      setBusyId(null)
     }
-
-    setLoading(false)
   }
 
   const confirmDelete = (profile: any) => {
     if (profile.is_master) {
-      setMessage('마스터 계정은 삭제할 수 없어요.')
+      notify('마스터 계정은 탈퇴시킬 수 없어요.', 'error')
       return
     }
     setPendingConfirm({
-      title: `"${profile.name || profile.email}" 회원을 강제 탈퇴시킬까요?`,
-      description: '모든 데이터가 삭제되며 복구할 수 없어요.',
+      title: `${displayName(profile)} 님을 강제 탈퇴시킬까요?`,
+      description: '근무기록·휴가·원격근무 기록까지 모두 삭제되며 복구할 수 없어요.',
       confirmLabel: '탈퇴시키기',
       tone: 'danger',
       onConfirm: () => {
@@ -140,23 +167,25 @@ export default function AdminPage() {
   }
 
   const handleToggleMaster = async (profile: any) => {
+    setBusyId(profile.id)
     const { error } = await supabase.from('profiles').update({ is_master: !profile.is_master }).eq('id', profile.id)
+    setBusyId(null)
     if (error) {
       console.error('마스터 권한 변경 실패', error)
-      setMessage('마스터 권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.')
+      notify('마스터 권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
       return
     }
-    setMessage(`${profile.name || profile.email} 님을 ${profile.is_master ? '마스터에서 해제했어요.' : '마스터로 지정했어요.'}`)
+    notify(`${displayName(profile)} 님을 ${profile.is_master ? '마스터에서 해제했어요.' : '마스터로 지정했어요.'}`)
     fetchProfiles()
   }
 
   // 마스터는 회원 탈퇴·비밀번호 초기화까지 할 수 있는 최고 권한이라, 한 번 잘못 눌러 바뀌지 않게 확인을 거친다
   const confirmToggleMaster = (profile: any) => {
     if (profile.id === user?.id) {
-      setMessage('본인의 마스터 권한은 변경할 수 없어요.')
+      notify('본인의 마스터 권한은 바꿀 수 없어요.', 'error')
       return
     }
-    const name = profile.name || profile.email
+    const name = displayName(profile)
     setPendingConfirm(
       profile.is_master
         ? {
@@ -183,7 +212,7 @@ export default function AdminPage() {
 
   // 총괄 관리자는 전 조직의 결재·대시보드를 볼 수 있어 마스터와 같은 방식으로 확인한다
   const confirmToggleGeneralAdmin = (profile: any) => {
-    const name = profile.name || profile.email
+    const name = displayName(profile)
     const isCurrent = generalAdminIds.has(profile.id)
     setPendingConfirm({
       title: isCurrent ? `${name} 님을 총괄 관리자에서 해제할까요?` : `${name} 님을 총괄 관리자로 지정할까요?`,
@@ -201,71 +230,62 @@ export default function AdminPage() {
 
   const handleToggleGeneralAdmin = async (profile: any) => {
     const isCurrentlyGeneralAdmin = generalAdminIds.has(profile.id)
-    if (isCurrentlyGeneralAdmin) {
-      const { error } = await supabase.from('general_admins').delete().eq('user_id', profile.id)
-      if (error) {
-        setMessage('총괄 관리자 해제 실패: ' + error.message)
-        return
-      }
-    } else {
-      const { error } = await supabase
-        .from('general_admins')
-        .insert({ user_id: profile.id, created_by: user?.id })
-      if (error) {
-        setMessage('총괄 관리자 지정 실패: ' + error.message)
-        return
-      }
+    setBusyId(profile.id)
+    const { error } = isCurrentlyGeneralAdmin
+      ? await supabase.from('general_admins').delete().eq('user_id', profile.id)
+      : await supabase.from('general_admins').insert({ user_id: profile.id, created_by: user?.id })
+    setBusyId(null)
+    if (error) {
+      console.error('총괄 관리자 변경 실패', error)
+      notify('총괄 관리자 권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+      return
     }
-    setMessage(
-      `${profile.name || profile.email} 님을 ${isCurrentlyGeneralAdmin ? '총괄 관리자에서 해제했어요.' : '총괄 관리자로 지정했어요.'}`
+    notify(
+      `${displayName(profile)} 님을 ${isCurrentlyGeneralAdmin ? '총괄 관리자에서 해제했어요.' : '총괄 관리자로 지정했어요.'}`
     )
     fetchProfiles()
   }
 
   const handleCreateTestUser = async () => {
     if (!testEmail.trim()) {
-      setMessage('이메일을 입력해주세요.')
+      notify('테스트 계정 이메일을 입력해 주세요.', 'error')
       return
     }
     setCreatingTestUser(true)
-    setMessage('')
-
-    const res = await fetch('/api/admin/create-test-user', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: testEmail.trim(), name: testName.trim() || undefined }),
-    })
-    const data = await res.json()
-
-    if (!res.ok || data.error) {
-      setMessage('테스트 계정 생성 실패: ' + (data.error || '알 수 없는 오류'))
-    } else {
-      setMessage(`테스트 계정이 생성됐어요! 이메일: ${data.email} / 비밀번호: ${data.password}`)
+    try {
+      const data = await postAdmin('/api/admin/create-test-user', {
+        email: testEmail.trim(),
+        name: testName.trim() || undefined,
+      })
+      setTempPassword({ name: `테스트 계정 ${data.email}`, password: data.password })
       setTestEmail('')
       setTestName('')
       fetchProfiles()
+    } catch (e) {
+      console.error('테스트 계정 생성 실패', e)
+      notify('테스트 계정을 만들지 못했어요. 이미 있는 이메일인지 확인해 주세요.', 'error')
+    } finally {
+      setCreatingTestUser(false)
     }
-    setCreatingTestUser(false)
   }
 
   const handleResetPassword = async (profile: any) => {
-    const res = await fetch('/api/admin/reset-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: profile.id }),
-    })
-    const data = await res.json()
-
-    if (data.error) {
-      setMessage('초기화 실패: ' + data.error)
-    } else {
-      setMessage(`임시 비밀번호: ${data.tempPassword} (사용자에게 전달해주세요)`)
+    setBusyId(profile.id)
+    try {
+      const data = await postAdmin('/api/admin/reset-password', { userId: profile.id })
+      setTempPassword({ name: `${displayName(profile)} 님`, password: data.tempPassword })
+    } catch (e) {
+      console.error('비밀번호 초기화 실패', e)
+      notify('비밀번호를 초기화하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+    } finally {
+      setBusyId(null)
     }
   }
 
   const confirmResetPassword = (profile: any) => {
     setPendingConfirm({
-      title: `"${profile.name || profile.email}" 의 비밀번호를 초기화할까요?`,
+      title: `${displayName(profile)} 님의 비밀번호를 초기화할까요?`,
+      description: '지금 비밀번호는 바로 쓸 수 없게 되고 임시 비밀번호가 만들어져요. 임시 비밀번호는 본인에게 직접 전달해 주세요.',
       confirmLabel: '초기화',
       onConfirm: () => {
         setPendingConfirm(null)
@@ -274,27 +294,71 @@ export default function AdminPage() {
     })
   }
 
-  const handleAddHoliday = async () => {
-    if (!newHolidayDate || !newHolidayName) {
-      setMessage('날짜와 이름을 모두 입력해주세요.')
-      return
-    }
-    const { error } = await supabase
-      .from('substitute_holidays')
-      .insert({ date: newHolidayDate, name: newHolidayName })
-    if (error) setMessage('추가 실패: ' + error.message)
-    else {
-      setMessage('대체공휴일이 추가됐어요!')
-      setNewHolidayDate('')
-      setNewHolidayName('')
-      fetchHolidays()
+  const copyTempPassword = async () => {
+    if (!tempPassword) return
+    try {
+      await navigator.clipboard.writeText(tempPassword.password)
+      setCopied(true)
+    } catch {
+      notify('복사하지 못했어요. 직접 선택해 복사해 주세요.', 'error')
     }
   }
 
-  const handleDeleteHoliday = async (id: string) => {
-    await supabase.from('substitute_holidays').delete().eq('id', id)
+  const handleAddHoliday = async () => {
+    if (!newHolidayDate || !newHolidayName.trim()) {
+      setHolidayError('날짜와 명칭을 모두 입력해 주세요.')
+      return
+    }
+    if (holidays.some((h) => h.date === newHolidayDate)) {
+      setHolidayError('이미 등록된 날짜예요.')
+      return
+    }
+    setHolidayError('')
+    setAddingHoliday(true)
+    const { error } = await supabase
+      .from('substitute_holidays')
+      .insert({ date: newHolidayDate, name: newHolidayName.trim() })
+    setAddingHoliday(false)
+    if (error) {
+      console.error('대체공휴일 추가 실패', error)
+      setHolidayError('추가하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      return
+    }
+    notify(`${dayjs(newHolidayDate).format('M월 D일')} 대체공휴일을 추가했어요.`)
+    setNewHolidayDate('')
+    setNewHolidayName('')
     fetchHolidays()
   }
+
+  const restoreHoliday = async (h: any) => {
+    setToast(null)
+    const { error } = await supabase.from('substitute_holidays').insert({ date: h.date, name: h.name })
+    if (error) {
+      console.error('대체공휴일 되돌리기 실패', error)
+      notify('되돌리지 못했어요. 직접 다시 추가해 주세요.', 'error')
+      return
+    }
+    fetchHolidays()
+  }
+
+  // 대체공휴일은 근무시간 계산에 바로 들어가는 값이라, 지운 뒤 되돌릴 수 있게 한다
+  const [deletedHoliday, setDeletedHoliday] = useState<any | null>(null)
+  const handleDeleteHoliday = async (h: any) => {
+    const { error } = await supabase.from('substitute_holidays').delete().eq('id', h.id)
+    if (error) {
+      console.error('대체공휴일 삭제 실패', error)
+      notify('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
+      return
+    }
+    setDeletedHoliday(h)
+    notify(`${dayjs(h.date).format('M월 D일')} 대체공휴일을 지웠어요.`, 'info')
+    fetchHolidays()
+  }
+
+  // 지난 연도 항목이 계속 쌓이지 않게 연도별로 묶고, 올해 이전은 접어 둔다
+  const thisYear = dayjs().year()
+  const holidayYears = Array.from(new Set(holidays.map((h) => dayjs(h.date).year()))).sort((a, b) => b - a)
+
   if (checkingAccess) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
@@ -310,28 +374,201 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-2xl mx-auto">
-        {/* 헤더 */}
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">관리</h1>
+        {/* 헤더 — 메뉴 이름과 같게 "회원 관리" */}
+        <div className="flex justify-between items-center mb-3 sm:mb-6">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight dark:text-white">회원 관리</h1>
           <button
             onClick={() => router.push('/mypage')}
-            className="text-sm text-gray-500 dark:text-zinc-400 hover:underline"
+            className="relative inline-flex min-h-6 items-center text-sm text-gray-600 dark:text-zinc-400 hover:underline before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-['']"
           >
             ← 마이페이지
           </button>
         </div>
 
-        {message && (
-          <div className="bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 text-sm rounded-lg p-3 mb-4 text-center">
-            {message}
-          </div>
-        )}
+        {/* 회원 목록 */}
+        <section className={`${PANEL_CLASS} p-4 mb-4`}>
+          <h2 className="font-semibold mb-1 dark:text-white">
+            전체 회원{profilesStatus === 'ready' && ` (${profiles.length}명)`}
+          </h2>
+          <p className="text-xs text-gray-600 dark:text-zinc-400 mb-3">
+            마스터는 이 화면에서 회원·권한을 관리하고, 총괄 관리자는 전체 조직의 결재와 대시보드를 볼 수 있어요.
+          </p>
+          {profilesStatus === 'loading' && <SkeletonRows rows={4} label="회원 목록" />}
+          {profilesStatus === 'error' && (
+            <LoadError
+              message="회원 목록을 불러오지 못했어요."
+              onRetry={() => {
+                setProfilesStatus('loading')
+                fetchProfiles()
+              }}
+            />
+          )}
+          {profilesStatus === 'ready' &&
+            profiles.map((profile) => {
+              const name = displayName(profile)
+              const busy = busyId === profile.id
+              return (
+                <div
+                  key={profile.id}
+                  className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-3 border-b border-gray-100 dark:border-zinc-700 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium text-sm text-gray-900 dark:text-zinc-100">
+                        {profile.name || '이름 미설정'}
+                      </span>
+                      {profile.is_master && <Badge tone="neutral">마스터</Badge>}
+                      {generalAdminIds.has(profile.id) && <Badge tone="info">총괄 관리자</Badge>}
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400 truncate">{profile.email}</p>
+                  </div>
+                  {/* 권한 바꾸기는 보조 버튼, 되돌릴 수 없는 탈퇴만 위험 색. 버튼 이름에 대상자를 넣어 화면 낭독기가
+                      "마스터 지정"만 아홉 번 읽지 않게 한다. */}
+                  <div className="flex flex-wrap gap-1.5 sm:justify-end">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => confirmToggleMaster(profile)}
+                      aria-label={`${name} ${profile.is_master ? '마스터 해제' : '마스터 지정'}`}
+                    >
+                      {profile.is_master ? '마스터 해제' : '마스터 지정'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => confirmToggleGeneralAdmin(profile)}
+                      aria-label={`${name} ${generalAdminIds.has(profile.id) ? '총괄 관리자 해제' : '총괄 관리자 지정'}`}
+                    >
+                      {generalAdminIds.has(profile.id) ? '총괄 관리자 해제' : '총괄 관리자 지정'}
+                    </Button>
+                    {!profile.is_master && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => confirmResetPassword(profile)}
+                          aria-label={`${name} 비밀번호 초기화`}
+                        >
+                          비밀번호 초기화
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger-tint"
+                          disabled={busy}
+                          onClick={() => confirmDelete(profile)}
+                          aria-label={`${name} 강제 탈퇴`}
+                        >
+                          강제 탈퇴
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+        </section>
 
-        {/* 테스트 계정 생성 (이메일 인증 없이 즉시 로그인 가능한 계정을 만든다) */}
-        <div className={`${PANEL_CLASS} p-4 mb-4`}>
+        {/* 대체공휴일 관리 — 회원 목록과 별개 카드(예전에는 회원 카드 안에 들어가 회원 목록의 일부처럼 읽혔다) */}
+        <section className={`${PANEL_CLASS} p-4 mb-4`}>
+          <h2 className="font-semibold mb-1 dark:text-white">대체공휴일 관리</h2>
+          <p className="text-xs text-gray-600 dark:text-zinc-400 mb-3">
+            여기에 등록한 날은 모든 화면에서 휴일로 계산돼요.
+          </p>
+
+          {/* 추가 — 좁은 화면에서는 세로로 쌓아 추가 버튼이 화면 밖으로 밀리지 않게 한다 */}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="date"
+              value={newHolidayDate}
+              onChange={(e) => setNewHolidayDate(e.target.value)}
+              aria-label="대체공휴일 날짜"
+              aria-invalid={holidayError && !newHolidayDate ? true : undefined}
+              aria-describedby={holidayError ? 'holiday-error' : undefined}
+              className={`sm:flex-1 min-w-0 ${FIELD_CLASS}`}
+            />
+            <input
+              type="text"
+              value={newHolidayName}
+              onChange={(e) => setNewHolidayName(e.target.value)}
+              placeholder="명칭 (예: 광복절 대체)"
+              aria-label="대체공휴일 명칭"
+              aria-invalid={holidayError && !newHolidayName.trim() ? true : undefined}
+              aria-describedby={holidayError ? 'holiday-error' : undefined}
+              className={`sm:flex-1 min-w-0 ${FIELD_CLASS}`}
+            />
+            <Button variant="tint" onClick={handleAddHoliday} disabled={addingHoliday} className="whitespace-nowrap">
+              {addingHoliday ? '추가 중...' : '추가'}
+            </Button>
+          </div>
+          {holidayError && (
+            <p id="holiday-error" role="alert" className="mt-1.5 text-sm text-red-600 dark:text-red-400">
+              {holidayError}
+            </p>
+          )}
+
+          {/* 목록 */}
+          <div className="mt-4">
+            {holidaysStatus === 'loading' ? (
+              <SkeletonRows rows={2} label="대체공휴일 목록" />
+            ) : holidaysStatus === 'error' ? (
+              <LoadError
+                message="대체공휴일 목록을 불러오지 못했어요."
+                onRetry={() => {
+                  setHolidaysStatus('loading')
+                  fetchHolidays()
+                }}
+              />
+            ) : holidays.length === 0 ? (
+              <p className="text-sm text-gray-500 dark:text-zinc-400">등록된 대체공휴일이 없어요.</p>
+            ) : (
+              holidayYears.map((year) => {
+                const list = holidays.filter((h) => dayjs(h.date).year() === year)
+                const rows = list.map((h) => (
+                  <div
+                    key={h.id}
+                    className="flex justify-between items-center py-2 border-b border-gray-100 dark:border-zinc-700 last:border-0"
+                  >
+                    <div>
+                      <span className="text-sm font-medium tabular-nums text-gray-900 dark:text-zinc-200">
+                        {dayjs(h.date).locale('ko').format('M월 D일 (ddd)')}
+                      </span>
+                      <span className="text-sm text-gray-600 dark:text-zinc-400 ml-2">{h.name}</span>
+                    </div>
+                    <button
+                      onClick={() => handleDeleteHoliday(h)}
+                      aria-label={`${dayjs(h.date).format('M월 D일')} ${h.name} 삭제`}
+                      className="relative inline-flex min-h-6 items-center text-sm text-red-700 dark:text-red-400 hover:underline before:absolute before:-inset-y-2.5 before:-inset-x-2 before:content-['']"
+                    >
+                      삭제
+                    </button>
+                  </div>
+                ))
+                return year >= thisYear ? (
+                  <div key={year} className="mb-2">
+                    <p className="text-xs font-medium text-gray-600 dark:text-zinc-400 mt-2">{year}년</p>
+                    {rows}
+                  </div>
+                ) : (
+                  <details key={year} className="mb-2 group">
+                    <summary className="cursor-pointer text-xs font-medium text-gray-600 dark:text-zinc-400 mt-2 py-1">
+                      {year}년 ({list.length}개)
+                    </summary>
+                    {rows}
+                  </details>
+                )
+              })
+            )}
+          </div>
+        </section>
+
+        {/* 테스트 계정 생성 — 드물게 쓰는 기능이라 맨 아래에 둔다 (이메일 인증 없이 즉시 로그인 가능한 계정) */}
+        <section className={`${PANEL_CLASS} p-4`}>
           <h2 className="font-semibold mb-1 dark:text-white">테스트 계정 생성</h2>
-          <p className="text-xs text-gray-500 dark:text-zinc-400 mb-3">
-            이메일 인증 없이 바로 로그인 가능한 계정을 만들어요. 테스트 용도로만 사용해주세요.
+          <p className="text-xs text-gray-600 dark:text-zinc-400 mb-3">
+            이메일 인증 없이 바로 로그인 가능한 계정을 만들어요. 테스트 용도로만 사용해 주세요.
           </p>
           <div className="flex gap-2 flex-wrap">
             <input
@@ -350,152 +587,66 @@ export default function AdminPage() {
               aria-label="테스트 계정 이름 (선택)"
               className={`flex-1 min-w-[120px] ${FIELD_CLASS}`}
             />
-            <Button onClick={handleCreateTestUser} disabled={creatingTestUser}>
+            <Button variant="secondary" onClick={handleCreateTestUser} disabled={creatingTestUser}>
               {creatingTestUser ? '생성 중...' : '생성'}
             </Button>
           </div>
-        </div>
+        </section>
+      </div>
 
-        {/* 회원 목록 */}
-        <div className={`${PANEL_CLASS} p-4`}>
-          <h2 className="font-semibold mb-3 dark:text-white">
-            전체 회원{profilesStatus === 'ready' && ` (${profiles.length}명)`}
-          </h2>
-          {profilesStatus === 'loading' && <SkeletonRows rows={4} label="회원 목록" />}
-          {profilesStatus === 'error' && (
-            <LoadError
-              message="회원 목록을 불러오지 못했어요."
-              onRetry={() => {
-                setProfilesStatus('loading')
-                fetchProfiles()
-              }}
-            />
-          )}
-          {profilesStatus === 'ready' && profiles.map((profile) => (
-            <div
-              key={profile.id}
-              className="flex justify-between items-center py-3 border-b dark:border-zinc-700 last:border-0"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm dark:text-zinc-200">
-                    {profile.name || '이름 미설정'}
-                  </span>
-                  {profile.is_master && (
-                    <span className="text-[11px] bg-gray-700 dark:bg-zinc-600 text-white px-2 py-0.5 rounded-full">
-                      마스터
-                    </span>
-                  )}
-                  {generalAdminIds.has(profile.id) && (
-                    <span className="text-[11px] bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 px-2 py-0.5 rounded-full">
-                      총괄 관리자
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 dark:text-zinc-400">{profile.email}</p>
-              </div>
-              <div className="flex gap-2 flex-wrap justify-end">
-                <button
-                  onClick={() => confirmToggleMaster(profile)}
-                  className={`text-xs px-2 py-1 rounded-lg ${
-                    profile.is_master
-                      ? 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200'
-                      : 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400 hover:bg-red-100'
-                  }`}
-                >
-                  {profile.is_master ? '마스터 해제' : '마스터 지정'}
-                </button>
-                <button
-                  onClick={() => confirmToggleGeneralAdmin(profile)}
-                  className={`text-xs px-2 py-1 rounded-lg ${
-                    generalAdminIds.has(profile.id)
-                      ? 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200'
-                      : 'bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 hover:bg-brand-100'
-                  }`}
-                >
-                  {generalAdminIds.has(profile.id) ? '총괄 관리자 해제' : '총괄 관리자 지정'}
-                </button>
-                {!profile.is_master && (
-                  <>
-                    <button
-                      onClick={() => confirmResetPassword(profile)}
-                      className="text-xs px-2 py-1 rounded-lg bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-400 hover:bg-yellow-100"
-                    >
-                      비밀번호 초기화
-                    </button>
-                    <button
-                      onClick={() => confirmDelete(profile)}
-                      disabled={loading}
-                      className="text-xs px-2 py-1 rounded-lg bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-200"
-                    >
-                      강제 탈퇴
-                    </button>
-                  </>
-                )}
-              </div>
+      {/* 임시 비밀번호 결과 — 누구의 것인지 밝히고 복사할 수 있게 한다. 닫으면 화면에서 지운다(어깨너머 노출 방지). */}
+      {tempPassword && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/70 p-4 backdrop-blur-[6px]">
+          <div
+            ref={tempPasswordRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="temp-password-title"
+            tabIndex={-1}
+            className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl outline-none animate-dialog-in dark:bg-zinc-800"
+          >
+            <h2 id="temp-password-title" className="text-lg font-semibold text-gray-900 dark:text-white">
+              {tempPassword.name}의 임시 비밀번호
+            </h2>
+            <p className="mt-1 text-sm text-gray-600 dark:text-zinc-400">
+              본인에게 직접 전달해 주세요. 이 창을 닫으면 다시 볼 수 없어요.
+            </p>
+            <div className="mt-4 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 ring-1 ring-inset ring-gray-200 dark:bg-zinc-900 dark:ring-zinc-700">
+              <code className="flex-1 select-all break-all font-mono text-base text-gray-900 dark:text-zinc-100">
+                {tempPassword.password}
+              </code>
+              <Button size="sm" variant="secondary" onClick={copyTempPassword} className="shrink-0">
+                <Copy size={14} aria-hidden="true" />
+                {copied ? '복사됨' : '복사'}
+              </Button>
             </div>
-          ))}
-          {/* 대체공휴일 관리 */}
-          <div className={`${PANEL_CLASS} p-4 mt-4`}>
-            <h2 className="font-semibold mb-3 dark:text-white">대체공휴일 관리</h2>
-
-            {/* 추가 — 좁은 화면에서는 세로로 쌓아 추가 버튼이 화면 밖으로 밀리지 않게 한다 */}
-            <div className="flex flex-col sm:flex-row gap-2 mb-4">
-              <input
-                type="date"
-                value={newHolidayDate}
-                onChange={(e) => setNewHolidayDate(e.target.value)}
-                aria-label="대체공휴일 날짜"
-                className={`sm:flex-1 min-w-0 ${FIELD_CLASS}`}
-              />
-              <input
-                type="text"
-                value={newHolidayName}
-                onChange={(e) => setNewHolidayName(e.target.value)}
-                placeholder="명칭 (예: 광복절 대체)"
-                aria-label="대체공휴일 명칭"
-                className={`sm:flex-1 min-w-0 ${FIELD_CLASS}`}
-              />
-              <Button variant="tint" onClick={handleAddHoliday}>추가</Button>
-            </div>
-
-            {/* 목록 */}
-            {holidaysStatus === 'loading' ? (
-              <SkeletonRows rows={2} label="대체공휴일 목록" />
-            ) : holidaysStatus === 'error' ? (
-              <LoadError
-                message="대체공휴일 목록을 불러오지 못했어요."
-                onRetry={() => {
-                  setHolidaysStatus('loading')
-                  fetchHolidays()
-                }}
-              />
-            ) : holidays.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-zinc-400">
-                등록된 대체공휴일이 없어요.
-              </p>
-            ) : (
-              holidays.map((h) => (
-                <div
-                  key={h.id}
-                  className="flex justify-between items-center py-2 border-b dark:border-zinc-700 last:border-0"
-                >
-                  <div>
-                    <span className="text-sm font-medium dark:text-zinc-200">{h.date}</span>
-                    <span className="text-xs text-gray-500 dark:text-zinc-400 ml-2">{h.name}</span>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteHoliday(h.id)}
-                    className="text-xs text-red-600 dark:text-red-400 hover:underline"
-                  >
-                    삭제
-                  </button>
-                </div>
-              ))
-            )}
+            <Button fullWidth className="mt-5" onClick={closeTempPassword}>
+              확인
+            </Button>
           </div>
         </div>
-      </div>
+      )}
+
+      <Toast
+        message={toast?.text ?? null}
+        tone={toast?.tone}
+        action={
+          deletedHoliday && toast?.tone === 'info'
+            ? {
+                label: '되돌리기',
+                onClick: () => {
+                  const h = deletedHoliday
+                  setDeletedHoliday(null)
+                  restoreHoliday(h)
+                },
+              }
+            : undefined
+        }
+        onClose={() => {
+          setToast(null)
+          setDeletedHoliday(null)
+        }}
+      />
 
       <ConfirmDialog
         open={!!pendingConfirm}

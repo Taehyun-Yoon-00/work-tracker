@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { getMonthGrid } from '../../lib/dates'
 import { isPublicHoliday } from '../../lib/holidays'
@@ -51,9 +51,32 @@ export default function TeamMonthCalendar({
   // 바로 연도/월을 골라 이동할 수 있게 한다. 근무기록 페이지(react-calendar)의 년/월 표시와
   // 화살표 디자인에 맞춰 평소에는 "‹ YYYY년 M월 ›"만 보이고, 라벨을 눌렀을 때만 선택
   // 드롭다운이 뜬다. 1년 단위로 넘기는 화살표는 두지 않는다.
+  // 미래 휴가도 볼 수 있게 내년까지 두고, 화살표로 그 밖의 해로 넘어가도 지금 보는 해는 늘 목록에 넣는다
   const nowYear = dayjs().year()
+  const viewYear = dayjs(month).year()
   const yearOptions: number[] = []
-  for (let y = nowYear; y >= nowYear - 5; y--) yearOptions.push(y)
+  for (let y = Math.max(nowYear + 1, viewYear); y >= Math.min(nowYear - 5, viewYear); y--) yearOptions.push(y)
+  const isCurrentMonth = dayjs(month).isSame(dayjs(), 'month')
+
+  // 연·월 선택 창: 열리면 첫 선택 상자로 포커스, Esc로 닫고 여는 버튼으로 포커스를 돌려준다
+  const pickerTriggerRef = useRef<HTMLButtonElement>(null)
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const closePicker = () => {
+    setPickerOpen(false)
+    pickerTriggerRef.current?.focus()
+  }
+  useEffect(() => {
+    if (!pickerOpen) return
+    pickerRef.current?.querySelector('select')?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPickerOpen(false)
+        pickerTriggerRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pickerOpen])
   const monthOptions = Array.from({ length: 12 }, (_, i) => i + 1)
 
   const handleYearChange = (year: number) => {
@@ -85,7 +108,10 @@ export default function TeamMonthCalendar({
         </button>
         <div className="relative">
           <button
+            ref={pickerTriggerRef}
             onClick={() => setPickerOpen((open) => !open)}
+            aria-haspopup="dialog"
+            aria-expanded={pickerOpen}
             className="px-2 py-1.5 rounded text-sm font-semibold dark:text-white hover:bg-gray-100 dark:hover:bg-zinc-700"
           >
             {dayjs(month).format('YYYY년 M월')}
@@ -93,14 +119,14 @@ export default function TeamMonthCalendar({
           {pickerOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setPickerOpen(false)} />
-              <div className="absolute z-20 top-full left-1/2 -translate-x-1/2 mt-1 flex gap-1.5 rounded-xl bg-white shadow-lg ring-1 ring-gray-200 dark:bg-zinc-800 dark:ring-zinc-700 animate-pop-in p-2">
+              <div ref={pickerRef} role="dialog" aria-label="연도와 월 선택" className="absolute z-20 top-full left-1/2 -translate-x-1/2 mt-1 flex gap-1.5 rounded-xl bg-white shadow-lg ring-1 ring-gray-200 dark:bg-zinc-800 dark:ring-zinc-700 animate-pop-in p-2">
                 <select
                   value={dayjs(month).year()}
                   onChange={(e) => {
                     handleYearChange(Number(e.target.value))
-                    setPickerOpen(false)
+                    closePicker()
                   }}
-                  className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
+                  className={`min-h-10 min-w-[6.5rem] whitespace-nowrap px-2.5 py-1 text-base sm:text-sm ${FIELD_SKIN}`}
                   aria-label="연도 선택"
                 >
                   {yearOptions.map((y) => (
@@ -113,9 +139,9 @@ export default function TeamMonthCalendar({
                   value={monthNum + 1}
                   onChange={(e) => {
                     handleMonthSelect(Number(e.target.value))
-                    setPickerOpen(false)
+                    closePicker()
                   }}
-                  className={`min-h-9 px-2.5 py-1 text-sm ${FIELD_SKIN}`}
+                  className={`min-h-10 min-w-[4.5rem] whitespace-nowrap px-2.5 py-1 text-base sm:text-sm ${FIELD_SKIN}`}
                   aria-label="월 선택"
                 >
                   {monthOptions.map((m) => (
@@ -135,6 +161,15 @@ export default function TeamMonthCalendar({
         >
           <ChevronRight size={18} />
         </button>
+        {/* 다른 달을 보고 있을 때만 이번 달로 돌아오는 버튼을 보인다(근무기록 달력과 같은 규칙) */}
+        {!isCurrentMonth && (
+          <button
+            onClick={() => onMonthChange(new Date())}
+            className="ml-1 inline-flex h-7 items-center rounded-md px-2 text-xs font-semibold text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+          >
+            오늘
+          </button>
+        )}
       </div>
 
       {/* 요일 헤더 */}
@@ -142,11 +177,12 @@ export default function TeamMonthCalendar({
         {WEEKDAY_LABELS.map((label, i) => (
           <div
             key={label}
-            className={`text-center text-[11px] font-medium ${
+            // 토요일은 날짜 숫자와 같은 파랑(파랑은 토요일 전용, 보라는 행동·선택 전용)
+            className={`text-center text-xs font-medium ${
               i === 6
                 ? 'text-red-600 dark:text-red-400'
                 : i === 5
-                  ? 'text-brand-600 dark:text-brand-400'
+                  ? 'text-blue-600 dark:text-blue-400'
                   : 'text-gray-500 dark:text-zinc-400'
             }`}
           >
@@ -170,14 +206,21 @@ export default function TeamMonthCalendar({
             <button
               key={dateStr}
               onClick={() => onSelectDate(d.toDate())}
+              // 칸 안의 막대 글자가 이어 붙어 읽히지 않게, 날짜와 일정 수를 이름으로 준다
+              aria-label={`${d.format('M월 D일')}${entries.length > 0 ? `, 일정 ${entries.length}건` : ''}`}
+              aria-current={isToday ? 'date' : undefined}
+              aria-pressed={isSelected}
               className={`min-h-[84px] sm:min-h-[112px] flex flex-col items-stretch text-left p-0.5 sm:p-1 bg-white dark:bg-zinc-800 transition-colors ${
                 inMonth ? 'hover:bg-gray-50 dark:hover:bg-zinc-700/50' : 'bg-gray-50/60 dark:bg-zinc-900/40'
               } ${isSelected ? 'ring-2 ring-inset ring-brand-400' : ''}`}
             >
+              {/* 오늘은 근무기록 달력과 같은 노랑으로 표시한다(예전 보라 원 + 흰 글자는 대비 3.3:1이었다) */}
               <span
-                className={`text-xs mb-1 w-5 h-5 flex items-center justify-center rounded-full ${dateColorClass(d, inMonth)} ${
-                  isToday ? 'bg-brand-500 !text-white font-semibold' : ''
+                aria-hidden="true"
+                className={`text-xs mb-1 w-5 h-5 flex items-center justify-center rounded-full ${
+                  isToday ? 'font-semibold' : dateColorClass(d, inMonth)
                 }`}
+                style={isToday ? { background: 'var(--wt-today-bg)', color: 'var(--wt-today-text)' } : undefined}
               >
                 {d.date()}
               </span>
@@ -185,9 +228,8 @@ export default function TeamMonthCalendar({
                 {visible.map((e) => (
                   <span
                     key={e.id}
-                    // 모바일은 칸이 좁아 "홍길…"처럼 두 글자에서 잘렸다. 좌우 여백을 줄이고 말줄임표(…)
-                    // 대신 그냥 잘라서(clip) 이름 세 글자가 보이게 한다. 뒤의 휴가 종류는 막대 색으로
-                    // 구분된다. sm 이상(넓은 화면)은 기존처럼 말줄임표를 쓴다.
+                    // 모바일은 칸이 좁아 좌우 여백을 줄이고 말줄임표 대신 그냥 자른다. 종류는 "오전·오후·연차"처럼
+                    // 짧은 글자로 이름 바로 뒤에 붙여(색만으로 구분하지 않게) 잘려도 앞부분에서 읽히게 한다.
                     className={`text-[11px] leading-[15px] rounded px-0.5 sm:px-1 overflow-hidden whitespace-nowrap text-clip sm:text-ellipsis ${e.colorClass}`}
                   >
                     {e.label}
@@ -203,6 +245,22 @@ export default function TeamMonthCalendar({
           )
         })}
       </div>
+
+      {/* 막대 색 범례 */}
+      <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-zinc-400" aria-label="범례">
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-3 rounded-sm bg-orange-50 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:ring-orange-500/40" />
+          연차·특휴
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-3 rounded-sm bg-amber-50 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:ring-amber-500/40" />
+          반차(오전·오후)
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-3 rounded-sm bg-blue-50 ring-1 ring-inset ring-blue-200 dark:bg-blue-500/15 dark:ring-blue-500/40" />
+          원격근무
+        </li>
+      </ul>
     </div>
   )
 }

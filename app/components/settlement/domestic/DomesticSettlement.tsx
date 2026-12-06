@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import { isHoliday } from '../../../lib/holidays'
 import {
   RANK_LABELS,
@@ -21,15 +21,16 @@ import {
   type TripDayEntry,
 } from '../../../lib/settlement/domestic'
 import SegmentedControl from '../../ui/SegmentedControl'
-import Button from '../../ui/Button'
+import Button, { ICON_BUTTON_CLASS } from '../../ui/Button'
 import DomesticBulkPanel from './DomesticBulkPanel'
 import DomesticDayEditor from './DomesticDayEditor'
 import { useDomesticMonth } from './useDomesticMonth'
 import { useDomesticPricing } from './useDomesticPricing'
 import { pickRankRate, resolveFuelUnitPrice } from '../../../lib/settlement/pricing'
 import { INPUT_CLS, LABEL_CLS, fmt, toNum } from '../ui'
-import { FIELD_SKIN } from '../../ui/field'
+import { FIELD_LABEL_CLASS, FIELD_SKIN } from '../../ui/field'
 import { PANEL_CLASS } from '../../ui/Card'
+import SkeletonRows from '../../ui/SkeletonRows'
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -61,8 +62,10 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
     initialDate ? dayjs(initialDate).format('YYYY-MM-DD') : null
   )
   const [filter, setFilter] = useState<'all' | 'filled'>('all')
-  const [bulkOpen, setBulkOpen] = useState(true)
-  const [exportMsg, setExportMsg] = useState('')
+  // 일괄 입력은 아직 입력한 날이 없는 달에만 펼쳐서 시작한다(다 입력한 달에도 펼쳐져 모바일 첫 화면을 차지했다).
+  // 사용자가 직접 열고 닫으면 그 선택을 따른다.
+  const [bulkOpenChoice, setBulkOpenChoice] = useState<boolean | null>(null)
+  const [exportMsg, setExportMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const [exporting, setExporting] = useState(false)
   const pricingStore = useDomesticPricing()
   const { pricing } = pricingStore
@@ -190,10 +193,10 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
   // 엑셀 출력: 대기 중인 변경을 먼저 저장하고, 서버가 DB에 저장된 내용으로 양식을 채운다.
   const handleExport = async () => {
     setExporting(true)
-    setExportMsg('')
+    setExportMsg(null)
     try {
       if (!(await store.flush())) {
-        setExportMsg('저장하지 못해서 출력할 수 없어요. 저장 상태를 확인한 뒤 다시 시도해 주세요.')
+        setExportMsg({ text: '저장하지 못해서 출력할 수 없어요. 저장 상태를 확인한 뒤 다시 시도해 주세요.', ok: false })
         return
       }
       const res = await fetch('/api/settlement/domestic/export', {
@@ -203,7 +206,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setExportMsg(body.error || '출력에 실패했어요.')
+        setExportMsg({ text: body.error || '출력에 실패했어요.', ok: false })
         return
       }
       const blob = await res.blob()
@@ -220,15 +223,16 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      setExportMsg('엑셀 파일을 내려받았어요.')
+      setExportMsg({ text: '엑셀 파일을 내려받았어요.', ok: true })
     } catch {
-      setExportMsg('출력 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.')
+      setExportMsg({ text: '출력 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.', ok: false })
     } finally {
       setExporting(false)
     }
   }
 
   const filledCount = dates.filter((d) => isDayFilled(entries[d])).length
+  const bulkOpen = bulkOpenChoice ?? filledCount === 0
   const visibleDates = filter === 'filled' ? dates.filter((d) => isDayFilled(entries[d])) : dates
   // 근무기록에서 넘어온 날짜는 목록에서 살짝 강조해 준다.
   const highlightStr = initialDate ? dayjs(initialDate).format('YYYY-MM-DD') : null
@@ -249,39 +253,30 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
   const monthNav = (
   <div className="flex items-center justify-between">
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label="이전 정산월"
-          onClick={() => moveMonth(-1)}
-          className="w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
-        >
-          ‹
+        <button type="button" aria-label="이전 정산월" onClick={() => moveMonth(-1)} className={ICON_BUTTON_CLASS}>
+          <ChevronLeft size={18} aria-hidden="true" />
         </button>
         <span className="text-sm font-semibold dark:text-white">
           {month.year}년 {month.month}월분
         </span>
-        <button
-          type="button"
-          aria-label="다음 정산월"
-          onClick={() => moveMonth(1)}
-          className="w-8 h-8 flex items-center justify-center rounded-full text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700"
-        >
-          ›
+        <button type="button" aria-label="다음 정산월" onClick={() => moveMonth(1)} className={ICON_BUTTON_CLASS}>
+          <ChevronRight size={18} aria-hidden="true" />
         </button>
       </div>
       <span className="text-xs text-gray-500 dark:text-zinc-400">
-        {dayjs(range.start).format('YY.M.D')} ~ {dayjs(range.end).format('M.D')}
+        {dayjs(range.start).format('YYYY.M.D')} ~ {dayjs(range.end).format('YYYY.M.D')}
       </span>
     </div>
   )
 
   // 저장 상태 — 입력하면 자동으로 저장되고, 실패하면 다시 시도할 수 있다.
-  const errorHint = /schema cache|does not exist|could not find/i.test(errorMessage)
-    ? ' (DB 마이그레이션 030~033이 적용됐는지 확인하세요)'
-    : ''
-  const noteLine = (
+  // 원인(서버 원문)은 콘솔에만 남기고, 화면에는 사용자가 할 수 있는 일만 알린다(예전에는 DB 마이그레이션 안내가 그대로 보였다)
+  useEffect(() => {
+    if (errorMessage) console.error('출장 정산 저장·조회 오류', errorMessage)
+  }, [errorMessage])
+    const noteLine = (
     <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
+      <div className="flex items-center justify-between gap-2 text-xs">
         <span className="text-gray-500 dark:text-zinc-400">
           근무시간 기록과 별도로 저장돼요. 입력하면 자동 저장돼요.
         </span>
@@ -301,9 +296,8 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
         )}
       </div>
       {saveStatus === 'error' && (
-        <p className="text-[11px] text-red-600 dark:text-red-400">
-          {errorMessage}
-          {errorHint}
+        <p className="text-xs text-red-600 dark:text-red-400">
+          저장하지 못했어요. 잠시 후 다시 시도하고, 계속되면 관리자에게 알려 주세요.
         </p>
       )}
     </div>
@@ -316,14 +310,13 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
         {noteLine}
         {monthNav}
         {loadStatus === 'loading' ? (
-          <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-10">불러오는 중...</p>
+          <SkeletonRows rows={5} label="출장 정산" />
         ) : (
           <div className="text-center py-8 space-y-3">
             <p className="text-sm text-red-600 dark:text-red-400">
               출장 정산을 불러오지 못했어요.
               <span className="block text-xs mt-1">
-                {errorMessage}
-                {errorHint}
+                잠시 후 다시 시도하고, 계속되면 관리자에게 알려 주세요.
               </span>
             </p>
             <Button size="sm" onClick={store.reload}>
@@ -348,9 +341,9 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
           {/* 기본 정보: 직급 · 시작 계기판 · 단가 */}
           <div className="rounded-lg border border-gray-200 dark:border-zinc-700 p-3 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-gray-500 dark:text-zinc-400">직급 (양식 AT3)</span>
+              <span className={FIELD_LABEL_CLASS}>직급</span>
               <select
-                aria-label="직급 (양식 AT3)"
+                aria-label="직급"
                 value={rank ?? ''}
                 onChange={(e) =>
                   update((d) => ({
@@ -369,12 +362,12 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               </select>
             </div>
             {positionRank ? (
-              <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+              <p className="text-xs text-gray-500 dark:text-zinc-400">
                 마이페이지 직급({RANK_LABELS[positionRank - 1]})이 기본값이에요. 이 달만 다르게
                 정산해야 하면 바꿔 주세요.
               </p>
             ) : (
-              <p className="text-[11px] text-orange-700 dark:text-orange-400">
+              <p className="text-xs text-orange-700 dark:text-orange-400">
                 마이페이지 직급이 {position ? `"${position}"(사원/선임/책임/수석이 아님)` : '비어 있어'}{' '}
                 자동으로 연결되지 않았어요. 위에서 직접 선택하거나 마이페이지에서 직급을 고르세요.
               </p>
@@ -391,7 +384,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                 placeholder="전월 말 누적"
                 className={INPUT_CLS}
               />
-              <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1">
+              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
                 이 달의 첫 값이에요. 중간에 계기판이 달라졌다면(개인 주행 등) 그 날짜의 운전주보
                 입력에서 계기판을 직접 입력하세요.
               </p>
@@ -416,11 +409,11 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               </select>
               {data.vehicleTypeId ? (
                 fuel.lookup ? (
-                  <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
                     {fmt(fuel.lookup.price)}원/km · {fuel.lookup.fromYear}년 {fuel.lookup.fromMonth}월부터 적용된 단가
                   </p>
                 ) : (
-                  <p className="text-[11px] text-orange-700 dark:text-orange-400 mt-1">
+                  <p className="text-xs text-orange-700 dark:text-orange-400 mt-1">
                     이 차종의 단가가 아직 등록되지 않았어요. 총괄 관리자에게 문의해 주세요.
                   </p>
                 )
@@ -451,7 +444,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
           <div>
             <button
               type="button"
-              onClick={() => setBulkOpen((v) => !v)}
+              onClick={() => setBulkOpenChoice(!bulkOpen)}
               aria-expanded={bulkOpen}
               className="w-full flex items-center justify-between text-sm font-semibold text-gray-700 dark:text-zinc-200 mb-2"
             >
@@ -538,22 +531,22 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                             <>
                               <span className="flex flex-wrap gap-1">
                                 {e!.lodging > 0 && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300">
+                                  <span className="text-xs px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300">
                                     숙박 {e!.lodging === 1 ? 'A' : 'B'}
                                   </span>
                                 )}
                                 {c.transport > 0 && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-green-50 text-green-600 dark:bg-green-950/50 dark:text-green-300">
+                                  <span className="text-xs px-1.5 py-0.5 rounded bg-green-50 text-green-600 dark:bg-green-950/50 dark:text-green-300">
                                     교통 {fmt(c.transport)}
                                   </span>
                                 )}
                                 {c.km > 0 && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
+                                  <span className="text-xs px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
                                     {fmt(c.km)}km
                                   </span>
                                 )}
                                 {c.odoOverridden && c.odoBefore !== null && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-zinc-700 dark:text-zinc-300">
+                                  <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 dark:bg-zinc-700 dark:text-zinc-300">
                                     계기판 {fmt(c.odoBefore)}
                                   </span>
                                 )}
@@ -578,7 +571,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                         </span>
                         {dayTotal > 0 && (
                           <span className="shrink-0 text-xs text-gray-500 dark:text-zinc-400">
-                            {fmt(dayTotal)}
+                            {fmt(dayTotal)}원
                           </span>
                         )}
                         {expanded ? (
@@ -623,7 +616,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               <div className="flex justify-between gap-2">
                 <dt className="text-gray-500 dark:text-zinc-400">
                   ① 출장여비
-                  <span className="block text-[11px] text-gray-500 dark:text-zinc-400">
+                  <span className="block text-xs text-gray-500 dark:text-zinc-400">
                     숙박 {totals.lodgingDays}일 · 숙박비 {fmt(totals.lodging)} + 일당 {fmt(totals.allowance)}
                   </span>
                 </dt>
@@ -632,7 +625,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               <div className="flex justify-between gap-2">
                 <dt className="text-gray-500 dark:text-zinc-400">
                   ② 교통비
-                  <span className="block text-[11px] text-gray-500 dark:text-zinc-400">
+                  <span className="block text-xs text-gray-500 dark:text-zinc-400">
                     운임 {fmt(totals.fare)} · 통행료 {fmt(totals.toll)} · 주차료 {fmt(totals.parking)}
                   </span>
                 </dt>
@@ -641,7 +634,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               <div className="flex justify-between gap-2">
                 <dt className="text-gray-500 dark:text-zinc-400">
                   ③ 운전주보
-                  <span className="block text-[11px] text-gray-500 dark:text-zinc-400">
+                  <span className="block text-xs text-gray-500 dark:text-zinc-400">
                     {fmt(totals.km)}km × {fmt(fuelPrice ?? 0)}원 · 운행 {totals.driveDays}일
                     {odoFirst !== null &&
                       odoLast !== null &&
@@ -656,7 +649,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               </div>
             </dl>
             {pricingStore.status === 'error' && (
-              <p className="text-[11px] text-red-600 dark:text-red-400 mt-2">
+              <p className="text-xs text-red-600 dark:text-red-400 mt-2">
                 단가표를 불러오지 못해 금액이 0원으로 보여요. {pricingStore.error}{' '}
                 <button type="button" onClick={pricingStore.reload} className="underline">
                   다시 불러오기
@@ -664,14 +657,14 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
               </p>
             )}
             {pricingStore.status === 'ready' && !rate && (
-              <p className="text-[11px] text-orange-700 dark:text-orange-400 mt-2">
+              <p className="text-xs text-orange-700 dark:text-orange-400 mt-2">
                 {rank
                   ? '이 달에 적용되는 직급별 단가표가 없어 숙박비·일당이 0원으로 계산돼요. 총괄 관리자에게 문의해 주세요.'
                   : '직급을 알 수 없어 숙박비·일당이 0원으로 계산돼요.'}
               </p>
             )}
             {totals.km > 0 && fuelPrice === null && (
-              <p className="text-[11px] text-orange-700 dark:text-orange-400 mt-2">
+              <p className="text-xs text-orange-700 dark:text-orange-400 mt-2">
                 km당 단가를 알 수 없어 유류비가 0원으로 계산돼요. 차종을 선택하거나 단가를 입력해 주세요.
               </p>
             )}
@@ -682,7 +675,14 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
             <Button fullWidth disabled={exporting} onClick={handleExport}>
               {exporting ? '출력 중...' : `${month.month}월분 엑셀 출력`}
             </Button>
-            {exportMsg && <p className="text-xs text-center text-brand-600 dark:text-brand-400">{exportMsg}</p>}
+            {exportMsg && (
+              <p
+                role={exportMsg.ok ? 'status' : 'alert'}
+                className={`text-xs text-center ${exportMsg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+              >
+                {exportMsg.text}
+              </p>
+            )}
           </div>
       </div>
 

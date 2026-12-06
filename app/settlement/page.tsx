@@ -1,6 +1,9 @@
 'use client'
 
 import { Suspense, useEffect, useState } from 'react'
+import LoadError from '../components/ui/LoadError'
+import SkeletonRows from '../components/ui/SkeletonRows'
+import { PANEL_CLASS } from '../components/ui/Card'
 import { useRouter, useSearchParams } from 'next/navigation'
 import dayjs from 'dayjs'
 import { supabase } from '../lib/supabase'
@@ -29,6 +32,9 @@ function SettlementContent() {
   // 총괄 관리자/마스터 여부 — 관리 탭 노출에만 쓴다. (쓰기 API가 서버에서 권한을 다시 확인한다)
   const [isAdmin, setIsAdmin] = useState(false)
   const [substituteHolidays, setSubstituteHolidays] = useState<string[]>([])
+  // 첫 조회 실패. 예전에는 실패하면 "불러오는 중..."에 영원히 멈췄다.
+  const [loadError, setLoadError] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
 
   useEffect(() => {
     const load = async () => {
@@ -39,30 +45,48 @@ function SettlementContent() {
         router.push('/login')
         return
       }
-      const [{ data: profile }, { data: generalAdminRow }, holidays] = await Promise.all([
-        supabase.from('profiles').select('position, is_master').eq('id', user.id).single(),
-        supabase.from('general_admins').select('user_id').eq('user_id', user.id).maybeSingle(),
-        fetchSubstituteHolidays(),
-      ])
-      setPosition(profile?.position ?? null)
-      setIsAdmin(!!profile?.is_master || !!generalAdminRow)
-      setSubstituteHolidays(holidays)
-      setReady(true)
+      try {
+        const [{ data: profile, error: profileError }, { data: generalAdminRow, error: adminError }, holidays] =
+          await Promise.all([
+            supabase.from('profiles').select('position, is_master').eq('id', user.id).single(),
+            supabase.from('general_admins').select('user_id').eq('user_id', user.id).maybeSingle(),
+            fetchSubstituteHolidays(),
+          ])
+        if (profileError || adminError) throw profileError || adminError
+        setPosition(profile?.position ?? null)
+        setIsAdmin(!!profile?.is_master || !!generalAdminRow)
+        setSubstituteHolidays(holidays)
+        setLoadError(false)
+        setReady(true)
+      } catch (e) {
+        console.error('출장 정산 첫 조회 실패', e)
+        setLoadError(true)
+      }
     }
     load()
-  }, [router])
+  }, [router, retryTick])
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 p-2 sm:p-4 pb-28">
       <div className="max-w-5xl mx-auto">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-semibold tracking-tight dark:text-white">출장 정산</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight dark:text-white">출장 정산</h1>
         </div>
 
         <SettlementTabs value={type} onChange={setType} isAdmin={isAdmin} />
 
-        {!ready ? (
-          <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-10">불러오는 중...</p>
+        {loadError ? (
+          <LoadError
+            message="출장 정산 정보를 불러오지 못했어요."
+            onRetry={() => {
+              setLoadError(false)
+              setRetryTick((t) => t + 1)
+            }}
+          />
+        ) : !ready ? (
+          <div className={`${PANEL_CLASS} p-4`}>
+            <SkeletonRows rows={4} label="출장 정산" />
+          </div>
         ) : (
           // 탭을 바꾸면 화면 전체가 해당 유형의 화면으로 바뀐다.
           (() => {
