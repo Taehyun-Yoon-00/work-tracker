@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 import 'dayjs/locale/ko'
-import { Copy } from 'lucide-react'
+import { Copy, MoreVertical } from 'lucide-react'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -22,6 +22,8 @@ const displayName = (profile: any) => profile.name || profile.email
 export default function AdminPage() {
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
+  // 회원 행의 ⋮ 메뉴(비밀번호 초기화·강제 탈퇴) — 한 번에 하나만 펼친다
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   // window.confirm 대신 쓰는 확인창 상태 (approval/page.tsx와 같은 패턴)
   const [pendingConfirm, setPendingConfirm] = useState<{
     title: string
@@ -443,27 +445,18 @@ export default function AdminPage() {
                     >
                       {generalAdminIds.has(profile.id) ? '총괄 관리자 해제' : '총괄 관리자 지정'}
                     </Button>
+                    {/* 가끔 쓰는 계정 조작은 ⋮ 메뉴로 묶어 한 줄에 버튼 네 개가 넘치지 않게 한다 */}
                     {!profile.is_master && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => confirmResetPassword(profile)}
-                          aria-label={`${name} 비밀번호 초기화`}
-                        >
-                          비밀번호 초기화
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger-tint"
-                          disabled={busy}
-                          onClick={() => confirmDelete(profile)}
-                          aria-label={`${name} 강제 탈퇴`}
-                        >
-                          강제 탈퇴
-                        </Button>
-                      </>
+                      <RowMenu
+                        name={name}
+                        open={openMenuId === profile.id}
+                        disabled={busy}
+                        onOpenChange={(open) => setOpenMenuId(open ? profile.id : null)}
+                        items={[
+                          { label: '비밀번호 초기화', onClick: () => confirmResetPassword(profile) },
+                          { label: '강제 탈퇴', danger: true, onClick: () => confirmDelete(profile) },
+                        ]}
+                      />
                     )}
                   </div>
                 </div>
@@ -657,6 +650,70 @@ export default function AdminPage() {
         onCancel={() => setPendingConfirm(null)}
         onConfirm={() => pendingConfirm?.onConfirm()}
       />
+    </div>
+  )
+}
+
+/** 회원 행 오른쪽의 ⋮ 메뉴. 조직 화면 구성원 메뉴와 같은 모양·동작(Esc·바깥 누르면 닫힘). */
+function RowMenu({
+  name,
+  open,
+  disabled,
+  onOpenChange,
+  items,
+}: {
+  name: string
+  open: boolean
+  disabled?: boolean
+  onOpenChange: (open: boolean) => void
+  items: { label: string; danger?: boolean; onClick: () => void }[]
+}) {
+  return (
+    <div
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) onOpenChange(false)
+      }}
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onOpenChange(!open)}
+        aria-label={`${name} 계정 메뉴`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="relative inline-flex w-8 h-8 items-center justify-center rounded-lg text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 disabled:opacity-50 before:absolute before:-inset-1 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
+      >
+        <MoreVertical size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => onOpenChange(false)} />
+          <div
+            role="menu"
+            className="absolute right-0 top-full mt-1 z-20 min-w-[136px] bg-white dark:bg-zinc-800 ring-1 ring-gray-200 dark:ring-zinc-700 rounded-lg shadow-lg animate-pop-in py-1 flex flex-col"
+          >
+            {items.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onOpenChange(false)
+                  item.onClick()
+                }}
+                className={`min-h-9 px-3 py-2 text-sm text-left hover:bg-gray-50 dark:hover:bg-zinc-700 ${
+                  item.danger
+                    ? 'text-red-700 dark:text-red-400 border-t border-gray-100 dark:border-zinc-700'
+                    : 'text-gray-700 dark:text-zinc-200'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }

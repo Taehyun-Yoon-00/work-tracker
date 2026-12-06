@@ -363,8 +363,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
             </div>
             {positionRank ? (
               <p className="text-xs text-gray-500 dark:text-zinc-400">
-                마이페이지 직급({RANK_LABELS[positionRank - 1]})이 기본값이에요. 이 달만 다르게
-                정산해야 하면 바꿔 주세요.
+                기본값은 마이페이지 직급({RANK_LABELS[positionRank - 1]})이에요.
               </p>
             ) : (
               <p className="text-xs text-orange-700 dark:text-orange-400">
@@ -385,8 +384,7 @@ export default function DomesticSettlement({ initialDate, position, substituteHo
                 className={INPUT_CLS}
               />
               <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-                이 달의 첫 값이에요. 중간에 계기판이 달라졌다면(개인 주행 등) 그 날짜의 운전주보
-                입력에서 계기판을 직접 입력하세요.
+                이 달 첫 운행일의 계기판 값이에요.
               </p>
             </div>
             <div>

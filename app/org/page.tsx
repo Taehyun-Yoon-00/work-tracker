@@ -143,6 +143,8 @@ export default function OrgPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   // 조작이 끝났다는 알림. 예전에는 확인을 눌러도 목록만 조용히 바뀌어 "됐나?" 하고 다시 확인해야 했다.
   const [doneMessage, setDoneMessage] = useState<string | null>(null)
+  // 완료 알림에 붙는 되돌리기(내보내기처럼 실수로 누르기 쉬운 조작에만)
+  const [doneUndo, setDoneUndo] = useState<{ label: string; onClick: () => void } | null>(null)
   // 저장 중에는 버튼을 잠가 연타로 같은 조직·소속이 두 번 생기지 않게 한다
   const [submitting, setSubmitting] = useState(false)
   const [approverDelegates, setApproverDelegates] = useState<ApproverDelegateRow[]>([])
@@ -423,6 +425,11 @@ export default function OrgPage() {
 
   // 모달 밖 조작이 실패했을 때: 원인은 콘솔에 남기고, 화면에는 무엇이 안 됐는지와 다음 행동만 알린다.
   // 일부만 반영됐을 수 있으니 목록을 다시 불러와 화면을 실제 상태로 맞춘다.
+  // 완료 알림을 띄운다. 되돌리기가 없는 알림이 앞 알림의 되돌리기를 물려받지 않도록 항상 함께 바꾼다.
+  const notifyDone = (message: string, undo: { label: string; onClick: () => void } | null = null) => {
+    setDoneMessage(message)
+    setDoneUndo(undo)
+  }
   const failAction = (what: string, error: unknown) => {
     console.error(what, error)
     setActionError(`${what} 잠시 후 다시 시도해 주세요.`)
@@ -961,7 +968,7 @@ export default function OrgPage() {
       }
     }
 
-    setDoneMessage(
+    notifyDone(
       modal.kind.startsWith('create')
         ? `${modalInput.trim()}을(를) 만들었어요.`
         : modal.kind.startsWith('rename')
@@ -988,7 +995,7 @@ export default function OrgPage() {
   const handleRemoveApprover = async (scope: ApproverScope, id: string) => {
     const { error } = await supabase.from(approverTableOf(scope)).delete().eq('id', id)
     if (error) return failAction('권한 위임을 해제하지 못했어요.', error)
-    setDoneMessage('권한 위임을 해제했어요.')
+    notifyDone('권한 위임을 해제했어요.')
     fetchAll()
   }
 
@@ -1112,7 +1119,7 @@ export default function OrgPage() {
       : await supabase.from('department_memberships').insert({ department_id: assignTargetDept, user_id: userId })
     setSubmitting(false)
     if (error) return failAction('소속을 배정하지 못했어요.', error)
-    setDoneMessage(`${profileName(userId)} 님을 배정했어요.`)
+    notifyDone(`${profileName(userId)} 님을 배정했어요.`)
     closeAssign()
     fetchAll()
   }
@@ -1125,9 +1132,27 @@ export default function OrgPage() {
 
   // 팀에서 내보내기: 그 팀 소속만 해제한다. 부서 직속/다른 팀/부장·부문장 등은 그대로 유지된다.
   const handleUnassignFromTeam = async (teamId: string, userId: string) => {
+    // 되돌리기에 쓰려고 지우기 전 소속 행(역할 포함)을 먼저 읽어 둔다
+    const { data: before } = await supabase.from('team_members').select('*').eq('team_id', teamId).eq('user_id', userId)
     const { error } = await supabase.from('team_members').delete().eq('team_id', teamId).eq('user_id', userId)
     if (error) return failAction('팀에서 내보내지 못했어요.', error)
-    setDoneMessage(`${profileName(userId)} 님을 팀에서 내보냈어요.`)
+    const name = profileName(userId)
+    notifyDone(
+      `${name} 님을 팀에서 내보냈어요.`,
+      before && before.length > 0
+        ? {
+            label: '되돌리기',
+            onClick: async () => {
+              setDoneMessage(null)
+              setDoneUndo(null)
+              const { error: undoError } = await supabase.from('team_members').insert(before)
+              if (undoError) return failAction('되돌리지 못했어요.', undoError)
+              notifyDone(`${name} 님을 다시 팀에 넣었어요.`)
+              fetchAll()
+            },
+          }
+        : null
+    )
     fetchAll()
   }
 
@@ -1149,6 +1174,15 @@ export default function OrgPage() {
   const handleUnassignFromDept = async (departmentId: string, userId: string) => {
     if (!departmentId) return
     const deptTeamIds = teamsInDept(departmentId).map((t) => t.id)
+    // 되돌리기에 쓰려고 지우기 전 상태(부서 직속 소속·산하 팀 소속·부장 여부)를 먼저 읽어 둔다
+    const [{ data: beforeDept }, { data: beforeTeams }, { data: headRow }] = await Promise.all([
+      supabase.from('department_memberships').select('*').eq('department_id', departmentId).eq('user_id', userId),
+      deptTeamIds.length > 0
+        ? supabase.from('team_members').select('*').eq('user_id', userId).in('team_id', deptTeamIds)
+        : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+      supabase.from('departments').select('id').eq('id', departmentId).eq('head_user_id', userId),
+    ])
+    const wasHead = (headRow?.length ?? 0) > 0
     const results = await Promise.all([
       supabase
         .from('department_memberships')
@@ -1166,7 +1200,40 @@ export default function OrgPage() {
     ])
     const error = firstError(...results)
     if (error) return failAction('부서에서 내보내지 못했어요. 일부만 반영됐을 수 있어요.', error)
-    setDoneMessage(`${profileName(userId)} 님을 부서에서 내보냈어요.`)
+    const name = profileName(userId)
+    const canUndo = (beforeDept?.length ?? 0) + (beforeTeams?.length ?? 0) > 0 || wasHead
+    notifyDone(
+      `${name} 님을 부서에서 내보냈어요.`,
+      canUndo
+        ? {
+            label: '되돌리기',
+            onClick: async () => {
+              setDoneMessage(null)
+              setDoneUndo(null)
+              const undoResults = await Promise.all([
+                ...(beforeDept && beforeDept.length > 0
+                  ? [supabase.from('department_memberships').insert(beforeDept)]
+                  : []),
+                ...(beforeTeams && beforeTeams.length > 0 ? [supabase.from('team_members').insert(beforeTeams)] : []),
+                // 그사이 다른 사람이 부장으로 지정됐으면 덮어쓰지 않는다
+                ...(wasHead
+                  ? [
+                      supabase
+                        .from('departments')
+                        .update({ head_user_id: userId, updated_at: new Date().toISOString() })
+                        .eq('id', departmentId)
+                        .is('head_user_id', null),
+                    ]
+                  : []),
+              ])
+              const undoError = firstError(...undoResults)
+              if (undoError) return failAction('되돌리지 못했어요. 일부만 반영됐을 수 있어요.', undoError)
+              notifyDone(`${name} 님을 다시 부서에 넣었어요.`)
+              fetchAll()
+            },
+          }
+        : null
+    )
     fetchAll()
   }
 
@@ -1205,7 +1272,7 @@ export default function OrgPage() {
             .eq('department_id', fromDepartmentId)
             .eq('user_id', userId)
       if (deleteError) return failAction('새 소속에는 넣었지만 예전 소속을 정리하지 못했어요.', deleteError)
-      setDoneMessage(`${profileName(userId)} 님을 옮겼어요.`)
+      notifyDone(`${profileName(userId)} 님을 옮겼어요.`)
       closeMove()
       fetchAll()
     } finally {
@@ -3334,7 +3401,15 @@ export default function OrgPage() {
       )}
 
       <Toast message={actionError} tone="error" onClose={() => setActionError(null)} />
-      <Toast message={actionError ? null : doneMessage} tone="success" onClose={() => setDoneMessage(null)} />
+      <Toast
+        message={actionError ? null : doneMessage}
+        tone="success"
+        action={doneUndo ?? undefined}
+        onClose={() => {
+          setDoneMessage(null)
+          setDoneUndo(null)
+        }}
+      />
 
       <ConfirmDialog
         open={!!pendingConfirm}

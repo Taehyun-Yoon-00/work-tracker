@@ -172,7 +172,7 @@ export default function MenuDrawer({ open, onClose }: MenuDrawerProps) {
             return (
               <div key={idx}>
                 {group.title && (
-                  <p className="px-3 mb-1.5 text-[11px] font-semibold text-gray-500 dark:text-zinc-400 tracking-wide">
+                  <p className="px-3 mb-1.5 text-xs font-semibold text-gray-500 dark:text-zinc-400 tracking-wide">
                     {group.title}
                   </p>
                 )}

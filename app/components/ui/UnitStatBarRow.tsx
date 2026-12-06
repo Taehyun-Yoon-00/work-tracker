@@ -57,7 +57,7 @@ export default function UnitStatBarRow({
         </div>
 
         {/* 통계 영역: 내용 길이와 관계없이 항상 동일한 폭 */}
-        <div className="w-25 shrink-0 text-right text-[11px] leading-tight">
+        <div className="w-32 shrink-0 text-right text-xs leading-tight">
           <p className="whitespace-nowrap text-gray-500 dark:text-zinc-400">
             <span className="text-brand-700 dark:text-brand-400">평일 {weekdayHours}h</span>
             <span className="text-gray-500 dark:text-zinc-400">{' · '}</span>

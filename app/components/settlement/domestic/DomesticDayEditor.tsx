@@ -149,7 +149,7 @@ export default function DomesticDayEditor({
         />
         <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1.5">
           {entry.lodging === 0
-            ? '숙박이 없는 날이에요. (주말 숙박도 A/B를 선택하면 숙박비·일당이 붙어요)'
+            ? '숙박 없음. 주말 숙박도 A/B를 고르면 금액이 붙어요.'
             : rate
               ? `숙박비 ${fmt(computed.lodging)} + 일당 ${fmt(allowanceAmount(entry.lodging, rate))} = ${fmt(computed.lodging + computed.allowance)}원`
               : '직급 또는 단가표를 확인할 수 없어 금액을 계산하지 못했어요.'}
@@ -233,8 +233,7 @@ export default function DomesticDayEditor({
           />
         </div>
         <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-          비워 두면 앞선 기록에서 이어서 계산해요. 운전주보에 적지 않은 주행 때문에 계기판이
-          달라졌다면 그 다음 운행일에 새 값을 입력하세요. 그 날부터 다시 계산해요.
+          비워 두면 앞 기록에서 이어서 계산해요. 계기판이 달라진 날만 새 값을 넣으세요.
         </p>
         {showKmOdo && (
           <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1.5">
@@ -268,8 +267,8 @@ export default function DomesticDayEditor({
           ))}
         </div>
         <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1.5">
-          숙박이 있으면 출장여비, 교통비가 있으면 교통비, 주행거리가 있으면 운전주보에 자동으로 적혀요.
-          {!hasRoute && ' (출발지/도착지가 비어 있으면 어느 시트에도 적히지 않아요)'}
+          입력한 항목이 있는 시트에 자동으로 적혀요.
+          {!hasRoute && ' 출발지·도착지가 비어 있으면 적히지 않아요.'}
         </p>
       </div>
 

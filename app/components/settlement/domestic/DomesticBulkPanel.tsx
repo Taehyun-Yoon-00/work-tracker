@@ -189,8 +189,7 @@ export default function DomesticBulkPanel({ dates, entries, isOffDay, places, on
   return (
     <div className="rounded-lg border border-brand-100 dark:border-brand-900/50 bg-brand-50/40 dark:bg-brand-950/20 p-3 space-y-3">
       <p className="text-xs text-gray-600 dark:text-zinc-300">
-        같은 내용이 반복되는 기간을 한 번에 채워요. 평일은 숙소→근무지로, 주말·공휴일은 숙소→숙소로
-        출장여비 시트에만 표시돼요. 교통비·목적은 날짜별로 따로 입력하세요.
+        반복되는 기간을 한 번에 채워요. 교통비·목적은 날짜별로 입력하세요.
       </p>
 
       <div className="grid grid-cols-2 gap-2">
